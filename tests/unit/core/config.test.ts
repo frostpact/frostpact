@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createECDH } from 'node:crypto';
+import { createECDH, randomBytes, type ECDH } from 'node:crypto';
 import { giftcodeRedeemOn, loadConfig } from '../../../src/core/config.ts';
 
 const base = {
@@ -368,11 +368,33 @@ describe('loadConfig, bridge module', () => {
     ).not.toThrow();
   });
   describe('VAPID keys', () => {
+    /**
+     * The private key as pnpm vapid:generate writes it, always 32 bytes. getPrivateKey() drops the leading zero bytes of
+     * the number, so about one random key in 256 would come out shorter and make these tests fail by chance.
+     */
+    const privateKey32 = (ecdh: ECDH): string => {
+      const raw = ecdh.getPrivateKey();
+      return Buffer.concat([Buffer.alloc(32 - raw.length), raw]).toString('base64url');
+    };
     const pair = createECDH('prime256v1');
     pair.generateKeys();
     const pub = pair.getPublicKey().toString('base64url');
-    const priv = pair.getPrivateKey().toString('base64url');
+    const priv = privateKey32(pair);
 
+    it('reads a private key that starts with a zero byte, written in full as 32 bytes', () => {
+      // A non-zero first byte after the zero: 31 bytes, always a valid scalar of the curve.
+      const scalar = Buffer.concat([Buffer.from([1]), randomBytes(30)]);
+      const zero = createECDH('prime256v1');
+      zero.setPrivateKey(Buffer.concat([Buffer.from([0]), scalar]));
+      // getPrivateKey() drops the zero byte: the configuration wants the 32 bytes of pnpm vapid:generate.
+      expect(zero.getPrivateKey()).toHaveLength(31);
+      const zeroPub = zero.getPublicKey().toString('base64url');
+      const zeroPriv = privateKey32(zero);
+      expect(loadConfig({ ...base, VAPID_PUBLIC_KEY: zeroPub, VAPID_PRIVATE_KEY: zeroPriv }).vapid).toEqual({
+        publicKey: zeroPub,
+        privateKey: zeroPriv,
+      });
+    });
     it('reads a valid pair', () => {
       expect(loadConfig({ ...base, VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: priv }).vapid).toEqual({
         publicKey: pub,
@@ -393,7 +415,7 @@ describe('loadConfig, bridge module', () => {
     it('refuses two keys that are not a pair, naming only the variables', () => {
       const other = createECDH('prime256v1');
       other.generateKeys();
-      const otherPriv = other.getPrivateKey().toString('base64url');
+      const otherPriv = privateKey32(other);
       let message = '';
       try {
         loadConfig({ ...base, VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: otherPriv });
