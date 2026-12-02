@@ -15,6 +15,16 @@ test('the Admin links a channel to the portal and unlinks it', async ({ page, co
   await signIn(page, 'root');
   await page.getByRole('link', { name: 'Portal channels' }).click();
   await expect(page.getByRole('main').getByRole('heading', { name: 'Portal channels' })).toBeVisible();
+  // The line on top says where to read and write in these channels, and the sidebar has the same way in.
+  const chat = 'http://localhost:8182/portal/chat';
+  await expect(page.getByRole('main').getByRole('link', { name: 'portal chat' })).toHaveAttribute(
+    'href',
+    chat,
+  );
+  await expect(page.getByRole('complementary').getByRole('link', { name: 'Portal chat' })).toHaveAttribute(
+    'target',
+    '_blank',
+  );
   // The seed has linked these two: the switch of a channel that is not linked is off.
   await expect(page.getByRole('switch', { name: 'In the portal: #elm-chat' })).toBeChecked();
   const events = page.getByRole('switch', { name: 'In the portal: #elm-events' });

@@ -47,6 +47,8 @@ export interface Me {
     portal: boolean;
     chat: boolean;
   };
+  /** The chat of the portal, for the link in the panel; null when the portal or the chat (the bridge module) is off. */
+  portalChatUrl: string | null;
   sessionExpiresAt: ISO;
 }
 export type MemberStatus = 'pending' | 'approved' | 'rejected' | 'left';

@@ -25,6 +25,7 @@ import { useScope } from '@admin/lib/scope';
 import { isOpen } from '@admin/routes';
 import { useUi } from '@admin/store/ui';
 import { PoweredBy } from '@shared/ui/PoweredBy';
+import { PortalChatLink } from './PortalChatLink';
 import { SupportLink } from './SupportLink';
 
 interface NavEntry {
@@ -163,6 +164,11 @@ function SidebarContent({ collapsed, onClose }: { collapsed: boolean; onClose?: 
         {released(MORE).map((i) => (
           <NavItem key={i.to} item={i} collapsed={collapsed} />
         ))}
+        <PortalChatLink
+          url={me.portalChatUrl}
+          collapsed={collapsed}
+          className={clsx(linkBase, 'hover:bg-surface-muted hover:text-ink')}
+        />
         <SupportLink
           collapsed={collapsed}
           className={clsx(linkBase, 'hover:bg-surface-muted hover:text-ink')}

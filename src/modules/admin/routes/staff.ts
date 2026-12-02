@@ -7,7 +7,12 @@ import type { AdminServices } from './services.ts';
 /** Who is signed in, the stream of the tab, the alliances. */
 export function mountStaffRoutes(app: Hono<AdminEnv>, s: AdminServices): void {
   const alliances = new AlliancesReader(s.deps.db);
-  const me = new MeReader({ alliances, members: s.deps.members, modules: s.deps.modules });
+  const me = new MeReader({
+    alliances,
+    members: s.deps.members,
+    modules: s.deps.modules,
+    portalUrl: s.deps.portalPublicUrl,
+  });
 
   app.get('/api/admin/me', async (c) => c.json(await me.me(c.var.staff)));
 

@@ -38,6 +38,10 @@ test.describe('Sign in and the overview', () => {
         'href',
         'https://ko-fi.com/frostpact',
       );
+      await expect(sidebar.getByRole('link', { name: 'Portal chat' })).toHaveAttribute(
+        'href',
+        'http://localhost:8182/portal/chat',
+      );
     }
     expect(consoleErrors).toEqual([]);
   });

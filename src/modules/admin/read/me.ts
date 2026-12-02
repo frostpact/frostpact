@@ -30,11 +30,19 @@ export class MeReader {
   private readonly alliances: AlliancesReader;
   private readonly members: MemberRepo;
   private readonly modules: AdminModules;
+  private readonly portalUrl: string | null;
 
-  constructor(deps: { alliances: AlliancesReader; members: MemberRepo; modules: AdminModules }) {
+  constructor(deps: {
+    alliances: AlliancesReader;
+    members: MemberRepo;
+    modules: AdminModules;
+    /** PORTAL_PUBLIC_URL, an origin; null when the portal module is off. */
+    portalUrl: string | null;
+  }) {
     this.alliances = deps.alliances;
     this.members = deps.members;
     this.modules = deps.modules;
+    this.portalUrl = deps.portalUrl;
   }
 
   async me(staff: StaffContext): Promise<Me> {
@@ -70,6 +78,10 @@ export class MeReader {
         manageAlliances: actor.isAdmin,
       },
       modules: this.modules,
+      portalChatUrl:
+        this.modules.portal && this.modules.chat && this.portalUrl !== null
+          ? `${this.portalUrl}/portal/chat`
+          : null,
       sessionExpiresAt: session.expiresAt.toISOString(),
     };
   }
