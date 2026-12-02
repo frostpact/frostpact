@@ -19,6 +19,7 @@ const meOf = (over: Pick<Me, 'subject' | 'username' | 'discordName'>): Me => ({
     manageAlliances: false,
   },
   modules: { events: true, giftcodes: true, giftcodeRedeem: true, donations: true, portal: true, chat: true },
+  portalChatUrl: 'https://portal.example.org/portal/chat',
   sessionExpiresAt: '2026-12-08T10:00:00.000Z',
   ...over,
 });

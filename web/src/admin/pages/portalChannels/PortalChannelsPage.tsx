@@ -8,9 +8,12 @@ import type { PortalChannelOption } from '@api/admin';
 import { actionFailed, actionFeedback, useSetPortalChannel } from '@admin/api/mutations';
 import { usePortalChannels } from '@admin/api/queries';
 import { PageError } from '@admin/layout/PageState';
+import { useScope } from '@admin/lib/scope';
 import { Badge, Card, ConfirmDialog, EmptyState, PageHeader, Skeleton, Switch } from '@shared/ui';
+import { PortalChatNote } from './PortalChatNote';
 
 export default function PortalChannelsPage() {
+  const { me } = useScope();
   const query = usePortalChannels();
   const setChannel = useSetPortalChannel();
   const [unlinking, setUnlinking] = useState<PortalChannelOption | null>(null);
@@ -29,10 +32,13 @@ export default function PortalChannelsPage() {
   };
 
   const header = (
-    <PageHeader
-      title="Portal channels"
-      subtitle="The channels members can read and write from the portal. Who sees each one follows the permissions of Discord."
-    />
+    <>
+      <PageHeader
+        title="Portal channels"
+        subtitle="The channels members can read and write from the portal. Who sees each one follows the permissions of Discord."
+      />
+      <PortalChatNote url={me.portalChatUrl} />
+    </>
   );
   if (query.isPending) {
     return (
