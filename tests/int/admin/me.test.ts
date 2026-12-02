@@ -55,6 +55,7 @@ describe('GET /api/admin/me', () => {
         portal: true,
         chat: true,
       },
+      portalChatUrl: 'https://portal.test/portal/chat',
       sessionExpiresAt: '2026-12-01T15:00:00.000Z',
     });
   });
@@ -74,6 +75,27 @@ describe('GET /api/admin/me', () => {
       capabilities: { manageStateEvents: ok, pauseQueue: ok, seeDonations: true, manageAlliances: true },
     });
     expect(root.capabilities.assignableRanks[String(e.oak.id)]).toEqual(['R1', 'R2', 'R3', 'R4', 'R5']);
+  });
+});
+
+describe('GET /api/admin/me: portalChatUrl', () => {
+  const chatUrl = async (opts: Parameters<typeof adminEnv>[2]) => {
+    await truncateAll(db);
+    const e = await adminEnv(db, {}, opts);
+    return (await me(await e.get('/api/admin/me', await e.signIn('root')))).portalChatUrl;
+  };
+
+  it('is the chat of the portal when the portal and the chat are on', async () => {
+    expect(await chatUrl({})).toBe('https://portal.test/portal/chat');
+    expect(await chatUrl({ portalUrl: 'https://portal.example.org' })).toBe(
+      'https://portal.example.org/portal/chat',
+    );
+  });
+
+  it('is null when the portal or the chat is off', async () => {
+    expect(await chatUrl({ portal: null })).toBeNull();
+    expect(await chatUrl({ chat: false })).toBeNull();
+    expect(await chatUrl({ portal: null, chat: false })).toBeNull();
   });
 });
 

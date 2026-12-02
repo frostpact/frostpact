@@ -104,6 +104,8 @@ export interface AdminDeps {
   /** BRAND_NAME: the title and the meta of admin.html. */
   brand: string;
   modules: AdminModules;
+  /** PORTAL_PUBLIC_URL, the origin of the portal: the panel links its chat. Null when the portal module is off. */
+  portalPublicUrl: string | null;
   /** The ways to sign in; production: DiscordLogin only. */
   loginMethods: readonly LoginMethod[];
   /** The brand folder with the icons of the installation (config/brand); null: the icons of the build only. */
@@ -235,6 +237,7 @@ export function createAdminDeps(ctx: ModuleContext, loginMethods: readonly Login
       portal: enabled.includes('portal'),
       chat: enabled.includes('bridge'),
     },
+    portalPublicUrl: enabled.includes('portal') ? (ctx.config.portalPublicUrl ?? null) : null,
     loginMethods,
     brandDir: resolve(ctx.config.configDir, 'brand'),
     webRoot: resolve('web/dist'),
