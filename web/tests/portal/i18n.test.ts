@@ -4,6 +4,9 @@ import { ru } from '@portal/i18n/ru';
 import { tr } from '@portal/i18n/tr';
 import { zhCN } from '@portal/i18n/zh-CN';
 import { pickLanguage, translate } from '@portal/i18n';
+import { loadEveryCatalog } from './catalogs';
+
+loadEveryCatalog();
 
 const CATALOGS = { en, ru, tr, 'zh-CN': zhCN } as const;
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();

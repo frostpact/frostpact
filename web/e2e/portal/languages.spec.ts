@@ -23,6 +23,75 @@ for (const { locale, title, discord } of CASES) {
   });
 }
 
+/**
+ * The catalog of Russian is a chunk of its own, fetched on demand and here made slow: the sign-in page waits for it on
+ * the Splash and never shows an English text, not even for one frame.
+ */
+test.describe('ru-RU first paint', () => {
+  test.use({ locale: 'ru-RU' });
+  test('no English text while the catalog is on its way', async ({ page, consoleErrors }) => {
+    await page.route(/\/assets\/ru-[\w-]+\.js$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      const seen = window as unknown as { sawEnglish: boolean };
+      seen.sawEnglish = false;
+      new MutationObserver(() => {
+        if (document.body?.textContent?.includes('Sign in with Discord')) seen.sawEnglish = true;
+      }).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await page.goto('/portal/signin');
+    await expect(page.getByRole('heading', { name: 'Добро пожаловать на портал Frostpact' })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { sawEnglish: boolean }).sawEnglish)).toBe(false);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
+    expect(consoleErrors).toEqual([]);
+  });
+});
+
+/**
+ * The service worker keeps the chunk of a language as it keeps the rest of the build: once a visit under the worker has
+ * used it, the sign-in page opens in Russian offline, with the cache of the browser emptied (only the worker's is left).
+ * Without the chunk in the worker, the page opens in English instead of staying on the Splash.
+ */
+test.describe('ru-RU offline', () => {
+  test.use({ locale: 'ru-RU' });
+  for (const chunkKept of [true, false]) {
+    test(`offline ${chunkKept ? 'with' : 'without'} the chunk kept by the worker`, async ({
+      page,
+      context,
+    }) => {
+      const russian = page.getByRole('heading', { name: 'Добро пожаловать на портал Frostpact' });
+      await page.goto('/portal/signin');
+      await expect(russian).toBeVisible();
+      // The worker controls the page from the next load: that load goes through it and fills its cache.
+      await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+      await page.reload();
+      await expect(russian).toBeVisible();
+      const kept = await page.evaluate(async (keep) => {
+        const cache = await caches.open('portal-v3');
+        const chunks = (await cache.keys()).filter((r) => /\/assets\/ru-[\w-]+\.js$/.test(r.url));
+        if (!keep) for (const r of chunks) await cache.delete(r);
+        return chunks.length;
+      }, chunkKept);
+      expect(kept).toBe(1);
+      await (await context.newCDPSession(page)).send('Network.clearBrowserCache');
+      await context.setOffline(true);
+      try {
+        await page.reload();
+        if (chunkKept) {
+          await expect(russian).toBeVisible();
+          await expect(page.getByRole('link', { name: 'Войти через Discord' })).toBeVisible();
+        } else {
+          await expect(page.getByRole('heading', { name: 'Welcome to the Frostpact portal' })).toBeVisible();
+        }
+      } finally {
+        await context.setOffline(false);
+      }
+    });
+  }
+});
+
 /** The list of the channels in Russian: the title of the catalog, the name of the channel of Discord, a quiet console. */
 test.describe('ru-RU chat', () => {
   test.use({ locale: 'ru-RU' });

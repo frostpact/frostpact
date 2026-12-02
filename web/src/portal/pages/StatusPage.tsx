@@ -85,8 +85,8 @@ export default function StatusPage() {
             value={language}
             onChange={(e) => {
               const next = e.target.value as PortalLanguage;
-              setLanguage(next);
-              setPrefs.mutate(next);
+              // The catalog first, then the save: the /me read again after it then finds the texts here.
+              void setLanguage(next).then(() => setPrefs.mutate(next));
             }}
           >
             {LANGUAGES.map((l) => (

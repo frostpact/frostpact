@@ -11,6 +11,9 @@ import {
 import type { PortalLanguage } from '@api/portal';
 import { translate } from '@portal/i18n';
 import { signInError } from '@admin/pages/auth/signInErrors';
+import { loadEveryCatalog } from './portal/catalogs';
+
+loadEveryCatalog();
 
 /** A page with the meta the server writes (content), or without it (null). */
 const page = (content: string | null): BrandSource => ({

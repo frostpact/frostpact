@@ -72,7 +72,8 @@ requests from new contributors start the CI after a maintainer approves them.
 4. The texts of the server: `src/modules/portal/i18n/<code>.ts` with every key of `en.ts`, registered in
    `src/modules/portal/i18n/index.ts`; the English name of the language in `TRANSLATE_LANGUAGE`,
    `src/modules/portal/routes/translate.ts`.
-5. The texts of the web app: `web/src/portal/i18n/<code>.ts`, registered in `web/src/portal/i18n/index.ts` and in
+5. The texts of the web app: `web/src/portal/i18n/<code>.ts`, registered in `LOADERS` of `web/src/portal/i18n/index.ts`
+   (a chunk of its own, fetched the first time the portal needs it: only English is in the first bundle) and in
    `pickLanguage`, so that a browser in that language gets it.
 6. The language pickers: `web/src/portal/pages/profile/LanguageCard.tsx` and `web/src/portal/pages/StatusPage.tsx`.
 7. `web/scripts/i18n-review.ts`: import the two new catalogs; `node web/scripts/i18n-review.ts <code>` then prints a sheet

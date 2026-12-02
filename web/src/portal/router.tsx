@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { usePortalMe } from '@portal/api/queries';
-import { pickLanguage, setLanguage } from '@portal/i18n';
+import { firstLanguage, pickLanguage, setLanguage, useCatalogReady } from '@portal/i18n';
 import PortalShell from '@portal/layout/PortalShell';
 import Splash from '@portal/layout/Splash';
 import { hadSession, PortalMeContext, signInSearch } from '@portal/lib/session';
@@ -40,10 +40,11 @@ function RequirePortal() {
   const me = usePortalMe();
   const location = useLocation();
   const language = me.data ? (me.data.language ?? pickLanguage(navigator.languages)) : null;
-  // Before the paint: no flash in the language of the browser.
+  // Before the paint: no flash in the language of the browser. Another language waits for its catalog on the Splash.
   useLayoutEffect(() => {
-    if (language) setLanguage(language);
+    if (language) void setLanguage(language);
   }, [language]);
+  const catalogReady = useCatalogReady(language);
   const identityId = me.data?.identityId;
   // Once for each person: the pushes are renewed only where this phone already has the mark of that person.
   const synced = useRef<string | null>(null);
@@ -52,7 +53,7 @@ function RequirePortal() {
     synced.current = identityId;
     void import('@portal/lib/push').then((m) => m.syncPush(identityId, language)).catch(() => undefined);
   }, [identityId, language]);
-  if (me.isPending) return <Splash />;
+  if (me.isPending || !catalogReady) return <Splash />;
   if (me.error instanceof ApiError) {
     if (me.error.status === 401) {
       const returnTo = `/portal${location.pathname}${location.search}`;
@@ -84,6 +85,9 @@ function RequirePortal() {
 
 /** BrowserRouter under /portal: the path reaches the server, which answers portal.html for every one of them. */
 export default function AppRouter() {
+  // The first paint in the language of the browser: the Splash until its catalog is here (main.tsx asks for it).
+  const catalogReady = useCatalogReady(firstLanguage);
+  if (!catalogReady) return <Splash />;
   return (
     <BrowserRouter basename="/portal">
       <Suspense fallback={<Splash />}>

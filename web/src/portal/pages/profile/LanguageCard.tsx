@@ -31,8 +31,8 @@ export default function LanguageCard() {
           value={language}
           onChange={(e) => {
             const next = e.target.value as PortalLanguage;
-            setLanguage(next);
-            save.mutate(next);
+            // The catalog first, then the save: the /me read again after it then finds the texts here.
+            void setLanguage(next).then(() => save.mutate(next));
           }}
         >
           {LANGUAGES.map((l) => (

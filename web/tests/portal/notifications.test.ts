@@ -3,6 +3,9 @@ import type { PortalNotification, PortalNotificationType } from '@api/portal';
 import { translate } from '@portal/i18n';
 import { en } from '@portal/i18n/en';
 import { bellLabel, notificationKey, notificationLink, notificationText } from '@portal/lib/notifications';
+import { loadEveryCatalog } from './catalogs';
+
+loadEveryCatalog();
 
 const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
   translate('en', key, params);

@@ -5,10 +5,12 @@ import { DEFAULT_BRAND, setBrand } from '@shared/lib/brand';
 import { LICENSE_URL, PROJECT_URL, SOURCE_URL, SUPPORT_URL } from '@shared/lib/project';
 import { PoweredBy } from '@shared/ui/PoweredBy';
 import { SupportLink } from '@admin/layout/SupportLink';
-import { translate, type PortalLanguage } from '@portal/i18n';
+import { translate } from '@portal/i18n';
+import { LANGUAGES, loadEveryCatalog } from './portal/catalogs';
 
 const H = ' (opens in a new tab)';
-const LANGUAGES: PortalLanguage[] = ['en', 'ru', 'tr', 'zh-CN'];
+
+loadEveryCatalog();
 
 /** Every <a> of a piece of markup: its href, target, rel and text. */
 function links(html: string) {
