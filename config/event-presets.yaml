@@ -1,0 +1,81 @@
+# Catalogue of the events. The recurrences are suggestions: the R4 confirms or changes them when creating an event.
+# Restart the bot after a change (the catalogue is read at startup). In production the file is in the config folder
+#   that the host mounts on /app/config.
+# Fields: key (lowercase letters, digits, hyphens; "custom" and "custom-state" are reserved) · name · emoji
+#         description (at most 100 characters, shown in the menu) · scope: alliance | state
+#         default_recurrence: { kind: once } | { kind: every_n_days, interval_days: N } | { kind: weekly, weekdays: [tue, thu] }
+#                             (weekly without weekdays: the weekday of the first date)
+#         duration_minutes · reminder_offsets_min (minutes before the start, at most 5)
+#         rsvp_options (at most 4; [] = no buttons; when missing: Yes, No, Maybe) · post_ahead_hours (default 24)
+version: 1
+presets:
+  - key: bear-trap-1
+    name: Bear Trap 1
+    emoji: '🐻'
+    description: Alliance Bear Trap, first trap
+    scope: alliance
+    default_recurrence: { kind: every_n_days, interval_days: 2 }
+    duration_minutes: 30
+    reminder_offsets_min: [30, 10, 0]
+    rsvp_options: ['Yes', 'No', 'Maybe']
+    post_ahead_hours: 24
+  - key: bear-trap-2
+    name: Bear Trap 2
+    emoji: '🐻'
+    description: Alliance Bear Trap, second trap (at a different time)
+    scope: alliance
+    default_recurrence: { kind: every_n_days, interval_days: 2 }
+    duration_minutes: 30
+    reminder_offsets_min: [30, 10, 0]
+    rsvp_options: ['Yes', 'No', 'Maybe']
+    post_ahead_hours: 24
+  - key: crazy-joe
+    name: Crazy Joe
+    emoji: '🤪'
+    description: Defend the city against the waves of Crazy Joe
+    scope: alliance
+    default_recurrence: { kind: weekly, weekdays: [tue, thu] }
+    duration_minutes: 30
+    reminder_offsets_min: [30, 10, 0]
+    rsvp_options: ['Yes', 'No', 'Maybe']
+    post_ahead_hours: 24
+  - key: foundry-battle
+    name: Foundry Battle
+    emoji: '🏭'
+    description: Alliance battle for the Foundry, every other Sunday
+    scope: alliance
+    default_recurrence: { kind: every_n_days, interval_days: 14 }
+    duration_minutes: 60
+    reminder_offsets_min: [60, 30, 10, 0]
+    rsvp_options: ['Legion 1', 'Legion 2', 'Unavailable']
+    post_ahead_hours: 24
+  - key: canyon-clash
+    name: Canyon Clash
+    emoji: '⛰️'
+    description: Three-alliance battle in the canyon, every 4 weeks on Saturday
+    scope: alliance
+    default_recurrence: { kind: every_n_days, interval_days: 28 }
+    duration_minutes: 60
+    reminder_offsets_min: [60, 30, 10, 0]
+    rsvp_options: ['Legion 1', 'Legion 2', 'Unavailable']
+    post_ahead_hours: 24
+  - key: svs
+    name: State vs State
+    emoji: '⚔️'
+    description: Battle day of State vs State
+    scope: state
+    default_recurrence: { kind: every_n_days, interval_days: 28 }
+    duration_minutes: 60
+    reminder_offsets_min: [60, 30, 10, 0]
+    rsvp_options: ['Yes', 'No', 'Maybe']
+    post_ahead_hours: 24
+  - key: alliance-championship
+    name: Alliance Championship
+    emoji: '🏆'
+    description: Weekly alliance championship
+    scope: alliance
+    default_recurrence: { kind: weekly }
+    duration_minutes: 30
+    reminder_offsets_min: [30, 10, 0]
+    rsvp_options: ['Yes', 'No', 'Maybe']
+    post_ahead_hours: 24

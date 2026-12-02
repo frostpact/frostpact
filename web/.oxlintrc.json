@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["dist", "test-results", "playwright-report"],
+  "overrides": [
+    {
+      "files": ["src/shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@admin/|(^|/)admin/",
+                "message": "shared/ must not import from admin/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/portal/**"],
+      "plugins": ["react"],
+      "rules": {
+        "react/no-danger": "error",
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@shared/ui",
+                "message": "import @shared/ui/<Component> in the portal (weight of the first page)."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^@admin/|(^|/)admin/",
+                "message": "portal/ must not import from admin/."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

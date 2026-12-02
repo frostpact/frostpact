@@ -1,0 +1,98 @@
+# Privacy notes for operators
+
+This file is for whoever runs an installation of Frostpact: what the bot stores, what leaves your server and how members
+delete their data. You choose the modules and you answer to your members for them; in the European Union you are the
+controller of their personal data under the GDPR. Tell your members what your installation does. This file is a starting
+point, not legal advice.
+
+## What the bot stores
+
+In its PostgreSQL database:
+
+- the Discord user IDs of the people it meets; the registrations of the members with their Player IDs and the game data
+  read from Whiteout Stats (nickname, furnace level, state, alliance); their farm accounts;
+- events, answers and attendance; tickets (the answers of their form; the transcript is not in the database, see below); suggestions and votes; gift code redemptions;
+- translations, kept 30 days as a cache;
+- Ko-fi donations: the name and the message the donor chose to show, the amount, the currency and the tier (not the
+  e-mail address);
+- for the portal: sessions and personal links (only SHA-256 hashes of their tokens), push subscriptions, the calendar
+  link of each person (hashed), notifications, preferences and the messages of the chat linked to Discord;
+- an audit log of the actions of the staff and of some actions of the members, such as a registration deleted.
+
+On disk, in the media volume: images sent from the portal, until they reach Discord (an unused one goes after an hour),
+and a cache of Discord attachments and emojis, capped by `PORTAL_MEDIA_CACHE_MB`.
+
+The daily backups in `backups/` hold the whole database for 7 days; the dumps belong to root and have permissions 600. The
+logs (the standard output of the container) carry IDs and events: the logger removes tokens, and the webhook listener never
+logs bodies.
+
+## What leaves your server
+
+| Destination                                                       | What                                                                                                                | When                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Discord                                                           | What the bot posts; the messages written in the chat of the portal, posted through webhooks with the author's name. | Always; the chat with `bridge`.       |
+| Anthropic                                                         | The text of a message someone asks to translate and the target language, with the glossary of `translate.yaml`.     | `translate`                           |
+| Whiteout Stats                                                    | Player IDs, to read the game data.                                                                                  | `members`                             |
+| The gift code service of the game                                 | Player IDs and gift codes.                                                                                          | `giftcodes` with `GIFTCODE_SIGN_KEY`  |
+| whiteoutsurvival.dev                                              | Nothing personal: the bot only reads the list of codes.                                                             | `giftcodes`                           |
+| Push services of the browsers (Google, Mozilla, Apple, Microsoft) | Encrypted notifications for the devices that subscribed.                                                            | `portal` with VAPID keys              |
+| Calendar apps                                                     | The events, through the personal calendar link of a member.                                                         | When a member subscribes to the link. |
+| Cloudflare                                                        | All the traffic of the panel, the portal and the webhooks.                                                          | With the Cloudflare Tunnel.           |
+
+The bot sends pushes only to `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com` and the
+hosts under `notify.windows.com`. Whoever has a calendar link sees the events in it; Profile → New calendar link makes a new link and
+the old one stops at once. Ko-fi sends the donations to the bot; the bot sends nothing to Ko-fi. The address of a visitor, read from
+`CF-Connecting-IP`, is used only by the rate limit, in memory, and is not saved.
+
+## How members delete their data
+
+On Discord with `/unregister` or Delete my data under `/profile`; in the portal with More → Delete my data (the page of a person who is not approved yet has the same button). The bot
+deletes:
+
+- the registration and the game accounts;
+- their votes on suggestions, their answers to events and their attendance marks, their place in tickets, their gift
+  code redemptions, their translations and translation requests;
+- in the portal: sessions (also those of the staff panel opened from the portal), push subscriptions, the calendar link,
+  notifications, personal links, preferences and pending requests to link Discord;
+- the messages they wrote in the chat of the portal: from the database at once, from Discord through a background job
+  that tries again when Discord fails.
+
+Delete my data is refused for 24 hours after a registration was rejected; the member can try again after that.
+
+What stays:
+
+- the totals shown in the announcements of events that are already over: they are numbers, without names, and are not
+  redrawn when an answer is deleted;
+- the identity, with the Discord user ID of a person who has Discord (a person without Discord is closed and cannot sign
+  in again); the audit log points to it;
+- tickets, with the answers of their form (`form_data`), and suggestions, with their title, text and author name;
+- the transcripts of closed tickets: the bot posts them in `#ticket-logs` (`#bot-log` for reports) and sends them to the
+  author in a direct message. They are messages of the bot, which the member cannot delete alone, and neither can the
+  bot on their behalf;
+- what they wrote directly on Discord (Discord's own tools delete it);
+- the entries of the audit log, and the backups until they rotate out after 7 days.
+
+## How long things stay
+
+| Data                              | How long                                                   |
+| --------------------------------- | ---------------------------------------------------------- |
+| Personal links of the portal      | 7 days, or until used.                                     |
+| Sessions of the staff panel       | 7 days without use, 30 days at most.                       |
+| Sessions of the portal            | 90 days without use.                                       |
+| Images sent from the portal       | Until they reach Discord; an unused one, an hour.          |
+| Translations                      | 30 days.                                                   |
+| Cache of Discord media            | Until the cap of `PORTAL_MEDIA_CACHE_MB`.                  |
+| Backups made by the compose file  | 7 days.                                                    |
+| Logs of the container             | Docker keeps 3 files of 10 MB (`json-file`).               |
+| Messages of the portal chat       | No expiry, until deleted or the author deletes their data. |
+| Events, answers, attendance       | No expiry.                                                 |
+| Tickets and suggestions           | No expiry.                                                 |
+| Registrations of members who left | No expiry, until they delete their data.                   |
+| Audit log                         | No expiry.                                                 |
+
+## Your checklist
+
+- Tell your members which modules you run and what they send out (the table above).
+- Give the Anthropic key a spend limit and keep `TRANSLATE_MONTHLY_BUDGET_USD` low.
+- Keep `.env.production` and `backups/` readable only by you, and copy the backups to a safe place.
+- Serve the panel and the portal over HTTPS only.

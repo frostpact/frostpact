@@ -1,0 +1,304 @@
+# Installing Frostpact
+
+This guide goes from nothing to a running installation: the Discord application, the server, the host, every variable,
+the optional services and the backups. The short sheet of everyday commands is [deploy/README.md](../deploy/README.md),
+the YAML files are described in [configuration.md](configuration.md), and how the parts work together is in
+[architecture.md](architecture.md).
+
+## 1. What you need
+
+- A Discord server where you have the Administrator permission. One installation serves one server.
+- A Linux host with Docker Engine and the Compose plugin.
+- For the staff panel, the portal and Ko-fi: public HTTPS addresses, through the Cloudflare Tunnel or your own reverse
+  proxy (section 7).
+- The keys of the services of the modules you turn on: Whiteout Stats (`members`), Anthropic (`translate`), Ko-fi
+  (`donations`).
+
+## 2. The Discord application
+
+1. Open the Discord Developer Portal (<https://discord.com/developers/applications>) and create an application.
+2. **Bot**: reset the token and keep it for `DISCORD_TOKEN`. Under Privileged Gateway Intents turn on:
+   - **Server Members Intent**: always needed; without it the login fails.
+   - **Message Content Intent**: needed by `bridge` (it asks for it at login, so the login fails without it), by the
+     transcripts of `tickets` and by `translate`, which read the text of messages.
+
+   Turning **Public Bot** off keeps the bot in your servers only.
+3. **OAuth2** (for the modules `admin`, `portal` and `bridge`): reset the client secret and keep it for
+   `DISCORD_CLIENT_SECRET`. Add one redirect for each public address:
+   - `ADMIN_PUBLIC_URL` followed by `/auth/discord/callback`, for example `https://admin.example.org/auth/discord/callback`;
+   - `PORTAL_PUBLIC_URL` followed by `/auth/discord/callback`, for example `https://portal.example.org/auth/discord/callback`.
+
+   Sign-in asks Discord only for the `identify` scope, and the bot revokes the access token right after reading the
+   user ID.
+4. **Invite the bot.** From a clone of this repository, after `pnpm install`:
+
+   ```sh
+   node scripts/invite-url.ts <APPLICATION_ID>
+   ```
+
+   It prints the invitation link with the scopes `bot` and `applications.commands` and the permissions of
+   `src/core/botPermissions.ts` (the integer `1495591808082`): View Channels, Send Messages, Send Messages in Threads,
+   Create Public Threads, Create Private Threads, Manage Threads, Embed Links, Attach Files, Read Message History, Add
+   Reactions, Use External Emojis, Mention @everyone, @here and All Roles, Manage Messages, Manage Roles, Manage
+   Channels, Manage Nicknames, Manage Webhooks, Kick Members, Timeout Members, Connect, Speak. Never Administrator. Kick
+   Members and Timeout Members are there only so that the bot can give them to the Moderator role. Open the link and add
+   the bot to your server.
+
+## 3. The Discord server
+
+- **IDs.** Turn on Developer Mode (User Settings → Advanced). Right-click the server → Copy Server ID: that is
+  `GUILD_ID`.
+- **The Admin role.** Create a role for the Admins of the bot (or pick an existing one) and copy its ID: that is
+  `ADMIN_ROLE_ID`. An Admin is a member with this role or with the Administrator permission of Discord. Admins run
+  `/setup` and `/alliance`, manage the alliances and the linked channels, and are the only ones who can use the portal
+  while it is closed.
+- **Community.** The forum of suggestions needs the Community feature (Server Settings → Enable Community). Without it,
+  `/setup preview` says so and `/setup apply` creates everything else.
+- **The role of the bot.** The bot can only manage roles below its own. After the first `/setup apply`, keep the role of
+  the bot above Guest, Diplomat, Moderator and the roles of the alliances; `/setup preview` names any role that is above
+  it.
+
+## 4. The host
+
+Pick a folder, for example `/opt/frostpact`, and put the files of the release in it:
+
+```sh
+mkdir -p /opt/frostpact/config /opt/frostpact/backups
+chmod 700 /opt/frostpact/backups
+cd /opt/frostpact
+base=https://raw.githubusercontent.com/frostpact/frostpact/main
+curl -fsSLO "$base/deploy/docker-compose.prod.yml"
+curl -fsSL -o .env.production "$base/deploy/.env.production.example"
+for f in server-template.yaml event-presets.yaml translate.yaml; do curl -fsSL -o "config/$f" "$base/config/$f"; done
+chmod 600 .env.production
+```
+
+The bot runs as the user `node` (uid 1000) inside the container: the files of `config/` must be readable by it.
+
+To use your own icons, put them in `config/brand/` (optional; see [Icons](configuration.md#icons)).
+
+## 5. Configuration
+
+Edit `.env.production` on the host with a text editor. Never paste a secret into a chat, a ticket or a log. The bot checks
+every variable when it starts: a wrong value stops it with `Invalid configuration: NAME: rule` in its log, and Docker
+starts it again until you fix the value.
+
+### Variables of the compose file
+
+| Variable            | Default                              | What it does                                                                                 |
+| ------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `COMPOSE_PROFILES`  | empty                                | Optional services: `tunnel`, `autoupdate`, comma-separated.                                  |
+| `IMAGE`             | `ghcr.io/frostpact/frostpact:latest` | The image of the bot.                                                                        |
+| `TZ`                | `UTC`                                | Time zone of the names of the backups and of the logs of watchtower.                         |
+| `POSTGRES_USER`     | `frostpact` in the example           | User of the database.                                                                        |
+| `POSTGRES_PASSWORD` | none: required                       | Password of the database (secret). Use only letters and digits, for example `openssl rand -hex 32`: `$`, `#`, a space, `/`, `?`, `@` and `%` break `.env.production` or `DATABASE_URL`. PostgreSQL does not start without it.                     |
+| `POSTGRES_DB`       | `frostpact` in the example           | Name of the database.                                                                        |
+| `TUNNEL_TOKEN`      | empty                                | The token of the Cloudflare Tunnel (secret), with the profile `tunnel`.                      |
+
+A secret of any other variable that contains `$`, `#` or a space goes between single quotes in `.env.production`, for example `WHITEOUTSTATS_API_KEY='ab$c #d'`: Compose reads an unquoted `$` as a variable and an unquoted ` #` as the start of a comment, and it interprets nothing inside single quotes. The password of the database is the exception: it takes only letters and digits (see above).
+
+### Variables of the bot
+
+All of them come from `src/core/config.ts`. "Required with" names the module that needs the variable.
+
+| Variable | Required | Default | What it does |
+| --- | --- | --- | --- |
+| `BRAND_NAME` | no | `Frostpact` | The name of your installation, 1 to 40 characters, without control characters and without "discord" or "clyde" in any capitalization (Discord refuses them in the name of a webhook): the titles of the panel and the portal, the name of the portal app, the calendar, the name of the chat webhooks and the messages on Discord. |
+| `DISCORD_TOKEN` | yes | | The token of the bot (secret). |
+| `GUILD_ID` | yes | | The ID of your Discord server. |
+| `ADMIN_ROLE_ID` | yes | | The ID of the role of the Admins of the bot. |
+| `DATABASE_URL` | yes | built by the compose | A `postgres://` URL. The compose builds it from `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`. |
+| `ENABLED_MODULES` | no | `structure,members,events,tickets,suggestions,giftcodes,translate` | The modules, comma-separated; `structure` is always needed. See "Modules" below. |
+| `LOG_LEVEL` | no | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. The logs are JSON lines on standard output. |
+| `GIT_SHA` | no | `dev` | Shown as Version by the Bot status button. The Docker image sets it to the commit it was built from. |
+| `CONFIG_DIR` | no | `config` | The folder of the three YAML files. The Docker image sets it to `/app/config`. |
+| `UPTIME_PUSH_URL` | no | | A URL the bot calls with GET every 30 seconds while it is healthy (a push monitor, for example of Uptime Kuma). |
+| `WHITEOUTSTATS_API_KEY` | with `members` | | The key of the Whiteout Stats API (secret). |
+| `MAX_FARM_ACCOUNTS` | no | `5` | The farm accounts a member may add, 0 to 10. |
+| `GIFTCODE_SIGN_KEY` | no | | The signing key of the automatic redemption of gift codes (secret). Without it the `giftcodes` module collects and announces new codes but does not redeem them; when the key arrives later it checks the codes gathered meanwhile (section 8, "Gift codes"). |
+| `GIFTCODE_CANARY_FID` | no | the first account with gift codes on | The Player ID (6 to 12 digits) a new code is tried on first. |
+| `GIFTCODE_DELAY_MS` | no | `2000` | The shortest pause between two redemption requests, 1000 to 60000 ms. |
+| `GIFTCODE_BACKFILL_DAYS` | no | `14` | A new account gets the active codes up to this many days old, 0 to 60. |
+| `ANTHROPIC_API_KEY` | with `translate` | | The key of the Anthropic API (secret). |
+| `TRANSLATE_MONTHLY_BUDGET_USD` | no | `20` | The spending on translations allowed in a calendar month (UTC), in US dollars, up to 1000. |
+| `TRANSLATE_USER_LIMIT_PER_HOUR` | no | `30` | The calls to the model one user can cause in an hour, 1 to 1000. |
+| `TRANSLATE_PUBLIC_TTL_MIN` | no | `10` | The minutes a public translation (a flag reaction) stays before the bot deletes it, 1 to 60. |
+| `KOFI_VERIFICATION_TOKEN` | with `donations` | | The verification token of the Ko-fi webhooks (secret). |
+| `HTTP_PORT` | no | `8080` | The port of the webhook listener (Ko-fi). |
+| `DISCORD_CLIENT_SECRET` | with `admin`, `portal`, `bridge` | | The OAuth2 client secret (secret). The bot also derives from it the keys of the sign-in state and of the stored chat webhooks: after a change, sign-ins in progress fail once and the bot creates the webhooks again. |
+| `ADMIN_PUBLIC_URL` | with `admin` | | The origin of the staff panel, for example `https://admin.example.org`: no path, `http` only for `localhost`. |
+| `ADMIN_PORT` | no | `8081` | The port of the panel; different from `HTTP_PORT`. |
+| `PORTAL_PUBLIC_URL` | with `portal` | | The origin of the portal, for example `https://portal.example.org`; also the base of the personal links. |
+| `PORTAL_PORT` | no | `8082` | The port of the portal; different from `HTTP_PORT` and `ADMIN_PORT`. |
+| `PORTAL_OPEN` | no | `false` | `false`: only the Admins use the portal, everyone else reads "The portal isn't open yet.". `true`: open to the members. |
+| `PORTAL_MEDIA_DIR` | no | `/var/cache/frostpact-media` | An absolute folder, writable by the bot, where the chat keeps `uploads/` and `cache/`. With Docker keep the default: the compose mounts the volume `media` there. |
+| `PORTAL_MEDIA_CACHE_MB` | no | `2048` | The cap of the cache of Discord media, 64 to 100000 MB; the least used files go first. |
+| `VAPID_PUBLIC_KEY` | no | | The public Web Push key of the portal; set together with `VAPID_PRIVATE_KEY` (section 8). |
+| `VAPID_PRIVATE_KEY` | no | | The private Web Push key (secret). Without the pair the pushes are off. |
+
+### Modules
+
+`ENABLED_MODULES` lists the modules to run. The bot refuses to start when a module misses another one or its key.
+
+| Module | What it does | Needs |
+| --- | --- | --- |
+| `structure` | Builds roles, categories, channels and panels from `config/server-template.yaml` (`/setup preview`, `/setup apply`), manages the alliances (`/alliance`), temporary channels and the donations panel. | Always on. |
+| `members` | Registration with the in-game Player ID, approval by the R4 and R5, game accounts and farms, roles and nicknames from the game data, `/profile`, Delete my data. | `WHITEOUTSTATS_API_KEY` |
+| `events` | Alliance and state events from `config/event-presets.yaml`, announcements, reminders, answers and attendance. | |
+| `tickets` | Private tickets for support and applications, with transcripts. | `members`, Message Content Intent |
+| `suggestions` | A forum of suggestions with votes and statuses. | A Community server |
+| `giftcodes` | Announces new gift codes; redeems them only with a signing key (README, "Gift codes"). | `members` |
+| `translate` | Translations of messages on request: a flag reaction or "Translate to my language". | `ANTHROPIC_API_KEY`, `config/translate.yaml`, Message Content Intent |
+| `donations` | Ko-fi donations announced in `#supporters`, with a monthly goal. | `KOFI_VERIFICATION_TOKEN`, a public address for the webhook |
+| `admin` | The staff panel for the R4, the R5 and the Admins. | `members`, `DISCORD_CLIENT_SECRET`, `ADMIN_PUBLIC_URL`, a public address |
+| `portal` | The members' portal, an installable web app in English, Russian, Turkish and Simplified Chinese. | `admin`, `members`, `PORTAL_PUBLIC_URL`, `DISCORD_CLIENT_SECRET`, a public address |
+| `bridge` | The chat of the portal, linked both ways to Discord channels. | `members`, `DISCORD_CLIENT_SECRET`, Message Content Intent |
+
+## 6. First start
+
+```sh
+cd /opt/frostpact
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+docker compose -f docker-compose.prod.yml --env-file .env.production logs -f bot
+```
+
+The migrations of the database run first; the log then says `bot ready`, and `ps` shows the bot `healthy` within about a
+minute. Then, on Discord, as an Admin:
+
+1. `/setup preview` lists what the bot would create or fix; `/setup apply` creates the roles, the categories, the channels
+   and the panels of the template. `#bot-log` gets the panel of the Admins, with Setup preview, Setup apply, Add alliance
+   and Bot status.
+2. `/alliance add` for each alliance: the tag (2 to 5 letters or digits), the name, the kind (`main`, `sister` or
+   `academy`) and the state number of the game. The bot creates the three roles of `allianceRoles` (with the template of
+   the repository: `TAG`, `TAG R4`, `TAG R5`) and the category of the alliance with its channels.
+3. Give the R4 and R5 roles of each alliance to its officers. The members register from `#welcome`.
+
+## 7. Bringing the traffic in
+
+The panel (`ADMIN_PORT`), the portal (`PORTAL_PORT`) and the Ko-fi webhooks (`HTTP_PORT`) need HTTPS addresses. The compose
+publishes them only on `127.0.0.1`.
+
+The bot limits requests per visitor by reading the header `CF-Connecting-IP`. Whatever brings the traffic in must set it
+to the address of the visitor; never expose the ports directly, or every visitor could choose its own address.
+
+### Cloudflare Tunnel
+
+1. Cloudflare dashboard → Zero Trust → Networks → Tunnels: create a tunnel of type cloudflared and copy its token into
+   `TUNNEL_TOKEN`.
+2. Add public hostnames to the tunnel: the panel to `http://bot:8081`, the portal to `http://bot:8082`, the webhooks to
+   `http://bot:8080` (or your `ADMIN_PORT`, `PORTAL_PORT`, `HTTP_PORT`; only `POST /webhooks/kofi` is served there; a WAF rule can let only that through).
+3. Add `tunnel` to `COMPOSE_PROFILES` and run `up -d`.
+
+Cloudflare sets `CF-Connecting-IP` by itself. The panel and the portal allow only their own scripts (Content Security
+Policy): turn off Rocket Loader and Web Analytics for their hostnames if the console of the browser shows blocked scripts.
+The HTML is served with `Cache-Control: no-cache, no-transform`, which asks proxies not to change it.
+
+### Your own reverse proxy
+
+Terminate HTTPS in the proxy and forward to the loopback ports. An example with Caddy:
+
+```
+admin.example.org {
+	reverse_proxy 127.0.0.1:8081 {
+		header_up CF-Connecting-IP {remote_host}
+	}
+}
+portal.example.org {
+	reverse_proxy 127.0.0.1:8082 {
+		header_up CF-Connecting-IP {remote_host}
+	}
+}
+```
+
+An example with nginx, in each `location`: `proxy_pass http://127.0.0.1:8081;` (or `8082`, `8080`),
+`proxy_set_header CF-Connecting-IP $remote_addr;` and `proxy_set_header Host $host;`. The live updates of the panel and
+the portal are server-sent events: the bot answers them with `X-Accel-Buffering: no`, which nginx honours.
+
+## 8. Services
+
+### Whiteout Stats (`members`)
+
+The `members` module reads the game data of a Player ID (nickname, furnace level, state, alliance) from the Whiteout Stats
+API. Every installation uses its own key: sign in with Discord at <https://api.whiteoutstats.com> and create one for
+`WHITEOUTSTATS_API_KEY`. The bot stays inside the limits of the key: it reads the headers `x-ratelimit-remaining-minute`
+and `x-ratelimit-remaining-day`, waits 90 seconds when the limit of the minute is reached, and pauses the sync when fewer
+than 500 requests are left for the day. The sync checks up to 150 accounts per run, 1.5 seconds apart; a main account is
+checked again after 20 hours, a farm after 6 days.
+
+### Anthropic (`translate`)
+
+Create an API key in the Anthropic Console, preferably in a workspace of its own with a spend limit, and put it in
+`ANTHROPIC_API_KEY`. The bot keeps its own budget too: `TRANSLATE_MONTHLY_BUDGET_USD` per calendar month (UTC), with a
+note in `#bot-log` at 80% and when the budget is spent; translations stop until the first day of the next month. The flags
+and the glossary of the game are in `config/translate.yaml`.
+
+### Ko-fi (`donations`)
+
+1. Ko-fi → More → API → Webhooks: copy the Verification Token into `KOFI_VERIFICATION_TOKEN`, add `donations` to
+   `ENABLED_MODULES` and run `up -d bot`.
+2. Run `/setup apply`: it creates `#supporters`. Set the monthly goal and the price of a coffee with Edit donations in
+   `#bot-log`.
+3. Set the webhook address on Ko-fi to your public address followed by `/webhooks/kofi`, then press the test button: the
+   test donation is announced in `#bot-log`, never in `#supporters`.
+
+### Push notifications (`portal`)
+
+The portal sends pushes through the push services of the browsers with a VAPID key pair. Generate it with the command of
+[deploy/README.md](../deploy/README.md#push-keys-of-the-portal) (in development: `pnpm -s vapid:generate >> .env`). Pushes
+need an `https` portal address.
+
+### Gift codes (`giftcodes`)
+
+Read the section "Gift codes" of the README before you set `GIFTCODE_SIGN_KEY`.
+
+- **Without the key** the module collects the new codes from its source and announces them in `#gift-codes`, and the
+  staff can add a code by hand; it does not redeem any. Members redeem the codes in game.
+- **When the key arrives later**, after a period without it, the worker checks the codes gathered meanwhile one at a
+  time, the oldest first, before redeeming them for the accounts that have gift codes on.
+- **A code that is no longer good** (expired, invalid or used up) is not redeemed: each one gets its own message in
+  `#gift-codes` that says which it is.
+
+### Uptime monitor
+
+Set `UPTIME_PUSH_URL` to the push URL of your monitor: the bot calls it every 30 seconds while it is connected to Discord
+and to the database.
+
+## 9. The portal
+
+While `PORTAL_OPEN=false` only the Admins can use the portal. Members sign in with Discord, or without Discord through a
+personal link: `/portal` gives one to an approved member, and the staff create one when they add a member without Discord
+from the panel. A link works for 7 days and once. When you are ready, set `PORTAL_OPEN=true` and run `up -d bot`.
+
+## 10. Backups and restore
+
+The `backup` service keeps a daily dump for 7 days in `backups/`; the restore is in
+[deploy/README.md](../deploy/README.md#backups-and-restore). The dumps belong to root with permissions 600, and `backups/` is `700`: to copy them elsewhere you need `sudo`. Copy them somewhere else too: a backup on the same disk
+does not survive the disk.
+
+## 11. Updates
+
+See [deploy/README.md](../deploy/README.md#updates): watchtower (profile `autoupdate`) or `pull` and `up -d` by hand.
+Each release is listed in [CHANGELOG.md](../CHANGELOG.md).
+
+## 12. Without Docker
+
+Install Node 26, pnpm 9.15.4 and PostgreSQL 18, then from a clone:
+
+```sh
+pnpm install --prod
+pnpm --dir web install && pnpm --dir web build
+node src/index.ts
+```
+
+with the variables of section 5 in the environment (`CONFIG_DIR` defaults to `config` in the current folder,
+`PORTAL_MEDIA_DIR` to `/var/cache/frostpact-media`, which must exist and be writable).
+
+## 13. Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| `Invalid configuration: NAME: rule` in the log | Fix that variable in `.env.production`, then `up -d bot`. |
+| The login to Discord fails with a "disallowed intents" error | Turn on the intents of section 2. |
+| `PORTAL_MEDIA_DIR ... is not writable by the bot` | The volume or folder must belong to uid 1000. |
+| `/setup preview` says a role is above the role of the bot | Move the role of the bot higher in Server Settings → Roles. |
+| No pushes | Check the VAPID keys and that `PORTAL_PUBLIC_URL` is `https`. |

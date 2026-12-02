@@ -1,0 +1,71 @@
+# Translation. The bot reads this file at startup: restart it after a change.
+# flags: flag → language, with the English name the model reads. The same name as a language of Discord
+#   (src/modules/translate/languages.ts) shares the cache with the "Translate to my language" menu.
+#   A language can have several flags; a flag that is not listed here does nothing.
+# glossary: terms of Whiteout Survival that the translation keeps as they are, with their meaning for the model.
+version: 1
+
+flags:
+  '🇬🇧': English
+  '🇺🇸': English
+  '🇮🇹': Italian
+  '🇫🇷': French
+  '🇩🇪': German
+  '🇪🇸': Spanish
+  '🇲🇽': Latin American Spanish
+  '🇦🇷': Latin American Spanish
+  '🇧🇷': Brazilian Portuguese
+  '🇵🇹': European Portuguese
+  '🇷🇺': Russian
+  '🇺🇦': Ukrainian
+  '🇵🇱': Polish
+  '🇹🇷': Turkish
+  '🇳🇱': Dutch
+  '🇸🇪': Swedish
+  '🇳🇴': Norwegian
+  '🇩🇰': Danish
+  '🇫🇮': Finnish
+  '🇨🇿': Czech
+  '🇷🇴': Romanian
+  '🇭🇺': Hungarian
+  '🇬🇷': Greek
+  '🇧🇬': Bulgarian
+  '🇭🇷': Croatian
+  '🇷🇸': Serbian
+  '🇱🇹': Lithuanian
+  '🇯🇵': Japanese
+  '🇰🇷': Korean
+  '🇨🇳': Simplified Chinese
+  '🇹🇼': Traditional Chinese
+  '🇭🇰': Traditional Chinese
+  '🇹🇭': Thai
+  '🇻🇳': Vietnamese
+  '🇮🇩': Indonesian
+  '🇵🇭': Filipino
+  '🇲🇾': Malay
+  '🇮🇳': Hindi
+  '🇸🇦': Arabic
+  '🇪🇬': Arabic
+  '🇦🇪': Arabic
+  '🇮🇱': Hebrew
+  '🇮🇷': Persian
+
+glossary:
+  - { term: R1, meaning: lowest alliance rank }
+  - { term: R2, meaning: alliance rank }
+  - { term: R3, meaning: alliance rank }
+  - { term: R4, meaning: alliance officer }
+  - { term: R5, meaning: alliance leader }
+  - { term: SvS, meaning: State vs State war event }
+  - { term: KvK, meaning: another name for SvS }
+  - { term: FC, meaning: 'Fire Crystal: the furnace levels after 30' }
+  - { term: rally, meaning: a joint attack started by one player that others join }
+  - { term: NAP, meaning: non-aggression pact between alliances }
+  - { term: farm, meaning: a secondary account of a player }
+  - { term: Bear Trap, meaning: alliance event against the bear }
+  - { term: Crazy Joe, meaning: alliance defense event }
+  - { term: Foundry, meaning: 'Foundry Battle: alliance event' }
+  - { term: Canyon Clash, meaning: alliance event }
+  - { term: Frostfire Mine, meaning: event }
+  - { term: Sunfire Castle, meaning: the castle the alliances fight for }
+  - { term: Hall of Chiefs, meaning: event }

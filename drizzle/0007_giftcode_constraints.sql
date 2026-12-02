@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "gift_codes_live_lower" ON "gift_codes" USING btree (lower("code")) WHERE status in ('validating', 'active', 'completed');--> statement-breakpoint
+ALTER TABLE "gift_code_queue" ADD CONSTRAINT "gift_code_queue_one_row" CHECK ("gift_code_queue"."id" = 1);

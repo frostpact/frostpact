@@ -1,0 +1,32 @@
+/** English texts of the portal API. */
+export const portalStrings = {
+  closed: "The portal isn't open yet.",
+  linkExpired: 'This link has expired. Ask your alliance staff for a new one.',
+  onlyMembers: 'Only approved members can do this.',
+  noDevice: 'Unknown device',
+  portalMember: 'Portal member',
+  linkRequestGone: 'This request has expired.',
+  discordTaken: 'This Discord account already belongs to another member.',
+  hasDiscord: 'This member already has a Discord account.',
+  notMember: 'This person is not a member.',
+  silenceHasDiscord: 'This member has Discord: use a timeout on Discord.',
+  pushOff: 'Notifications are not set up on this server yet.',
+  pushUnsupported: "This browser's notification service isn't supported.",
+  eventNotFound: 'This event is not in the portal.',
+  moduleOff: 'This part of the bot is turned off.',
+  forbidden: "You can't do this here.",
+  slowDown: 'Slow down a little.',
+  silenced: (until: Date) =>
+    `You can't write until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC.`,
+  discordUnavailable: "Discord isn't answering. Try again in a minute.",
+  uploadTooBig: 'The image is too large: at most 8 MB.',
+  uploadForm: 'Send the image as multipart/form-data.',
+  empty: 'Write a message or add an image.',
+  tooLong: (max: number) => `The message is too long: at most ${max} characters.`,
+  formerMember: 'Former member',
+  webhook: 'a webhook',
+  replyGone: 'The message you are replying to was deleted.',
+  personGone: 'This person can no longer be picked. Search again.',
+  linkReply: (url: string, unixTs: number) =>
+    `🔑 Your personal link to the portal: <${url}>\nIt works once and expires <t:${unixTs}:R>. Don't share it: whoever opens it signs in as you.`,
+} as const;

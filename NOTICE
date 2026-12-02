@@ -1,0 +1,43 @@
+Frostpact
+Copyright (C) 2026 Alessandro Vettor and Frostpact contributors
+
+Frostpact is free software under the GNU Affero General Public License, version 3 only (see LICENSE).
+
+Additional terms
+----------------
+Additional terms under section 7(b) of the GNU Affero General Public License version 3: every copy and every modified
+version of this program that offers a user interface must keep the notice "Powered by Frostpact", with its link to
+https://frostpact.com, where the staff panel and the members' portal show it today, or in an equally visible place.
+
+Not affiliated
+--------------
+Frostpact is an independent project. It is not affiliated with, endorsed, sponsored or approved by Century Games.
+Whiteout Survival is a trademark of its owner, named here only to say which game the project works with.
+
+Fonts
+-----
+- Lilita One (assets/fonts/LilitaOne-Regular.ttf): Copyright (c) 2011 Juan Montoreano, with Reserved Font Name Lilita.
+  SIL Open Font License 1.1; the full text is in assets/fonts/OFL.txt. Used unmodified to draw the donation animations.
+- Inter (npm package @fontsource-variable/inter): Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).
+  SIL Open Font License 1.1. Bundled in the build of the web apps.
+- Manrope (npm package @fontsource-variable/manrope): Copyright 2019 The Manrope Project Authors
+  (https://github.com/sharanda/manrope). SIL Open Font License 1.1. Bundled in the build of the web apps.
+
+Libraries
+---------
+The dependencies are installed from npm and used without changes.
+- Apache License 2.0: @anthropic-ai/sdk, discord.js, @discordjs/builders, @discordjs/collection, @discordjs/formatters,
+  @discordjs/rest, @discordjs/util, @discordjs/ws, drizzle-orm, @opentelemetry/api, ecdsa-sig-formatter.
+- Mozilla Public License 2.0: web-push (source code: https://github.com/web-push-libs/web-push).
+- The others are under MIT, ISC, BSD-3-Clause, 0BSD or the Unlicense.
+`pnpm licenses list --prod`, in the root of the repository and in web/, lists every package with its license. The Docker
+image contains LICENSE and NOTICE, the packages of the server with their own license files in node_modules, and the
+compiled code of the web apps in web/dist. Every build of the web apps also writes web/dist/THIRD-PARTY-NOTICES.txt,
+with the name, version, license and license text of each library and font in the bundle; the staff panel and the
+portal serve it as /THIRD-PARTY-NOTICES.txt on their own host.
+
+Data
+----
+- The list of gift codes comes from https://whiteoutsurvival.dev, credited as its API asks.
+  tests/fixtures/whiteoutsurvival-dev-gift-codes.json is a saved answer of that API, used by the tests.
+- Player data comes from the Whiteout Stats API (https://api.whiteoutstats.com), with the key of each installation.

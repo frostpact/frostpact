@@ -1,0 +1,1 @@
+ALTER TABLE "bridge_messages" ADD COLUMN "forwarded" boolean DEFAULT false NOT NULL;

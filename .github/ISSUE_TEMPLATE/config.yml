@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/frostpact/frostpact/security/advisories/new
+    about: A private report through GitHub Security Advisories (SECURITY.md). Never a public issue.

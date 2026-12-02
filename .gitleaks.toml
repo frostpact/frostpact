@@ -1,0 +1,21 @@
+# gitleaks configuration: the default rules of gitleaks, and the fake values of the tests below.
+#   gitleaks git --config .gitleaks.toml --redact .           every commit (CI)
+#   gitleaks dir --config .gitleaks.toml --redact <folder>    a tree before its first commit
+title = "Frostpact"
+
+[extend]
+useDefault = true
+
+# The tests prove that logs, errors and stored failures never carry a secret, so a few values in them are written to
+# look like one. Only these exact values are allowed: anything else gitleaks finds is read by a person first.
+[[allowlists]]
+description = "Fake secrets of the tests"
+regexTarget = "secret"
+regexes = [
+  # tests/int/core/scheduler.test.ts: the body of a failed query, which the stored failure must not hold
+  '''^secret-suggestion-body-91d2$''',
+  # tests/unit/core/web/errors.test.ts: the parameter of a failed query, which the log must not hold
+  '''^reject-reason-7f3a$''',
+  # tests/unit/core/logger.test.ts: an interaction token ("interaction:token" in base64), which the log must not hold
+  '''^aW50ZXJhY3Rpb246dG9rZW4$''',
+]

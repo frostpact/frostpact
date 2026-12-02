@@ -1,0 +1,117 @@
+# Structure of the Discord server. After a change: restart the bot, then /setup preview and /setup apply.
+# Principals: everyone · guest · diplomat · moderator · members · r4 · r5 (every active alliance)
+#             own-members · own-r4 · own-r5 (only in allianceCategory: the alliance of that category)
+# A role with permissions gets those server permissions from the bot (names of PermissionFlagsBits of discord.js),
+#   and /setup apply puts them back when someone changes them by hand; without permissions the bot leaves them alone.
+# moderator sees wherever at least one other principal sees (not 🔒 ADMIN, 🎫 TICKETS and ⚔️ WAR ROOM, which the
+#   template opens to nobody; where everyone sees, there is no need to list it), writes or replies in posts wherever
+#   everyone who sees does, and is never in manage: it handles messages and threads with the permissions of its role.
+# A channel inherits view/send/manage from its category; the ones it declares replace the inherited ones.
+# Forums (type: forum, they need the Community feature): send = create posts, reply = write in posts;
+#   tags = the tags of the posts, allianceTags = one more tag for every active alliance. Only the bot applies them.
+# Constraints: send ⊆ view, manage ⊆ send, reply ⊆ view.
+# On an existing server Discord puts new categories at the bottom, in the order of the template: the bot does not reorder them.
+version: 1
+
+roles:
+  - { key: diplomat, name: Diplomat }
+  - { key: guest, name: Guest }
+  # The Admins give it by hand: it moderates, but has none of the Admin functions of the bot.
+  - key: moderator
+    name: Moderator
+    permissions: [KickMembers, ModerateMembers, ManageMessages, ManageThreads]
+
+allianceRoles:
+  member: '{TAG}'
+  r4: '{TAG} R4'
+  r5: '{TAG} R5'
+
+categories:
+  - key: start-here
+    name: '📌 START HERE'
+    view: [everyone]
+    channels:
+      - { key: welcome, name: welcome, panel: welcome }
+      - { key: rules, name: rules }
+      - { key: donations, name: donations, panel: donations }
+      # Announcements of the Ko-fi donations: only the bot writes.
+      - { key: supporters, name: supporters }
+
+  - key: community
+    name: '📢 COMMUNITY'
+    view: [members, r4, r5, moderator]
+    send: [members, r4, r5, moderator]
+    channels:
+      - { key: announcements, name: announcements, send: [r5] }
+      - { key: general, name: general }
+      - { key: events, name: events, send: [] }
+      # Gift codes: the panel with the opt-in and one progress message per code, read-only.
+      - { key: gift-codes, name: gift-codes, send: [], panel: giftcodes }
+      # Forum of the suggestions: only the bot creates the posts, from the New suggestion button.
+      - key: suggestions
+        name: suggestions
+        type: forum
+        send: []
+        reply: [members, r4, r5, moderator]
+        panel: suggestions
+        tags: [Open, Under review, Accepted, Rejected, Done]
+        allianceTags: true
+      - { key: general-voice, name: General, type: voice }
+
+  - key: diplomacy
+    name: '🤝 DIPLOMACY'
+    view: [guest, diplomat, r4, r5, moderator]
+    send: [guest, diplomat, r4, r5, moderator]
+    channels:
+      - { key: visitors, name: visitors }
+      - key: diplomacy
+        name: diplomacy
+        view: [diplomat, r4, r5, moderator]
+        send: [diplomat, r4, r5, moderator]
+
+  - key: support
+    name: '🎫 SUPPORT'
+    view: [guest, diplomat, members, r4, r5, moderator]
+    channels:
+      - { key: open-a-ticket, name: open-a-ticket, panel: tickets }
+
+  # Hidden: the bot creates one channel per ticket here, with the permissions of that ticket.
+  - key: tickets
+    name: '🎫 TICKETS'
+
+  - key: leadership
+    name: '👑 LEADERSHIP'
+    view: [r4, r5, moderator]
+    send: [r4, r5, moderator]
+    channels:
+      - { key: leadership, name: leadership }
+      - { key: ticket-logs, name: ticket-logs }
+
+  - key: admin
+    name: '🔒 ADMIN'
+    channels:
+      - { key: bot-log, name: bot-log, panel: admin }
+
+  - key: war-room
+    name: '⚔️ WAR ROOM'
+
+  - key: archive
+    name: '🗄️ ARCHIVE'
+    view: [r5, moderator]
+
+allianceCategory:
+  key: alliance
+  name: '🛡️ {TAG}'
+  view: [own-members, own-r4, own-r5, moderator]
+  send: [own-members, own-r4, own-r5, moderator]
+  channels:
+    - { key: announcements, name: '{tag}-announcements', send: [own-r4, own-r5], manage: [own-r4, own-r5] }
+    - { key: chat, name: '{tag}-chat' }
+    - { key: events, name: '{tag}-events', send: [own-r4, own-r5] }
+    - { key: war-room, name: '{tag}-war-room' }
+    - key: staff
+      name: '{tag}-staff'
+      view: [own-r4, own-r5, moderator]
+      send: [own-r4, own-r5, moderator]
+      panel: staff
+    - { key: voice, name: '{TAG} Voice', type: voice }

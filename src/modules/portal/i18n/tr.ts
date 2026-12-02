@@ -1,0 +1,42 @@
+import type { ServerEntry, ServerKey } from './index.ts';
+
+export const serverTr = {
+  'push.mention.title': '{name}, #{channel} kanalında senden bahsetti',
+  'push.reply.title': '{name}, #{channel} kanalında sana yanıt verdi',
+  'push.mention.image': 'Bir görsel gönderdi',
+  'push.mention.hidden': 'Yeni mesaj',
+  'push.someone': 'Biri',
+  'event.soon': {
+    one: '{event} {count} dakika sonra başlıyor',
+    other: '{event} {count} dakika sonra başlıyor',
+  },
+  'event.now': '{event} şimdi başlıyor',
+  'event.soonHours': {
+    one: '{event} {count} saat sonra başlıyor',
+    other: '{event} {count} saat sonra başlıyor',
+  },
+  'event.soonDays': {
+    one: '{event} {count} gün sonra başlıyor',
+    other: '{event} {count} gün sonra başlıyor',
+  },
+  'push.event.body': 'Yanıtlamak için portalı aç.',
+  'push.approved.title': '{alliance} ittifakına hoş geldin!',
+  'push.approved.body': 'Başvurun onaylandı. Başlamak için portalı aç.',
+  'push.rejected.title': '{alliance} ittifakına başvurun',
+  'push.rejected.body': 'Kabul edilmedi: {reason}',
+  'push.staff.title': '{alliance} için yeni başvuru',
+  'push.staff.body': '{name} yetkililerin onayını bekliyor.',
+  'ics.name': '{brand} etkinlikleri',
+  'ics.nameAlliance': '{brand} etkinlikleri · {alliance}',
+  'ics.description': 'Yanıtlar ve ayrıntılar portalda: {url}',
+  'push.ticket.message': '{ticket} numaralı talepte yeni mesaj',
+  'push.ticket.body': 'Okumak için portalı aç.',
+  'push.ticket.closed': '{ticket} numaralı talep kapatıldı',
+  'push.ticket.closedBody': 'Nedenini görmek için portalı aç.',
+  'push.ticket.added': '{ticket} numaralı talebe eklendin',
+  'push.ticketStaff.title': 'Yeni talep {ticket}',
+  'push.mention.ticketTitle': '{name}, {ticket} numaralı talepte senden bahsetti',
+  'push.reply.ticketTitle': '{name}, {ticket} numaralı talepte sana yanıt verdi',
+  'push.mention.suggestionTitle': '{name}, {suggestion} numaralı öneride senden bahsetti',
+  'push.reply.suggestionTitle': '{name}, {suggestion} numaralı öneride sana yanıt verdi',
+} satisfies Record<ServerKey, ServerEntry>;

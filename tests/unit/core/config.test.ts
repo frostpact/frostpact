@@ -1,0 +1,427 @@
+import { describe, expect, it } from 'vitest';
+import { createECDH } from 'node:crypto';
+import { giftcodeRedeemOn, loadConfig } from '../../../src/core/config.ts';
+
+const base = {
+  DISCORD_TOKEN: 'token',
+  GUILD_ID: '123456789012345678',
+  ADMIN_ROLE_ID: '223456789012345678',
+  DATABASE_URL: 'postgres://frostpact:frostpact@localhost:5432/frostpact',
+  WHITEOUTSTATS_API_KEY: 'wos_test',
+  ANTHROPIC_API_KEY: 'sk-ant-test',
+};
+
+describe('loadConfig', () => {
+  it('applies defaults', () => {
+    expect(loadConfig(base)).toEqual({
+      discordToken: 'token',
+      guildId: base.GUILD_ID,
+      adminRoleId: base.ADMIN_ROLE_ID,
+      databaseUrl: base.DATABASE_URL,
+      enabledModules: ['structure', 'members', 'events', 'tickets', 'suggestions', 'giftcodes', 'translate'],
+      brandName: 'Frostpact',
+      logLevel: 'info',
+      gitSha: 'dev',
+      configDir: 'config',
+      uptimePushUrl: undefined,
+      whiteoutStatsApiKey: 'wos_test',
+      maxFarmAccounts: 5,
+      giftcodeCanaryFid: undefined,
+      giftcodeDelayMs: 2000,
+      giftcodeBackfillDays: 14,
+      giftcodeSignKey: undefined,
+      anthropicApiKey: 'sk-ant-test',
+      translateMonthlyBudgetUsd: 20,
+      translateUserLimitPerHour: 30,
+      translatePublicTtlMin: 10,
+      kofiVerificationToken: undefined,
+      httpPort: 8080,
+      discordClientSecret: undefined,
+      adminPublicUrl: undefined,
+      adminPort: 8081,
+      portalPublicUrl: undefined,
+      portalPort: 8082,
+      portalOpen: false,
+      portalMediaDir: '/var/cache/frostpact-media',
+      portalMediaCacheMb: 2048,
+      vapid: null,
+    });
+  });
+
+  it('leaves the admin module out of the default modules', () => {
+    expect(loadConfig(base).enabledModules).not.toContain('admin');
+  });
+
+  it('requires DISCORD_CLIENT_SECRET and ADMIN_PUBLIC_URL with the admin module', () => {
+    const admin = { ...base, ENABLED_MODULES: 'structure,members,admin' };
+    expect(() => loadConfig(admin)).toThrow(
+      /DISCORD_CLIENT_SECRET: required when the admin module is enabled.*ADMIN_PUBLIC_URL: required/,
+    );
+    const config = loadConfig({
+      ...admin,
+      DISCORD_CLIENT_SECRET: 'client-secret',
+      ADMIN_PUBLIC_URL: 'https://admin.example.org',
+    });
+    expect(config).toMatchObject({
+      discordClientSecret: 'client-secret',
+      adminPublicUrl: 'https://admin.example.org',
+      adminPort: 8081,
+    });
+  });
+
+  it('takes ADMIN_PUBLIC_URL only as an origin, https or local http', () => {
+    const url = (v: string) => loadConfig({ ...base, ADMIN_PUBLIC_URL: v }).adminPublicUrl;
+    expect(url('http://localhost:5173')).toBe('http://localhost:5173');
+    expect(url('http://127.0.0.1:5173')).toBe('http://127.0.0.1:5173');
+    for (const bad of [
+      'https://admin.example.org/',
+      'https://admin.example.org/admin',
+      'http://admin.example.org',
+      'admin.example.org',
+    ]) {
+      expect(() => url(bad), bad).toThrow(
+        /ADMIN_PUBLIC_URL: must be an origin like https:\/\/admin\.example\.org/,
+      );
+    }
+  });
+
+  it('refuses the same port for the panel and the webhooks', () => {
+    const admin = {
+      ...base,
+      ENABLED_MODULES: 'structure,members,admin',
+      DISCORD_CLIENT_SECRET: 'client-secret',
+      ADMIN_PUBLIC_URL: 'https://admin.example.org',
+    };
+    expect(loadConfig({ ...admin, ADMIN_PORT: '9091' }).adminPort).toBe(9091);
+    expect(() => loadConfig({ ...admin, ADMIN_PORT: '8080' })).toThrow(
+      /ADMIN_PORT: must differ from HTTP_PORT/,
+    );
+  });
+
+  it('never shows the client secret in an error', () => {
+    const error = (() => {
+      try {
+        loadConfig({ ...base, DISCORD_CLIENT_SECRET: 'client-secret', GUILD_ID: 'x' });
+        return '';
+      } catch (err) {
+        return String(err);
+      }
+    })();
+    expect(error).toMatch(/GUILD_ID/);
+    expect(error).not.toContain('client-secret');
+  });
+
+  it('requires KOFI_VERIFICATION_TOKEN with the donations module', () => {
+    const donations = { ...base, ENABLED_MODULES: 'structure,donations' };
+    expect(() => loadConfig(donations)).toThrow(
+      /KOFI_VERIFICATION_TOKEN: required when the donations module is enabled/,
+    );
+    expect(loadConfig({ ...donations, KOFI_VERIFICATION_TOKEN: 'kofi-token' }).kofiVerificationToken).toBe(
+      'kofi-token',
+    );
+  });
+
+  it('leaves the donations module out of the default modules', () => {
+    expect(loadConfig(base).enabledModules).not.toContain('donations');
+  });
+
+  it('reads HTTP_PORT and refuses a port out of range', () => {
+    expect(loadConfig({ ...base, HTTP_PORT: '9090' }).httpPort).toBe(9090);
+    expect(() => loadConfig({ ...base, HTTP_PORT: '0' })).toThrow(/HTTP_PORT/);
+    expect(() => loadConfig({ ...base, HTTP_PORT: '70000' })).toThrow(/HTTP_PORT/);
+  });
+
+  it('splits and trims ENABLED_MODULES', () => {
+    expect(loadConfig({ ...base, ENABLED_MODULES: ' structure , members,' }).enabledModules).toEqual([
+      'structure',
+      'members',
+    ]);
+  });
+
+  it('treats an empty UPTIME_PUSH_URL as unset', () => {
+    expect(loadConfig({ ...base, UPTIME_PUSH_URL: '' }).uptimePushUrl).toBeUndefined();
+  });
+
+  it('lists every invalid variable in the error', () => {
+    expect(() => loadConfig({ ...base, DISCORD_TOKEN: undefined, GUILD_ID: 'abc' })).toThrow(
+      /DISCORD_TOKEN.*GUILD_ID/,
+    );
+  });
+
+  it('requires the structure module', () => {
+    expect(() => loadConfig({ ...base, ENABLED_MODULES: 'members' })).toThrow(/structure/);
+  });
+
+  it('requires WHITEOUTSTATS_API_KEY when the members module is enabled', () => {
+    expect(() => loadConfig({ ...base, WHITEOUTSTATS_API_KEY: undefined })).toThrow(/WHITEOUTSTATS_API_KEY/);
+    expect(() => loadConfig({ ...base, WHITEOUTSTATS_API_KEY: '' })).toThrow(/WHITEOUTSTATS_API_KEY/);
+  });
+
+  it('does not need the key with the structure module only', () => {
+    const config = loadConfig({ ...base, WHITEOUTSTATS_API_KEY: undefined, ENABLED_MODULES: 'structure' });
+    expect(config.whiteoutStatsApiKey).toBeUndefined();
+  });
+
+  it('parses MAX_FARM_ACCOUNTS', () => {
+    expect(loadConfig({ ...base, MAX_FARM_ACCOUNTS: '3' }).maxFarmAccounts).toBe(3);
+    expect(loadConfig({ ...base, MAX_FARM_ACCOUNTS: '' }).maxFarmAccounts).toBe(5);
+    expect(() => loadConfig({ ...base, MAX_FARM_ACCOUNTS: 'x' })).toThrow(/MAX_FARM_ACCOUNTS/);
+    expect(() => loadConfig({ ...base, MAX_FARM_ACCOUNTS: '99' })).toThrow(/MAX_FARM_ACCOUNTS/);
+    expect(() => loadConfig({ ...base, MAX_FARM_ACCOUNTS: '11' })).toThrow(/MAX_FARM_ACCOUNTS/);
+    expect(loadConfig({ ...base, MAX_FARM_ACCOUNTS: '10' }).maxFarmAccounts).toBe(10);
+  });
+
+  it('parses the GIFTCODE_ variables', () => {
+    const config = loadConfig({
+      ...base,
+      GIFTCODE_CANARY_FID: '409449988',
+      GIFTCODE_DELAY_MS: '3000',
+      GIFTCODE_BACKFILL_DAYS: '7',
+      GIFTCODE_SIGN_KEY: 'new-key',
+    });
+    expect(config).toMatchObject({
+      giftcodeCanaryFid: '409449988',
+      giftcodeDelayMs: 3000,
+      giftcodeBackfillDays: 7,
+      giftcodeSignKey: 'new-key',
+    });
+    expect(
+      loadConfig({ ...base, GIFTCODE_CANARY_FID: '', GIFTCODE_DELAY_MS: '', GIFTCODE_SIGN_KEY: '' }),
+    ).toMatchObject({ giftcodeCanaryFid: undefined, giftcodeDelayMs: 2000, giftcodeSignKey: undefined });
+    expect(() => loadConfig({ ...base, GIFTCODE_CANARY_FID: 'me' })).toThrow(/GIFTCODE_CANARY_FID/);
+    // Never faster than one request a second.
+    expect(() => loadConfig({ ...base, GIFTCODE_DELAY_MS: '500' })).toThrow(/GIFTCODE_DELAY_MS/);
+    expect(() => loadConfig({ ...base, GIFTCODE_BACKFILL_DAYS: '-1' })).toThrow(/GIFTCODE_BACKFILL_DAYS/);
+  });
+
+  it('requires ANTHROPIC_API_KEY when the translate module is enabled, without showing it', () => {
+    const translate = { ...base, ANTHROPIC_API_KEY: undefined, ENABLED_MODULES: 'structure,translate' };
+    expect(() => loadConfig(translate)).toThrow(/ANTHROPIC_API_KEY: required when the translate module/);
+    expect(() => loadConfig({ ...translate, ANTHROPIC_API_KEY: '' })).toThrow(/ANTHROPIC_API_KEY/);
+    expect(loadConfig({ ...translate, ANTHROPIC_API_KEY: 'sk-ant-test' }).anthropicApiKey).toBe(
+      'sk-ant-test',
+    );
+    // The error names what is wrong, never the value of the key.
+    const error = (() => {
+      try {
+        loadConfig({ ...translate, ANTHROPIC_API_KEY: 'sk-ant-test', GUILD_ID: 'x' });
+        return '';
+      } catch (err) {
+        return String(err);
+      }
+    })();
+    expect(error).toMatch(/GUILD_ID/);
+    expect(error).not.toContain('sk-ant-test');
+  });
+
+  it('parses the TRANSLATE_ variables', () => {
+    const config = loadConfig({
+      ...base,
+      TRANSLATE_MONTHLY_BUDGET_USD: '2.5',
+      TRANSLATE_USER_LIMIT_PER_HOUR: '10',
+      TRANSLATE_PUBLIC_TTL_MIN: '5',
+    });
+    expect(config).toMatchObject({
+      translateMonthlyBudgetUsd: 2.5,
+      translateUserLimitPerHour: 10,
+      translatePublicTtlMin: 5,
+    });
+    expect(
+      loadConfig({ ...base, TRANSLATE_MONTHLY_BUDGET_USD: '', TRANSLATE_PUBLIC_TTL_MIN: '' }),
+    ).toMatchObject({
+      translateMonthlyBudgetUsd: 20,
+      translatePublicTtlMin: 10,
+    });
+    expect(() => loadConfig({ ...base, TRANSLATE_MONTHLY_BUDGET_USD: '0' })).toThrow(
+      /TRANSLATE_MONTHLY_BUDGET_USD/,
+    );
+    expect(() => loadConfig({ ...base, TRANSLATE_USER_LIMIT_PER_HOUR: '0' })).toThrow(
+      /TRANSLATE_USER_LIMIT_PER_HOUR/,
+    );
+    expect(() => loadConfig({ ...base, TRANSLATE_PUBLIC_TTL_MIN: '61' })).toThrow(/TRANSLATE_PUBLIC_TTL_MIN/);
+  });
+
+  it('takes the name of the installation from BRAND_NAME, Frostpact by default', () => {
+    expect(loadConfig(base).brandName).toBe('Frostpact');
+    expect(loadConfig({ ...base, BRAND_NAME: '' }).brandName).toBe('Frostpact');
+    expect(loadConfig({ ...base, BRAND_NAME: ' Icefall ' }).brandName).toBe('Icefall');
+    expect(loadConfig({ ...base, BRAND_NAME: 'x'.repeat(40) }).brandName).toBe('x'.repeat(40));
+    expect(() => loadConfig({ ...base, BRAND_NAME: 'x'.repeat(41) })).toThrow(
+      /BRAND_NAME: must be at most 40 characters/,
+    );
+    expect(() => loadConfig({ ...base, BRAND_NAME: '   ' })).toThrow(/BRAND_NAME: must not be blank/);
+    expect(() => loadConfig({ ...base, BRAND_NAME: 'Ice\nFire' })).toThrow(
+      /BRAND_NAME: must not contain control characters/,
+    );
+    expect(() => loadConfig({ ...base, BRAND_NAME: 'My Discord' })).toThrow(
+      /BRAND_NAME: must not contain "discord" or "clyde"/,
+    );
+  });
+
+  it('redeems gift codes only with the module and a sign key', () => {
+    const on = { ...base, ENABLED_MODULES: 'structure,members,giftcodes' };
+    expect(giftcodeRedeemOn(loadConfig(on))).toBe(false);
+    expect(giftcodeRedeemOn(loadConfig({ ...on, GIFTCODE_SIGN_KEY: 'test-sign-key' }))).toBe(true);
+    expect(
+      giftcodeRedeemOn(
+        loadConfig({ ...base, ENABLED_MODULES: 'structure,members', GIFTCODE_SIGN_KEY: 'test-sign-key' }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('loadConfig, portal module', () => {
+  const portal = {
+    ...base,
+    ENABLED_MODULES: 'structure,members,admin,portal',
+    DISCORD_CLIENT_SECRET: 'client-secret',
+    ADMIN_PUBLIC_URL: 'https://admin.example.org',
+    PORTAL_PUBLIC_URL: 'https://portal.example.org',
+  };
+
+  it('needs the admin module, PORTAL_PUBLIC_URL and DISCORD_CLIENT_SECRET', () => {
+    expect(() => loadConfig({ ...portal, ENABLED_MODULES: 'structure,members,portal' })).toThrow(
+      /ENABLED_MODULES: The portal module needs the admin module: add admin to ENABLED_MODULES/,
+    );
+    expect(() => loadConfig({ ...portal, PORTAL_PUBLIC_URL: undefined })).toThrow(
+      /PORTAL_PUBLIC_URL: is required with the portal module/,
+    );
+    expect(() => loadConfig({ ...portal, DISCORD_CLIENT_SECRET: undefined })).toThrow(
+      /DISCORD_CLIENT_SECRET/,
+    );
+    expect(loadConfig(portal)).toMatchObject({
+      portalPublicUrl: 'https://portal.example.org',
+      portalPort: 8082,
+      portalOpen: false,
+    });
+  });
+
+  it('takes PORTAL_PUBLIC_URL only as an origin, https or local http', () => {
+    const url = (v: string) => loadConfig({ ...base, PORTAL_PUBLIC_URL: v }).portalPublicUrl;
+    expect(url('http://localhost:5173')).toBe('http://localhost:5173');
+    for (const bad of [
+      'https://portal.example.org/',
+      'https://portal.example.org/portal',
+      'http://portal.example.org',
+      'portal.example.org',
+    ]) {
+      expect(() => url(bad), bad).toThrow(
+        /PORTAL_PUBLIC_URL: must be an origin like https:\/\/portal\.example\.org/,
+      );
+    }
+  });
+
+  it('keeps the portal port apart from the webhooks and the panel', () => {
+    expect(loadConfig({ ...portal, PORTAL_PORT: '9092' }).portalPort).toBe(9092);
+    for (const port of ['8080', '8081']) {
+      expect(() => loadConfig({ ...portal, PORTAL_PORT: port })).toThrow(
+        /PORTAL_PORT: must differ from HTTP_PORT and ADMIN_PORT/,
+      );
+    }
+  });
+
+  it('reads PORTAL_OPEN as true or false, closed by default', () => {
+    expect(loadConfig(portal).portalOpen).toBe(false);
+    expect(loadConfig({ ...portal, PORTAL_OPEN: 'true' }).portalOpen).toBe(true);
+    expect(loadConfig({ ...portal, PORTAL_OPEN: 'false' }).portalOpen).toBe(false);
+    expect(() => loadConfig({ ...portal, PORTAL_OPEN: 'yes' })).toThrow(/PORTAL_OPEN/);
+  });
+});
+
+describe('loadConfig, bridge module', () => {
+  const bridge = {
+    ...base,
+    ENABLED_MODULES: 'structure,members,bridge',
+    DISCORD_CLIENT_SECRET: 'client-secret',
+  };
+
+  it('needs the members module and DISCORD_CLIENT_SECRET', () => {
+    expect(() => loadConfig({ ...bridge, ENABLED_MODULES: 'structure,bridge' })).toThrow(
+      /ENABLED_MODULES: The bridge module needs the members module: add members to ENABLED_MODULES/,
+    );
+    expect(() => loadConfig({ ...bridge, DISCORD_CLIENT_SECRET: undefined })).toThrow(
+      /DISCORD_CLIENT_SECRET: required when the bridge module is enabled/,
+    );
+    expect(loadConfig(bridge)).toMatchObject({
+      portalMediaDir: '/var/cache/frostpact-media',
+      portalMediaCacheMb: 2048,
+    });
+  });
+
+  it('takes an absolute media folder and a cache of at least 64 MB', () => {
+    expect(loadConfig({ ...bridge, PORTAL_MEDIA_DIR: '/tmp/frostpact-media' }).portalMediaDir).toBe(
+      '/tmp/frostpact-media',
+    );
+    expect(() => loadConfig({ ...bridge, PORTAL_MEDIA_DIR: 'media' })).toThrow(/must be an absolute path/);
+    expect(loadConfig({ ...bridge, PORTAL_MEDIA_CACHE_MB: '64' }).portalMediaCacheMb).toBe(64);
+    expect(() => loadConfig({ ...bridge, PORTAL_MEDIA_CACHE_MB: '63' })).toThrow(/PORTAL_MEDIA_CACHE_MB/);
+  });
+
+  it('lets the portal run without the bridge', () => {
+    expect(() =>
+      loadConfig({
+        ...bridge,
+        ENABLED_MODULES: 'structure,members,admin,portal',
+        ADMIN_PUBLIC_URL: 'https://admin.example.org',
+        PORTAL_PUBLIC_URL: 'https://portal.example.org',
+      }),
+    ).not.toThrow();
+  });
+  describe('VAPID keys', () => {
+    const pair = createECDH('prime256v1');
+    pair.generateKeys();
+    const pub = pair.getPublicKey().toString('base64url');
+    const priv = pair.getPrivateKey().toString('base64url');
+
+    it('reads a valid pair', () => {
+      expect(loadConfig({ ...base, VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: priv }).vapid).toEqual({
+        publicKey: pub,
+        privateKey: priv,
+      });
+    });
+    it('treats empty values as unset', () => {
+      expect(loadConfig({ ...base, VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '' }).vapid).toBeNull();
+    });
+    it('wants both keys or none, naming the one that is missing', () => {
+      expect(() => loadConfig({ ...base, VAPID_PUBLIC_KEY: pub })).toThrow(
+        /VAPID_PRIVATE_KEY: VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY go together/,
+      );
+      expect(() => loadConfig({ ...base, VAPID_PRIVATE_KEY: priv })).toThrow(
+        /VAPID_PUBLIC_KEY: VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY go together/,
+      );
+    });
+    it('refuses two keys that are not a pair, naming only the variables', () => {
+      const other = createECDH('prime256v1');
+      other.generateKeys();
+      const otherPriv = other.getPrivateKey().toString('base64url');
+      let message = '';
+      try {
+        loadConfig({ ...base, VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: otherPriv });
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message).toMatch(/VAPID_PRIVATE_KEY: does not match VAPID_PUBLIC_KEY/);
+      expect(message).not.toContain(pub);
+      expect(message).not.toContain(otherPriv);
+    });
+    it('refuses a malformed key without echoing its value', () => {
+      const short = Buffer.concat([Buffer.from([4]), Buffer.alloc(63, 7)]).toString('base64url');
+      const noPoint = Buffer.concat([Buffer.from([3]), Buffer.alloc(64, 7)]).toString('base64url');
+      const shortPriv = Buffer.alloc(31, 9).toString('base64url');
+      for (const env of [
+        { VAPID_PUBLIC_KEY: short, VAPID_PRIVATE_KEY: priv },
+        { VAPID_PUBLIC_KEY: noPoint, VAPID_PRIVATE_KEY: priv },
+        { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: shortPriv },
+      ]) {
+        let message = '';
+        try {
+          loadConfig({ ...base, ...env });
+        } catch (e) {
+          message = (e as Error).message;
+        }
+        expect(message).toMatch(/vapid:generate/);
+        for (const value of Object.values(env)) expect(message).not.toContain(value);
+      }
+    });
+  });
+});

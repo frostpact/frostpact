@@ -1,0 +1,3 @@
+ALTER TABLE "audit_log" ADD COLUMN "alliance_id" integer;--> statement-breakpoint
+ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_alliance_id_alliances_id_fk" FOREIGN KEY ("alliance_id") REFERENCES "public"."alliances"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "audit_log_alliance_at" ON "audit_log" USING btree ("alliance_id","at" DESC NULLS FIRST,"id" DESC NULLS FIRST);

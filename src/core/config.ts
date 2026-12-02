@@ -1,0 +1,354 @@
+import { createECDH } from 'node:crypto';
+import { z } from 'zod';
+
+const snowflake = z.string().regex(/^\d{17,20}$/, 'must be a Discord ID');
+const emptyAsUnset = (v: unknown) => (v === '' ? undefined : v);
+const optionalUrl = z.preprocess(emptyAsUnset, z.url().optional());
+
+const PANEL_ORIGIN_RULE = 'must be an origin like https://admin.example.org (http only for localhost)';
+const VAPID_PUBLIC_RULE = 'must be the public key of pnpm vapid:generate (base64url, 65 bytes)';
+const VAPID_PRIVATE_RULE = 'must be the private key of pnpm vapid:generate (base64url, 32 bytes)';
+
+/** The name of an installation that sets no BRAND_NAME. */
+export const DEFAULT_BRAND_NAME = 'Frostpact';
+const BRAND_NAME_MAX = 40;
+
+/** Whether the private key gives the public one (names nothing of the values). */
+function isKeyPair(publicKey: string, privateKey: string): boolean {
+  try {
+    const ecdh = createECDH('prime256v1');
+    ecdh.setPrivateKey(Buffer.from(privateKey, 'base64url'));
+    return ecdh.getPublicKey().equals(Buffer.from(publicKey, 'base64url'));
+  } catch {
+    return false;
+  }
+}
+
+const isKey = (v: string, bytes: number) =>
+  /^[A-Za-z0-9_-]+$/.test(v) && Buffer.from(v, 'base64url').length === bytes;
+
+const PORTAL_ORIGIN_RULE = 'must be an origin like https://portal.example.org (http only for localhost)';
+
+/** The public address of the panel: an origin only (no path), https, or http for localhost while developing. */
+function isPanelOrigin(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.origin !== value) return false;
+  if (url.protocol === 'https:') return true;
+  return url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+}
+
+const schema = z
+  .object({
+    DISCORD_TOKEN: z.string().min(1),
+    GUILD_ID: snowflake,
+    ADMIN_ROLE_ID: snowflake,
+    DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, 'must be a postgres:// URL'),
+    ENABLED_MODULES: z
+      .string()
+      .default('structure,members,events,tickets,suggestions,giftcodes,translate')
+      .transform((s) =>
+        s
+          .split(',')
+          .map((m) => m.trim())
+          .filter((m) => m.length > 0),
+      )
+      .refine((mods) => mods.includes('structure'), 'must include "structure"'),
+    // The name in the pages, the portal, the calendar and the webhooks of the chat. Discord refuses
+    // a webhook whose name contains "discord" or "clyde": the chat names its webhooks "{brand} Portal".
+    BRAND_NAME: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .trim()
+        .min(1, 'must not be blank')
+        .max(BRAND_NAME_MAX, `must be at most ${BRAND_NAME_MAX} characters`)
+        .refine((v) => !/[\u0000-\u001f\u007f]/.test(v), 'must not contain control characters')
+        .refine(
+          (v) => !/discord|clyde/i.test(v),
+          'must not contain "discord" or "clyde": Discord refuses them in the name of a webhook',
+        )
+        .default(DEFAULT_BRAND_NAME),
+    ),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+    GIT_SHA: z.string().min(1).default('dev'),
+    CONFIG_DIR: z.string().min(1).default('config'),
+    UPTIME_PUSH_URL: optionalUrl,
+    WHITEOUTSTATS_API_KEY: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
+    MAX_FARM_ACCOUNTS: z.preprocess(emptyAsUnset, z.coerce.number().int().min(0).max(10).default(5)),
+    GIFTCODE_CANARY_FID: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .regex(/^\d{6,12}$/, 'must be a Player ID (6–12 digits)')
+        .optional(),
+    ),
+    GIFTCODE_DELAY_MS: z.preprocess(
+      emptyAsUnset,
+      z.coerce.number().int().min(1000).max(60_000).default(2000),
+    ),
+    GIFTCODE_BACKFILL_DAYS: z.preprocess(emptyAsUnset, z.coerce.number().int().min(0).max(60).default(14)),
+    GIFTCODE_SIGN_KEY: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
+    ANTHROPIC_API_KEY: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
+    TRANSLATE_MONTHLY_BUDGET_USD: z.preprocess(
+      emptyAsUnset,
+      z.coerce.number().positive().max(1000).default(20),
+    ),
+    TRANSLATE_USER_LIMIT_PER_HOUR: z.preprocess(
+      emptyAsUnset,
+      z.coerce.number().int().min(1).max(1000).default(30),
+    ),
+    TRANSLATE_PUBLIC_TTL_MIN: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(60).default(10)),
+    KOFI_VERIFICATION_TOKEN: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
+    HTTP_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8080)),
+    DISCORD_CLIENT_SECRET: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
+    ADMIN_PUBLIC_URL: z.preprocess(
+      emptyAsUnset,
+      z.string().refine(isPanelOrigin, PANEL_ORIGIN_RULE).optional(),
+    ),
+    ADMIN_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8081)),
+    PORTAL_PUBLIC_URL: z.preprocess(
+      emptyAsUnset,
+      z.string().refine(isPanelOrigin, PORTAL_ORIGIN_RULE).optional(),
+    ),
+    PORTAL_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8082)),
+    PORTAL_MEDIA_DIR: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .refine((v) => v.startsWith('/'), 'must be an absolute path')
+        .default('/var/cache/frostpact-media'),
+    ),
+    PORTAL_MEDIA_CACHE_MB: z.preprocess(
+      emptyAsUnset,
+      z.coerce.number().int().min(64).max(100_000).default(2048),
+    ),
+    PORTAL_OPEN: z.preprocess(
+      emptyAsUnset,
+      z
+        .enum(['true', 'false'])
+        .default('false')
+        .transform((v) => v === 'true'),
+    ),
+    VAPID_PUBLIC_KEY: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .refine((v) => isKey(v, 65) && Buffer.from(v, 'base64url')[0] === 4, VAPID_PUBLIC_RULE)
+        .optional(),
+    ),
+    VAPID_PRIVATE_KEY: z.preprocess(
+      emptyAsUnset,
+      z
+        .string()
+        .refine((v) => isKey(v, 32), VAPID_PRIVATE_RULE)
+        .optional(),
+    ),
+  })
+  .superRefine((e, ctx) => {
+    if (
+      e.VAPID_PUBLIC_KEY !== undefined &&
+      e.VAPID_PRIVATE_KEY !== undefined &&
+      !isKeyPair(e.VAPID_PUBLIC_KEY, e.VAPID_PRIVATE_KEY)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VAPID_PRIVATE_KEY'],
+        message: 'does not match VAPID_PUBLIC_KEY: generate both with pnpm vapid:generate',
+      });
+    }
+    if ((e.VAPID_PUBLIC_KEY === undefined) !== (e.VAPID_PRIVATE_KEY === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [e.VAPID_PUBLIC_KEY === undefined ? 'VAPID_PUBLIC_KEY' : 'VAPID_PRIVATE_KEY'],
+        message: 'VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY go together',
+      });
+    }
+    if (e.ENABLED_MODULES.includes('members') && e.WHITEOUTSTATS_API_KEY === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WHITEOUTSTATS_API_KEY'],
+        message: 'required when the members module is enabled',
+      });
+    }
+    if (e.ENABLED_MODULES.includes('translate') && e.ANTHROPIC_API_KEY === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ANTHROPIC_API_KEY'],
+        message: 'required when the translate module is enabled',
+      });
+    }
+    if (e.ENABLED_MODULES.includes('donations') && e.KOFI_VERIFICATION_TOKEN === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['KOFI_VERIFICATION_TOKEN'],
+        message: 'required when the donations module is enabled',
+      });
+    }
+    if (e.ENABLED_MODULES.includes('admin')) {
+      for (const key of ['DISCORD_CLIENT_SECRET', 'ADMIN_PUBLIC_URL'] as const) {
+        if (e[key] === undefined) {
+          ctx.addIssue({ code: 'custom', path: [key], message: 'required when the admin module is enabled' });
+        }
+      }
+      if (e.ADMIN_PORT === e.HTTP_PORT) {
+        ctx.addIssue({ code: 'custom', path: ['ADMIN_PORT'], message: 'must differ from HTTP_PORT' });
+      }
+    }
+    if (e.ENABLED_MODULES.includes('bridge')) {
+      if (!e.ENABLED_MODULES.includes('members')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ENABLED_MODULES'],
+          message: 'The bridge module needs the members module: add members to ENABLED_MODULES',
+        });
+      }
+      if (e.DISCORD_CLIENT_SECRET === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['DISCORD_CLIENT_SECRET'],
+          message: 'required when the bridge module is enabled',
+        });
+      }
+    }
+    if (e.ENABLED_MODULES.includes('portal')) {
+      if (!e.ENABLED_MODULES.includes('admin')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ENABLED_MODULES'],
+          message: 'The portal module needs the admin module: add admin to ENABLED_MODULES',
+        });
+      }
+      if (e.PORTAL_PUBLIC_URL === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PORTAL_PUBLIC_URL'],
+          message: 'is required with the portal module',
+        });
+      }
+      if (e.DISCORD_CLIENT_SECRET === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['DISCORD_CLIENT_SECRET'],
+          message: 'required when the portal module is enabled',
+        });
+      }
+      if (e.PORTAL_PORT === e.HTTP_PORT || e.PORTAL_PORT === e.ADMIN_PORT) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PORTAL_PORT'],
+          message: 'must differ from HTTP_PORT and ADMIN_PORT',
+        });
+      }
+    }
+  });
+
+export type LogLevel = 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+
+export interface Config {
+  discordToken: string;
+  guildId: string;
+  adminRoleId: string;
+  databaseUrl: string;
+  enabledModules: string[];
+  /** BRAND_NAME: the name of the installation in the pages, the portal, the calendar and the webhooks. */
+  brandName: string;
+  logLevel: LogLevel;
+  gitSha: string;
+  configDir: string;
+  uptimePushUrl: string | undefined;
+  whiteoutStatsApiKey: string | undefined;
+  maxFarmAccounts: number;
+  /** The account a new gift code is tried on first; unset: the first account with gift codes on. */
+  giftcodeCanaryFid: string | undefined;
+  /** Pause between two redemption requests, plus a small random jitter. */
+  giftcodeDelayMs: number;
+  /** New accounts get the active codes up to this many days old. */
+  giftcodeBackfillDays: number;
+  /** GIFTCODE_SIGN_KEY: the key the official gift code page signs its form with; unset: new codes are only posted. */
+  giftcodeSignKey: string | undefined;
+  /** The key of the Anthropic API for translations (secret): never logged or shown. */
+  anthropicApiKey: string | undefined;
+  /** Spending on translations allowed in a calendar month (UTC), in US dollars. */
+  translateMonthlyBudgetUsd: number;
+  /** Calls to the model one user can cause in an hour. */
+  translateUserLimitPerHour: number;
+  /** Minutes a public translation (flag reaction) stays before the bot deletes it. */
+  translatePublicTtlMin: number;
+  /** The verification token of the Ko-fi webhook (secret): never logged or shown. */
+  kofiVerificationToken: string | undefined;
+  /** Port of the HTTP server inside the compose network (webhooks through the Cloudflare tunnel). */
+  httpPort: number;
+  /** The secret of the Discord application for the panel's sign-in (secret): never logged or shown. */
+  discordClientSecret: string | undefined;
+  /** The origin of the staff panel: OAuth redirect and the Origin check. */
+  adminPublicUrl: string | undefined;
+  /** Port of the panel's listener inside the compose network (the hostname of the panel in the tunnel). */
+  adminPort: number;
+  /** The origin of the members' portal: OAuth redirect, the Origin check and the base of the personal links. */
+  portalPublicUrl: string | undefined;
+  /** Port of the portal's listener inside the compose network (the hostname of the portal in the tunnel). */
+  portalPort: number;
+  /** False: only the Admins use the portal, everyone else sees "The portal isn't open yet.". */
+  portalOpen: boolean;
+  /** Where the chat of the portal keeps uploads/ and cache/. */
+  portalMediaDir: string;
+  /** The size of the cache of Discord media, in MB; the least used files go first. */
+  portalMediaCacheMb: number;
+  /** The keys of the Web Push of the portal; null: the pushes are off. */
+  vapid: { publicKey: string; privateKey: string } | null;
+}
+
+export function loadConfig(env: Record<string, string | undefined>): Config {
+  const result = schema.safeParse(env);
+  if (!result.success) {
+    const details = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`Invalid configuration: ${details}`);
+  }
+  const e = result.data;
+  return {
+    discordToken: e.DISCORD_TOKEN,
+    guildId: e.GUILD_ID,
+    adminRoleId: e.ADMIN_ROLE_ID,
+    databaseUrl: e.DATABASE_URL,
+    enabledModules: e.ENABLED_MODULES,
+    brandName: e.BRAND_NAME,
+    logLevel: e.LOG_LEVEL,
+    gitSha: e.GIT_SHA,
+    configDir: e.CONFIG_DIR,
+    uptimePushUrl: e.UPTIME_PUSH_URL,
+    whiteoutStatsApiKey: e.WHITEOUTSTATS_API_KEY,
+    maxFarmAccounts: e.MAX_FARM_ACCOUNTS,
+    giftcodeCanaryFid: e.GIFTCODE_CANARY_FID,
+    giftcodeDelayMs: e.GIFTCODE_DELAY_MS,
+    giftcodeBackfillDays: e.GIFTCODE_BACKFILL_DAYS,
+    giftcodeSignKey: e.GIFTCODE_SIGN_KEY,
+    anthropicApiKey: e.ANTHROPIC_API_KEY,
+    translateMonthlyBudgetUsd: e.TRANSLATE_MONTHLY_BUDGET_USD,
+    translateUserLimitPerHour: e.TRANSLATE_USER_LIMIT_PER_HOUR,
+    translatePublicTtlMin: e.TRANSLATE_PUBLIC_TTL_MIN,
+    kofiVerificationToken: e.KOFI_VERIFICATION_TOKEN,
+    httpPort: e.HTTP_PORT,
+    discordClientSecret: e.DISCORD_CLIENT_SECRET,
+    adminPublicUrl: e.ADMIN_PUBLIC_URL,
+    adminPort: e.ADMIN_PORT,
+    portalPublicUrl: e.PORTAL_PUBLIC_URL,
+    portalPort: e.PORTAL_PORT,
+    portalOpen: e.PORTAL_OPEN,
+    portalMediaDir: e.PORTAL_MEDIA_DIR,
+    portalMediaCacheMb: e.PORTAL_MEDIA_CACHE_MB,
+    vapid:
+      e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY
+        ? { publicKey: e.VAPID_PUBLIC_KEY, privateKey: e.VAPID_PRIVATE_KEY }
+        : null,
+  };
+}
+
+/** Automatic gift code redemption runs: the giftcodes module is on and GIFTCODE_SIGN_KEY is set. */
+export function giftcodeRedeemOn(config: Pick<Config, 'enabledModules' | 'giftcodeSignKey'>): boolean {
+  return config.enabledModules.includes('giftcodes') && config.giftcodeSignKey !== undefined;
+}

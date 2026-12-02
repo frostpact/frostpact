@@ -1,0 +1,31 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+// The fonts from the bot itself, no CDN.
+import '@fontsource-variable/inter';
+import '@fontsource-variable/manrope';
+import '@shared/styles/index.css';
+import { configureClient } from '@shared/api/client';
+import { brand } from '@shared/lib/brand';
+import App from './App';
+import { pickLanguage, setLanguage } from './i18n';
+import { registerPortalWorker } from './lib/serviceWorker';
+import { takeLinkCode } from './lib/signIn';
+
+// A change of the portal carries X-Portal, not the header of the panel.
+configureClient({ csrfHeader: 'X-Portal' });
+// <html lang> follows the language from the first paint (the browser's, until /me says otherwise).
+setLanguage(pickLanguage(navigator.languages));
+
+// The code of a personal link leaves the address bar before anything else loads (a screenshot must not show it).
+if (window.location.pathname === '/portal/link') takeLinkCode(window);
+
+// The app shell is cached by the service worker (production only: in development it would hide changes).
+if (import.meta.env.PROD) registerPortalWorker(window, brand());
+
+const root = document.getElementById('root');
+if (root)
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );

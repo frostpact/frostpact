@@ -1,0 +1,175 @@
+# Frostpact in production with Docker Compose. Short guide: deploy/README.md; every variable: docs/install.md.
+# Keep this file, .env.production (chmod 600), config/ and backups/ in one folder, then from that folder:
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+# The listeners of the bot are published on 127.0.0.1 only: the Cloudflare Tunnel (profile "tunnel") or a reverse proxy
+# on the same host brings the traffic in, and must set CF-Connecting-IP to the address of the visitor.
+# Optional services, turned on with COMPOSE_PROFILES in .env.production: "tunnel" (cloudflared) and "autoupdate"
+# (watchtower).
+name: frostpact
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # From version 18 the image keeps its data in /var/lib/postgresql/18/docker: the volume goes on the parent folder.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+
+  bot:
+    image: ${IMAGE:-ghcr.io/frostpact/frostpact:latest}
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    # The variables of src/core/config.ts (docs/install.md). An empty value means the default of the bot. A release that
+    # adds a variable adds a line here: copy the new file when you update.
+    environment:
+      BRAND_NAME: ${BRAND_NAME:-Frostpact}
+      DISCORD_TOKEN: ${DISCORD_TOKEN}
+      GUILD_ID: ${GUILD_ID}
+      ADMIN_ROLE_ID: ${ADMIN_ROLE_ID}
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      ENABLED_MODULES: ${ENABLED_MODULES:-structure,members,events,tickets,suggestions,giftcodes,translate}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      UPTIME_PUSH_URL: ${UPTIME_PUSH_URL:-}
+      WHITEOUTSTATS_API_KEY: ${WHITEOUTSTATS_API_KEY:-}
+      MAX_FARM_ACCOUNTS: ${MAX_FARM_ACCOUNTS:-}
+      GIFTCODE_SIGN_KEY: ${GIFTCODE_SIGN_KEY:-}
+      GIFTCODE_CANARY_FID: ${GIFTCODE_CANARY_FID:-}
+      GIFTCODE_DELAY_MS: ${GIFTCODE_DELAY_MS:-}
+      GIFTCODE_BACKFILL_DAYS: ${GIFTCODE_BACKFILL_DAYS:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      TRANSLATE_MONTHLY_BUDGET_USD: ${TRANSLATE_MONTHLY_BUDGET_USD:-}
+      TRANSLATE_USER_LIMIT_PER_HOUR: ${TRANSLATE_USER_LIMIT_PER_HOUR:-}
+      TRANSLATE_PUBLIC_TTL_MIN: ${TRANSLATE_PUBLIC_TTL_MIN:-}
+      KOFI_VERIFICATION_TOKEN: ${KOFI_VERIFICATION_TOKEN:-}
+      HTTP_PORT: ${HTTP_PORT:-8080}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      ADMIN_PUBLIC_URL: ${ADMIN_PUBLIC_URL:-}
+      ADMIN_PORT: ${ADMIN_PORT:-8081}
+      PORTAL_PUBLIC_URL: ${PORTAL_PUBLIC_URL:-}
+      PORTAL_PORT: ${PORTAL_PORT:-8082}
+      PORTAL_OPEN: ${PORTAL_OPEN:-}
+      PORTAL_MEDIA_CACHE_MB: ${PORTAL_MEDIA_CACHE_MB:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+    # Loopback only: a reverse proxy on this host reaches them, the internet does not.
+    ports:
+      - '127.0.0.1:${HTTP_PORT:-8080}:${HTTP_PORT:-8080}'
+      - '127.0.0.1:${ADMIN_PORT:-8081}:${ADMIN_PORT:-8081}'
+      - '127.0.0.1:${PORTAL_PORT:-8082}:${PORTAL_PORT:-8082}'
+    volumes:
+      - ./config:/app/config:ro
+      # The chat of the portal: uploads/ and cache/ (PORTAL_MEDIA_DIR keeps its default, this folder).
+      - media:/var/cache/frostpact-media
+    labels:
+      com.centurylinklabs.watchtower.enable: 'true'
+      com.centurylinklabs.watchtower.scope: frostpact
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The bot touches /tmp/heartbeat every 30 s while it is connected to Discord and to the database.
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const s=require('node:fs').statSync('/tmp/heartbeat');process.exit(Date.now()-s.mtimeMs<90000?0:1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging: *default-logging
+
+  # Cloudflare Tunnel (profile "tunnel"). In the Cloudflare dashboard, the public hostnames of the tunnel go to
+  # http://bot:8080 (Ko-fi webhooks), http://bot:8081 (staff panel) and http://bot:8082 (portal), or your HTTP_PORT,
+  # ADMIN_PORT and PORTAL_PORT.
+  # Without TUNNEL_TOKEN the container exits and tries again.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.7
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: ['tunnel', '--no-autoupdate', 'run']
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      bot:
+        condition: service_started
+    logging: *default-logging
+
+  # A pg_dump (custom format) a day in ./backups, kept 7 days. Restore: deploy/README.md.
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        umask 077
+        while true; do
+          f="/backups/frostpact-$$(date +%F).dump"
+          if pg_dump --format=custom --file="$$f.tmp"; then
+            mv "$$f.tmp" "$$f"
+            find /backups -name 'frostpact-*.dump' -mtime +6 -delete
+            sleep 86400
+          else
+            rm -f "$$f.tmp"
+            echo "backup failed, trying again in 300 s"
+            sleep 300
+          fi
+        done
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+
+  # Automatic updates (profile "autoupdate"): a new image under the tag in use recreates the bot. Only the containers
+  # with the scope "frostpact" are touched.
+  watchtower:
+    image: ghcr.io/nicholas-fedor/watchtower:1.14.2
+    profiles: [autoupdate]
+    restart: unless-stopped
+    labels:
+      com.centurylinklabs.watchtower.scope: frostpact
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      # Docker Engine 29 refuses clients older than API version 1.40.
+      DOCKER_API_VERSION: '1.40'
+      WATCHTOWER_LABEL_ENABLE: 'true'
+      WATCHTOWER_SCOPE: frostpact
+      WATCHTOWER_POLL_INTERVAL: '300'
+      WATCHTOWER_CLEANUP: 'true'
+      WATCHTOWER_ROLLING_RESTART: 'true'
+      WATCHTOWER_TIMEOUT: 30s
+      WATCHTOWER_NO_STARTUP_MESSAGE: 'true'
+      TZ: ${TZ:-UTC}
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  media:
