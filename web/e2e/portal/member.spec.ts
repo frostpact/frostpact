@@ -69,13 +69,46 @@ test('Olga sees why her request was not accepted', async ({ page, consoleErrors 
   expect(consoleErrors).toEqual([]);
 });
 
-test('Sign out ends the session', async ({ page, consoleErrors }) => {
+test('Sign out asks a member without Discord first, and ends the session once confirmed', async ({
+  page,
+  consoleErrors,
+}) => {
   await signInWithLink(page, 'Sasha');
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'More' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Sign out?' });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByText(
+      'Without Discord you can come back only with a new personal link from your alliance staff.',
+    ),
+  ).toBeVisible();
+
+  // Cancel (and Escape) stay in.
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/portal\/more/);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/portal\/more/);
+
+  // Confirm: out, on Sign in with the line for who lost the access.
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await dialog.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/portal\/signin/);
+  await expect(page.getByText('Lost access? Ask your alliance staff for a new personal link.')).toBeVisible();
   await page.goto('/portal/profile');
   await expect(page).toHaveURL(/\/portal\/signin/);
+  expect(consoleErrors).toEqual([]);
+});
+
+test('Sign out of a member with Discord asks nothing', async ({ page, consoleErrors }) => {
+  await page.goto('/auth/test/login?discord=300000000000000002&returnTo=%2Fportal%2Fmore');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/portal\/signin/);
+  await expect(page.getByRole('dialog')).toBeHidden();
   expect(consoleErrors).toEqual([]);
 });
 

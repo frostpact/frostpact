@@ -28,6 +28,7 @@ export default function SignInPage() {
           {t('signin.noDiscord')}
         </Link>
         <p className="mt-5 text-sm text-ink-muted">{t('signin.hint')}</p>
+        <p className="mt-2 text-sm text-ink-muted">{t('signin.lost')}</p>
       </div>
       <PoweredBy
         poweredBy={t('attribution.poweredBy')}
