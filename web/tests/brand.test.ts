@@ -48,19 +48,29 @@ describe('the name of the installation in the web', () => {
 describe('the texts of the web with the name of the installation', () => {
   afterEach(() => setBrand(DEFAULT_BRAND));
 
-  it('fills the name in the portal in the four languages', () => {
+  it('fills the name in the portal in the nine languages', () => {
     const texts: Record<string, Record<PortalLanguage, [string, string]>> = {
       Icefall: {
         en: ['Icefall Portal', 'Welcome to the Icefall portal'],
         ru: ['Портал Icefall', 'Добро пожаловать на портал Icefall'],
         tr: ['Icefall Portalı', 'Icefall portalına hoş geldin'],
         'zh-CN': ['Icefall 门户', '欢迎来到 Icefall 门户'],
+        de: ['Icefall-Portal', 'Willkommen im Icefall-Portal'],
+        fr: ['Portail Icefall', 'Bienvenue sur le portail Icefall'],
+        es: ['Portal de Icefall', 'Te damos la bienvenida al portal de Icefall'],
+        'pt-BR': ['Portal Icefall', 'Boas-vindas ao portal Icefall'],
+        it: ['Portale Icefall', 'Ti diamo il benvenuto nel portale Icefall'],
       },
       Frostpact: {
         en: ['Frostpact Portal', 'Welcome to the Frostpact portal'],
         ru: ['Портал Frostpact', 'Добро пожаловать на портал Frostpact'],
         tr: ['Frostpact Portalı', 'Frostpact portalına hoş geldin'],
         'zh-CN': ['Frostpact 门户', '欢迎来到 Frostpact 门户'],
+        de: ['Frostpact-Portal', 'Willkommen im Frostpact-Portal'],
+        fr: ['Portail Frostpact', 'Bienvenue sur le portail Frostpact'],
+        es: ['Portal de Frostpact', 'Te damos la bienvenida al portal de Frostpact'],
+        'pt-BR': ['Portal Frostpact', 'Boas-vindas ao portal Frostpact'],
+        it: ['Portale Frostpact', 'Ti diamo il benvenuto nel portale Frostpact'],
       },
     };
     for (const [name, byLanguage] of Object.entries(texts)) {

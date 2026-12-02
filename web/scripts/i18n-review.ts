@@ -1,11 +1,21 @@
 // The texts of the portal in one language, for the review of a native speaker: one TSV row
 // per key, the web and the server, with the English next to it and an empty column for the comment.
 //   node web/scripts/i18n-review.ts ru > portal-ru.tsv
+import { de } from '../src/portal/i18n/de.ts';
 import { en } from '../src/portal/i18n/en.ts';
+import { es } from '../src/portal/i18n/es.ts';
+import { fr } from '../src/portal/i18n/fr.ts';
+import { it } from '../src/portal/i18n/it.ts';
+import { ptBR } from '../src/portal/i18n/pt-BR.ts';
 import { ru } from '../src/portal/i18n/ru.ts';
 import { tr } from '../src/portal/i18n/tr.ts';
 import { zhCN } from '../src/portal/i18n/zh-CN.ts';
+import { serverDe } from '../../src/modules/portal/i18n/de.ts';
 import { serverEn } from '../../src/modules/portal/i18n/en.ts';
+import { serverEs } from '../../src/modules/portal/i18n/es.ts';
+import { serverFr } from '../../src/modules/portal/i18n/fr.ts';
+import { serverIt } from '../../src/modules/portal/i18n/it.ts';
+import { serverPtBR } from '../../src/modules/portal/i18n/pt-BR.ts';
 import { serverRu } from '../../src/modules/portal/i18n/ru.ts';
 import { serverTr } from '../../src/modules/portal/i18n/tr.ts';
 import { serverZhCN } from '../../src/modules/portal/i18n/zh-CN.ts';
@@ -17,12 +27,17 @@ const LANGUAGES: Record<string, { web: Texts; server: Texts }> = {
   ru: { web: ru, server: serverRu },
   tr: { web: tr, server: serverTr },
   'zh-CN': { web: zhCN, server: serverZhCN },
+  de: { web: de, server: serverDe },
+  fr: { web: fr, server: serverFr },
+  es: { web: es, server: serverEs },
+  'pt-BR': { web: ptBR, server: serverPtBR },
+  it: { web: it, server: serverIt },
 };
 
 const lang = process.argv[2] ?? '';
 const target = LANGUAGES[lang];
 if (!target) {
-  console.error('usage: node web/scripts/i18n-review.ts ru|tr|zh-CN');
+  console.error(`usage: node web/scripts/i18n-review.ts ${Object.keys(LANGUAGES).join('|')}`);
   process.exit(1);
 }
 

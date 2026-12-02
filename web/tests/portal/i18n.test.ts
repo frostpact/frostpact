@@ -39,7 +39,7 @@ describe('the catalogs of the portal', () => {
     expect(pickLanguage(['ru-RU', 'en'])).toBe('ru');
     expect(pickLanguage(['tr'])).toBe('tr');
     expect(pickLanguage(['zh-TW', 'zh'])).toBe('zh-CN');
-    expect(pickLanguage(['de-DE'])).toBe('en');
+    expect(pickLanguage(['pl-PL'])).toBe('en');
   });
 
   it('fills the placeholders and the Russian plurals', () => {

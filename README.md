@@ -25,7 +25,7 @@ sister alliances and an academy.
 - **Donations.** Ko-fi donations announced on the server, with a monthly goal.
 - **Staff panel.** A web app for the R4, the R5 and the Admins: members and requests, diplomats, events and attendance,
   gift codes, donations, alliances, the channels of the portal chat, activity.
-- **Members' portal.** A web app members can install on their phone, in English, Russian, Turkish and Simplified Chinese:
+- **Members' portal.** A web app members can install on their phone, in English, German, French, Spanish, Brazilian Portuguese, Italian, Russian, Turkish and Simplified Chinese:
   sign-in with Discord or with a personal link (no Discord account needed), events with a calendar link, push
   notifications, tickets, suggestions, gift codes (with `GIFTCODE_SIGN_KEY`), donations, and a chat linked both ways to Discord channels.
 

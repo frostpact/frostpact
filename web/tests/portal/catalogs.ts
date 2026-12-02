@@ -2,7 +2,17 @@ import { beforeAll, expect } from 'vitest';
 import { loadCatalog, type PortalLanguage } from '@portal/i18n';
 
 // A record, so a new language of the API type fails the typecheck here until it is listed.
-const EVERY: Record<PortalLanguage, true> = { en: true, ru: true, tr: true, 'zh-CN': true };
+const EVERY: Record<PortalLanguage, true> = {
+  en: true,
+  ru: true,
+  tr: true,
+  'zh-CN': true,
+  de: true,
+  fr: true,
+  es: true,
+  'pt-BR': true,
+  it: true,
+};
 
 /** Every language of the portal. */
 export const LANGUAGES = Object.keys(EVERY) as PortalLanguage[];

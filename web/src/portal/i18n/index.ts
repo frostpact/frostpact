@@ -21,7 +21,30 @@ const LOADERS: Record<Exclude<PortalLanguage, 'en'>, () => Promise<Catalog>> = {
   ru: () => import('./ru').then((m) => m.ru),
   tr: () => import('./tr').then((m) => m.tr),
   'zh-CN': () => import('./zh-CN').then((m) => m.zhCN),
+  de: () => import('./de').then((m) => m.de),
+  fr: () => import('./fr').then((m) => m.fr),
+  es: () => import('./es').then((m) => m.es),
+  'pt-BR': () => import('./pt-BR').then((m) => m.ptBR),
+  it: () => import('./it').then((m) => m.it),
 };
+
+/** Each language in its own name, English first: a person who cannot read the current one still finds theirs. */
+const NAMES: Record<PortalLanguage, string> = {
+  en: 'English',
+  de: 'Deutsch',
+  es: 'Español',
+  fr: 'Français',
+  it: 'Italiano',
+  'pt-BR': 'Português (Brasil)',
+  ru: 'Русский',
+  tr: 'Türkçe',
+  'zh-CN': '简体中文',
+};
+
+/** The languages of the pickers, in the order of `NAMES`. */
+export const LANGUAGES: readonly { code: PortalLanguage; name: string }[] = (
+  Object.keys(NAMES) as PortalLanguage[]
+).map((code) => ({ code, name: NAMES[code] }));
 
 /** The catalogs already here. */
 const CATALOGS: Partial<Record<PortalLanguage, Texts>> = { en };
@@ -87,14 +110,27 @@ export function translate(lang: PortalLanguage, key: MessageKey, params: Message
   });
 }
 
-/** The first language of the browser that the portal has; English otherwise. `zh-*` is Simplified Chinese. */
+/** The language of the portal for each base of a browser tag. */
+const BY_BASE = new Map<string, PortalLanguage>([
+  ['en', 'en'],
+  ['ru', 'ru'],
+  ['tr', 'tr'],
+  ['zh', 'zh-CN'],
+  ['de', 'de'],
+  ['fr', 'fr'],
+  ['es', 'es'],
+  ['pt', 'pt-BR'],
+  ['it', 'it'],
+]);
+
+/**
+ * The first language of the browser that the portal has; English otherwise. `zh-*` is Simplified Chinese, `pt-*`
+ * Brazilian Portuguese (the variant most players read).
+ */
 export function pickLanguage(languages: readonly string[]): PortalLanguage {
   for (const tag of languages) {
-    const base = tag.toLowerCase().split('-')[0];
-    if (base === 'ru') return 'ru';
-    if (base === 'tr') return 'tr';
-    if (base === 'zh') return 'zh-CN';
-    if (base === 'en') return 'en';
+    const language = BY_BASE.get(tag.toLowerCase().split('-')[0] ?? '');
+    if (language) return language;
   }
   return 'en';
 }

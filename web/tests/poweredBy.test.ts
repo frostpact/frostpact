@@ -12,6 +12,15 @@ const H = ' (opens in a new tab)';
 
 loadEveryCatalog();
 
+/** The text of markup: React escapes the apostrophe of a French text, for one. */
+const unescape = (html: string) =>
+  html
+    .replaceAll('&#x27;', "'")
+    .replaceAll('&quot;', '"')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+
 /** Every <a> of a piece of markup: its href, target, rel and text. */
 function links(html: string) {
   return [...html.matchAll(/<a\b([^>]*)>(.*?)<\/a>/g)].map((m) => {
@@ -20,8 +29,8 @@ function links(html: string) {
       href: attr('href'),
       target: attr('target'),
       rel: attr('rel'),
-      text: m[2]!.replaceAll(/<span class="sr-only">.*?<\/span>/g, '').replaceAll(/<[^>]+>/g, ''),
-      hidden: /<span class="sr-only">(.*?)<\/span>/.exec(m[2]!)?.[1] ?? null,
+      text: unescape(m[2]!.replaceAll(/<span class="sr-only">.*?<\/span>/g, '').replaceAll(/<[^>]+>/g, '')),
+      hidden: unescape(/<span class="sr-only">(.*?)<\/span>/.exec(m[2]!)?.[1] ?? '') || null,
     };
   });
 }
