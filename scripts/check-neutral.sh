@@ -68,7 +68,7 @@ if [ "$(git rev-parse --show-toplevel 2>/dev/null || true)" = "$(pwd -P)" ]; the
 else
   while IFS= read -r -d '' f; do
     add "${f#./}"
-  done < <(find . \( -name .git -o -name node_modules \) -prune -o -type f -print0)
+  done < <(find . \( -name .git -o -name node_modules \) -prune -o -type f -print0 | LC_ALL=C sort -z)
 fi
 if [ ${#all[@]} -eq 0 ]; then
   echo "check-neutral: no files in $(pwd -P)" >&2

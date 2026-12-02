@@ -54,8 +54,8 @@ describe('scripts/check-neutral.sh', () => {
     const { status, findings, summary } = check(dir);
     expect(status).toBe(1);
     expect(findings.map((f) => f.replace(/:.*$/, ''))).toEqual([
-      '[author-domain] pnpm-lock.yaml',
       '[author-domain] notes.md',
+      '[author-domain] pnpm-lock.yaml',
       '[server] notes.md',
       '[server-path] notes.md',
       '[owner] notes.md',
