@@ -22,6 +22,11 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    # Tailwind 4 changes the configuration format, the PostCSS plugin and some utilities: a planned migration, not an
+    # update. Minor and patch versions of 3.x still come in the group above.
+    ignore:
+      - dependency-name: tailwindcss
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
