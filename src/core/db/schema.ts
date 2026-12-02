@@ -25,6 +25,11 @@ import type { IdentityId } from '../identity/types.ts';
 
 const tz = (name: string) => timestamp(name, { withTimezone: true });
 
+/** The languages of the portal (PortalLanguage): the columns that keep one, and their checks (NULL passes). */
+const PORTAL_LANGUAGES = ['en', 'ru', 'tr', 'zh-CN', 'de', 'fr', 'es', 'pt-BR', 'it'] as const;
+const portalLanguageIn = (column: AnyPgColumn) =>
+  sql`${column} in (${sql.raw(PORTAL_LANGUAGES.map((l) => `'${l}'`).join(', '))})`;
+
 /** Every person the bot knows: Discord users and, from the portal, players without Discord. */
 export const identities = pgTable('identities', {
   id: uuid('id').primaryKey().defaultRandom().$type<IdentityId>(),
@@ -647,19 +652,24 @@ export const identityLinkRequests = pgTable('identity_link_requests', {
 });
 
 /** The choices of a person in the portal: the language and the pushes of each type. */
-export const portalPrefs = pgTable('portal_prefs', {
-  identityId: uuid('identity_id')
-    .primaryKey()
-    .references(() => identities.id, { onDelete: 'cascade' }),
-  /** Null: the person never chose, the browser decides (a row may exist for the pushes only). */
-  language: text('language', { enum: ['en', 'ru', 'tr', 'zh-CN'] }),
-  pushMention: boolean('push_mention').notNull().default(true),
-  pushEvent: boolean('push_event').notNull().default(true),
-  // The pushes of the tickets: the choice of the person.
-  pushTicket: boolean('push_ticket').notNull().default(true),
-  pushStaff: boolean('push_staff').notNull().default(false),
-  updatedAt: tz('updated_at').notNull().defaultNow(),
-});
+export const portalPrefs = pgTable(
+  'portal_prefs',
+  {
+    identityId: uuid('identity_id')
+      .primaryKey()
+      .references(() => identities.id, { onDelete: 'cascade' }),
+    /** Null: the person never chose, the browser decides (a row may exist for the pushes only). */
+    language: text('language', { enum: PORTAL_LANGUAGES }),
+    pushMention: boolean('push_mention').notNull().default(true),
+    pushEvent: boolean('push_event').notNull().default(true),
+    // The pushes of the tickets: the choice of the person.
+    pushTicket: boolean('push_ticket').notNull().default(true),
+    pushStaff: boolean('push_staff').notNull().default(false),
+    updatedAt: tz('updated_at').notNull().defaultNow(),
+  },
+  // Written by hand in the 0013, declared here from the 0020 on.
+  (t) => [check('portal_prefs_language', portalLanguageIn(t.language))],
+);
 
 /** The channels of the chat of the portal; an Admin links them by hand ('linked'). */
 export const portalChannels = pgTable(
@@ -847,7 +857,7 @@ export const pushSubscriptions = pgTable(
     p256dh: text('p256dh').notNull(),
     auth: text('auth').notNull(),
     /** The language the portal showed when the pushes were turned on: used when the profile has none. */
-    language: text('language', { enum: ['en', 'ru', 'tr', 'zh-CN'] }),
+    language: text('language', { enum: PORTAL_LANGUAGES }),
     createdAt: tz('created_at').notNull().defaultNow(),
     lastOkAt: tz('last_ok_at'),
     /** Failures in a row; at 5 the subscription goes. */
@@ -856,8 +866,7 @@ export const pushSubscriptions = pgTable(
   (t) => [
     index('push_subscriptions_identity').on(t.identityId),
     index('push_subscriptions_session').on(t.sessionHash),
-    // The four languages, as portal_prefs_language of the 0013; NULL passes.
-    check('push_subscriptions_language', sql`${t.language} in ('en', 'ru', 'tr', 'zh-CN')`),
+    check('push_subscriptions_language', portalLanguageIn(t.language)),
   ],
 );
 
@@ -870,10 +879,10 @@ export const calendarTokens = pgTable(
       .references(() => identities.id, { onDelete: 'cascade' })
       .$type<IdentityId>(),
     tokenHash: text('token_hash').notNull().unique(),
-    language: text('language', { enum: ['en', 'ru', 'tr', 'zh-CN'] }),
+    language: text('language', { enum: PORTAL_LANGUAGES }),
     createdAt: tz('created_at').notNull().defaultNow(),
   },
-  (t) => [check('calendar_tokens_language', sql`${t.language} in ('en', 'ru', 'tr', 'zh-CN')`)],
+  (t) => [check('calendar_tokens_language', portalLanguageIn(t.language))],
 );
 
 /** The notifications of the portal; ticket_closed, ticket_added and suggestion_status come with the tickets and suggestions notices. */

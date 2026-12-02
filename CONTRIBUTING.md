@@ -66,9 +66,9 @@ requests from new contributors start the CI after a maintainer approves them.
 ## Adding a language to the portal
 
 1. `src/modules/portal/api/types.ts`: add the code to `PortalLanguage`.
-2. `src/modules/portal/api/schemas.ts`: add it to every `language` enum.
-3. `src/core/db/schema.ts`: add it to the `language` columns of `portal_prefs`, `push_subscriptions` and
-   `calendar_tokens` and to their checks, then `pnpm db:generate`.
+2. `src/modules/portal/api/schemas.ts`: add it to `portalLanguage`.
+3. `src/core/db/schema.ts`: add it to `PORTAL_LANGUAGES` (the `language` columns of `portal_prefs`, `push_subscriptions`
+   and `calendar_tokens`, and their checks), then `pnpm db:generate`: the migration drops and adds the three checks.
 4. The texts of the server: `src/modules/portal/i18n/<code>.ts` with every key of `en.ts`, registered in
    `src/modules/portal/i18n/index.ts`; the English name of the language in `TRANSLATE_LANGUAGE`,
    `src/modules/portal/routes/translate.ts`.

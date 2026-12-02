@@ -129,10 +129,10 @@ describe('translate', () => {
     expect(e.translator.requests).toHaveLength(0);
   });
 
-  it('refuses a language outside the four, and an unknown field', async () => {
+  it('refuses a language the portal does not have, and an unknown field', async () => {
     const e = await setup();
     const row = await e.said('elm-chat', 'hola');
-    expect((await e.translate(row.id, { language: 'it' })).status).toBe(400);
+    expect((await e.translate(row.id, { language: 'pl' })).status).toBe(400);
     expect((await e.translate(row.id, { language: 'en', extra: 1 })).status).toBe(400);
   });
 

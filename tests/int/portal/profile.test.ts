@@ -124,7 +124,7 @@ describe('language', () => {
 
   it('refuses a language the portal does not have', async () => {
     const e = await setup();
-    const res = await e.portalSend('PUT', '/api/portal/me/prefs', { language: 'de' }, e.cookie);
+    const res = await e.portalSend('PUT', '/api/portal/me/prefs', { language: 'pl' }, e.cookie);
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: { code: 'invalid' } });
   });

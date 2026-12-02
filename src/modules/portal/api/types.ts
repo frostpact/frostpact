@@ -2,7 +2,7 @@ import type { ErrorKey } from '../../../core/errorKeys.ts';
 import type { Id, ISO } from '../../../core/web/apiTypes.ts';
 
 export type { ErrorKey };
-export type PortalLanguage = 'en' | 'ru' | 'tr' | 'zh-CN';
+export type PortalLanguage = 'en' | 'ru' | 'tr' | 'zh-CN' | 'de' | 'fr' | 'es' | 'pt-BR' | 'it';
 export type Rank = 'R1' | 'R2' | 'R3' | 'R4' | 'R5';
 export type PortalMemberStatus = 'pending' | 'approved' | 'rejected' | 'left';
 

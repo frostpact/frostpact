@@ -1,5 +1,10 @@
 import type { PortalLanguage } from '../api/types.ts';
+import { serverDe } from './de.ts';
 import { serverEn } from './en.ts';
+import { serverEs } from './es.ts';
+import { serverFr } from './fr.ts';
+import { serverIt } from './it.ts';
+import { serverPtBR } from './pt-BR.ts';
 import { serverRu } from './ru.ts';
 import { serverTr } from './tr.ts';
 import { serverZhCN } from './zh-CN.ts';
@@ -14,6 +19,11 @@ export const SERVER_CATALOGS: Record<PortalLanguage, Record<ServerKey, ServerEnt
   ru: serverRu,
   tr: serverTr,
   'zh-CN': serverZhCN,
+  de: serverDe,
+  fr: serverFr,
+  es: serverEs,
+  'pt-BR': serverPtBR,
+  it: serverIt,
 };
 
 /**
