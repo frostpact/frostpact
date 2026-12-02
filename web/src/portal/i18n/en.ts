@@ -20,6 +20,7 @@ export const en = {
   'signin.noDiscord': "I don't have Discord",
   'signin.register': 'Register',
   'signin.hint': 'Have a personal link from your alliance staff? Open it on this phone.',
+  'signin.lost': 'Lost access? Ask your alliance staff for a new personal link.',
   'attribution.poweredBy': 'Powered by ',
   'attribution.source': 'Source code',
   'attribution.license': 'License',
@@ -95,6 +96,9 @@ export const en = {
   'more.deleteText':
     'This deletes your registration, your game accounts and your sessions. Type DELETE to confirm.',
   'more.signOut': 'Sign out',
+  'more.signOutConfirmTitle': 'Sign out?',
+  'more.signOutConfirmText':
+    'Without Discord you can come back only with a new personal link from your alliance staff.',
   'error.portalClosed': "The portal isn't open yet.",
   'error.signedOut': 'Your session has ended. Sign in again.',
   'error.linkExpired': 'This link has expired. Ask your alliance staff for a new one.',

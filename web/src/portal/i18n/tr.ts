@@ -19,6 +19,7 @@ export const tr = {
   'signin.noDiscord': 'Discord kullanmıyorum',
   'signin.register': 'Kayıt ol',
   'signin.hint': 'İttifak yetkililerinden kişisel bağlantı aldın mı? Onu bu telefonda aç.',
+  'signin.lost': 'Erişimini mi kaybettin? İttifak yetkililerinden yeni bir kişisel bağlantı iste.',
   'attribution.poweredBy': 'Çalıştıran: ',
   'attribution.source': 'Kaynak kodu',
   'attribution.license': 'Lisans',
@@ -93,6 +94,9 @@ export const tr = {
   'more.deleteData': 'Verilerimi sil',
   'more.deleteText': 'Kaydın, oyun hesapların ve oturumların silinir. Onaylamak için DELETE yaz.',
   'more.signOut': 'Çıkış yap',
+  'more.signOutConfirmTitle': 'Çıkış yapılsın mı?',
+  'more.signOutConfirmText':
+    'Discord olmadan geri dönmek için ittifak yetkililerinden yeni bir kişisel bağlantı almalısın.',
   'error.portalClosed': 'Portal henüz açık değil.',
   'error.signedOut': 'Oturumun sona erdi. Tekrar giriş yap.',
   'error.linkExpired': 'Bu bağlantının süresi doldu. İttifak yetkililerinden yenisini iste.',

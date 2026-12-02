@@ -19,6 +19,7 @@ export const ru = {
   'signin.noDiscord': 'У меня нет Discord',
   'signin.register': 'Регистрация',
   'signin.hint': 'Есть личная ссылка от офицеров альянса? Откройте её на этом телефоне.',
+  'signin.lost': 'Потеряли доступ? Попросите у офицеров альянса новую личную ссылку.',
   'attribution.poweredBy': 'Работает на ',
   'attribution.source': 'Исходный код',
   'attribution.license': 'Лицензия',
@@ -105,6 +106,8 @@ export const ru = {
   'more.deleteText':
     'Будут удалены ваша регистрация, игровые аккаунты и сессии. Для подтверждения введите DELETE.',
   'more.signOut': 'Выйти',
+  'more.signOutConfirmTitle': 'Выйти?',
+  'more.signOutConfirmText': 'Без Discord вернуться можно только по новой личной ссылке от офицеров альянса.',
   'error.portalClosed': 'Портал пока закрыт.',
   'error.signedOut': 'Сессия завершена. Войдите снова.',
   'error.linkExpired': 'Срок действия ссылки истёк. Попросите у офицеров альянса новую.',

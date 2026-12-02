@@ -5,6 +5,7 @@ import { useLogout, useStaffHandoff } from '@portal/api/mutations';
 import { useT } from '@portal/i18n';
 import { Alert } from '@portal/layout/Alert';
 import { portalErrorText } from '@portal/lib/errors';
+import { signOutNeedsConfirm } from '@portal/lib/signOut';
 import { usePortal } from '@portal/lib/session';
 import Button from '@shared/ui/Button';
 import { PoweredBy } from '@shared/ui/PoweredBy';
@@ -12,6 +13,7 @@ import { PoweredBy } from '@shared/ui/PoweredBy';
 const ROW = 'flex min-h-12 items-center gap-3 px-3 text-sm font-medium text-ink';
 
 const DeleteDataDialog = lazy(() => import('./DeleteDataDialog'));
+const SignOutDialog = lazy(() => import('./SignOutDialog'));
 
 /** Tickets, suggestions, donations, Sign out and Delete my data. */
 export default function MorePage() {
@@ -21,6 +23,7 @@ export default function MorePage() {
   const handoff = useStaffHandoff();
   const hintId = useId();
   const [deleting, setDeleting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   return (
     <div className="space-y-4">
       <h1 className="font-display text-xl font-bold text-primary dark:text-white">{t('more.title')}</h1>
@@ -72,7 +75,7 @@ export default function MorePage() {
           variant="outline"
           className="w-full"
           loading={logout.isPending}
-          onClick={() => logout.mutate()}
+          onClick={() => (signOutNeedsConfirm(me) ? setSigningOut(true) : logout.mutate())}
         >
           {t('more.signOut')}
         </Button>
@@ -88,6 +91,11 @@ export default function MorePage() {
         license={t('attribution.license')}
         newTab={t('attribution.newTab')}
       />
+      {signingOut && (
+        <Suspense fallback={null}>
+          <SignOutDialog open onClose={() => setSigningOut(false)} />
+        </Suspense>
+      )}
       {deleting && (
         <Suspense fallback={null}>
           <DeleteDataDialog open onClose={() => setDeleting(false)} />
