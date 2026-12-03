@@ -1,9 +1,11 @@
+import { useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import clsx from 'clsx';
 import { CalendarCheck, CalendarDays, Ellipsis, House, Users, type LucideIcon } from 'lucide-react';
 import { useScope } from '@admin/lib/scope';
 import { isOpen } from '@admin/routes';
 import { useUi } from '@admin/store/ui';
+import { useScrollPadding } from '@shared/lib/scrollPadding';
 
 const TABS: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/overview', label: 'Overview', icon: House },
@@ -26,9 +28,13 @@ export function BottomTabs({ className }: { className?: string }) {
   const tabs = TABS.filter((t) => isOpen(t.to, me));
   const inTabs = tabs.some((t) => pathname === t.to || pathname.startsWith(t.to + '/'));
   const moreActive = open || !inTabs;
+  // The page scrolls under the tabs: a focused control stops above them (none from lg, where they are hidden).
+  const ref = useRef<HTMLElement>(null);
+  useScrollPadding(ref, 'bottom');
 
   return (
     <nav
+      ref={ref}
       aria-label="Quick navigation"
       className={clsx(
         'lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/90 backdrop-blur-md pb-[env(safe-area-inset-bottom)]',

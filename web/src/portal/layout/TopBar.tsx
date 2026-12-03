@@ -1,9 +1,11 @@
+import { useRef } from 'react';
 import { Bell } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useT } from '../i18n';
 import { bellLabel } from '../lib/notifications';
 import { usePortal } from '../lib/session';
 import { brand } from '@shared/lib/brand';
+import { useScrollPadding } from '@shared/lib/scrollPadding';
 
 /** The wordmark of the portal: the name of the installation in navy and the ice-blue dot of the panel's logo. */
 export function Wordmark({ size = 22 }: { size?: number }) {
@@ -26,8 +28,14 @@ export function Wordmark({ size = 22 }: { size?: number }) {
 export default function TopBar({ bell = false }: { bell?: boolean }) {
   const me = usePortal();
   const t = useT();
+  // The page scrolls under the bar: a focused control stops below it.
+  const ref = useRef<HTMLElement>(null);
+  useScrollPadding(ref, 'top');
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur pt-[env(safe-area-inset-top)]">
+    <header
+      ref={ref}
+      className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur pt-[env(safe-area-inset-top)]"
+    >
       <div className="mx-auto flex h-12 max-w-lg items-center justify-between px-4">
         <Wordmark />
         <span className="flex min-w-0 items-center gap-2 pl-3">

@@ -1,9 +1,11 @@
+import { useRef } from 'react';
 import { CalendarDays, Gift, Menu, MessageCircle, User, type LucideIcon } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import clsx from 'clsx';
 import { unreadChannelCount, useChannels } from '../api/channels';
 import { useT, type MessageKey } from '../i18n';
 import { usePortal } from '../lib/session';
+import { useScrollPadding } from '@shared/lib/scrollPadding';
 
 const ITEMS: { to: string; label: MessageKey; icon: LucideIcon }[] = [
   { to: '/chat', label: 'nav.chat', icon: MessageCircle },
@@ -27,8 +29,12 @@ export default function BottomBar() {
   // `me.unread` is read again only on a return to the tab; the channels follow the stream, so they decide the dot.
   const channels = useChannels(me.modules.chat);
   const unread = channels.data ? unreadChannelCount(channels.data) > 0 : me.unread > 0;
+  // The page scrolls under the bar: a focused control stops above it.
+  const ref = useRef<HTMLElement>(null);
+  useScrollPadding(ref, 'bottom');
   return (
     <nav
+      ref={ref}
       aria-label={t('nav.label')}
       className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
