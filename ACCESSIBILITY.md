@@ -18,10 +18,24 @@ manage the members. This file says what is in place today, what is missing and h
 - Interactive elements show a visible focus ring.
 - Dialogs, drawers and menus take the focus when they open and close with Escape.
 - Most status messages and errors are announced through live regions.
-- Icon-only buttons have a text label. The links of the panel and of the portal pages that open a new tab say so to
-  screen readers.
+- Icon-only buttons have a text label. The links that open a new tab say so to screen readers, in the panel, on the
+  pages of the portal and inside the messages and cards of the portal chat.
+- In the portal chat, an image posted on Discord has the alt text its author wrote there, or its file name when there
+  is none.
+- The donation announcement on Discord gives its animated GIF an alt text, and its text carries what the GIF shows,
+  the monthly goal before and after the donation included.
 - The portal sets the language of the page to the one the member chose, among nine languages.
-- The staff panel and the portal have a light and a dark theme.
+- The staff panel and the portal have a light and a dark theme. They start from the theme of the system and follow it
+  until the person chooses one; the choice is saved in the browser.
+- The neutral text colours (`ink`, `ink-muted`, `ink-faint`) keep a contrast of at least 4.5:1 on the surfaces of
+  their theme, in both themes.
+- With the reduced motion setting of the system, the animations and transitions of the panel and of the portal stop;
+  spinners and loading placeholders stay on screen, still.
+- The bars fixed at the top and at the bottom of the screen set the scroll padding of the page to their height, so
+  that the browser brings a control that takes the focus into the part of the screen they leave free (WCAG 2.4.11).
+- The CI checks the main pages of the panel and of the portal with axe-core (through `@axe-core/playwright`), signed
+  out and signed in, in the light and in the dark theme, on a desktop and on a phone viewport, with the rules tagged
+  `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa`: any violation fails the build. No rule is turned off.
 
 ## Supported environments
 
@@ -32,15 +46,11 @@ manage the members. This file says what is in place today, what is missing and h
 
 ## Known barriers
 
-- No automated accessibility checker runs in the CI, the web apps have not had an accessibility audit, and screen reader
-  testing is not part of the release checks.
-- Animations (spinners, pulsing placeholders, transitions) do not follow the reduced motion setting of the system.
-- The theme does not follow the system setting: it starts light, and each person switches it.
-- In the portal chat, images posted on Discord use their file name as text alternative: the alt text written on Discord
-  is not carried over.
-- In the portal chat, links inside messages and embeds open a new tab without saying so.
-- The donation announcement on Discord has an animated GIF without a text alternative. Discord has a setting that
-  stops GIFs from playing on their own.
+- The web apps have not had an accessibility audit, and screen reader testing is not part of the release checks.
+- Automated checks find only a part of the barriers. axe checks the main pages as they open: dialogs, menus, forms with
+  errors and the other states of a page, and the pages left out of the list, are not checked automatically.
+- In the portal, the close button of the Sign out and Delete my data dialogs is named in English, whatever the
+  language of the member.
 - The staff panel is available only in English.
 
 ## Reporting a barrier
@@ -70,6 +80,8 @@ These apply to people and to coding agents alike.
 - Do not carry information by color alone, and keep the contrast of the existing color tokens in both themes.
 - Announce the result of an action that finishes later with the existing `role="status"` or `aria-live` patterns.
 - In the end-to-end tests, find elements with `getByRole` and `getByLabel`.
+- Add a new page to the axe checks: `web/e2e/a11y.spec.ts` for the panel, `web/e2e/portal/a11yPages.ts` for the
+  portal.
 
 ## Ownership and updates
 
