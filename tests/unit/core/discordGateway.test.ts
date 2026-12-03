@@ -143,6 +143,7 @@ function chatShaped(over: Record<string, unknown> = {}): Message {
     width: 640,
     height: 480,
     url: `${CDN}/frost.png?ex=1`,
+    description: 'The map of the rally, the furnace in the middle',
   };
   return {
     ...message(9),
@@ -192,6 +193,7 @@ const EXPECTED_ATTACHMENT = {
   width: 640,
   height: 480,
   url: `${CDN}/frost.png?ex=1`,
+  description: 'The map of the rally, the furnace in the middle',
 };
 
 describe('toChatMessage', () => {
@@ -273,6 +275,15 @@ describe('toChatMessage', () => {
     for (const type of [MessageType.ChatInputCommand, MessageType.ContextMenuCommand]) {
       expect(toChatMessage(chatShaped({ type })).kind).toBe('message');
     }
+  });
+
+  it('carries the alt text of an attachment, and null for one without', () => {
+    const plain = { ...EXPECTED_ATTACHMENT, id: '702', name: 'plain.png', description: null };
+    const m = toChatMessage(chatShaped({ attachments: new Collection([['702', plain]]) }));
+    expect(m.attachments).toEqual([{ ...plain, description: null }]);
+    expect(toChatMessage(chatShaped()).attachments[0]?.description).toBe(
+      'The map of the rally, the furnace in the middle',
+    );
   });
 
   it('does not take an image of another message as an attachment', () => {
@@ -367,6 +378,7 @@ describe('chatMessageFromApi', () => {
         width: 640,
         height: 480,
         url: `${CDN}/frost.png?ex=1`,
+        description: 'The map of the rally, the furnace in the middle',
       },
     ],
     embeds: [
@@ -453,6 +465,13 @@ describe('chatMessageFromApi', () => {
       replyToId: null,
       reactions: [],
     });
+  });
+
+  it('carries the alt text of an attachment, and null when the API gives none', () => {
+    const bare = { ...(raw as unknown as { attachments: Record<string, unknown>[] }).attachments[0] };
+    delete bare.description;
+    const m = chatMessageFromApi({ ...(raw as object), attachments: [bare] } as unknown as APIMessage);
+    expect(m.attachments).toEqual([{ ...EXPECTED_ATTACHMENT, description: null }]);
   });
 
   it('reads a forward from its first snapshot', () => {

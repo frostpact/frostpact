@@ -1,4 +1,4 @@
-import type { PortalNames } from '@api/portal';
+import type { PortalAttachment, PortalNames } from '@api/portal';
 import type { PortalLanguage } from '@portal/i18n';
 import { relativeTime } from './present';
 
@@ -30,6 +30,9 @@ export function formatBytes(bytes: number): string {
   }
   return `${Number(value.toFixed(1))} ${units[unit]}`;
 }
+
+/** The text alternative of an image of the chat: the alt text written on Discord, else the name of the file. */
+export const attachmentAlt = (a: Pick<PortalAttachment, 'alt' | 'name'>): string => a.alt?.trim() || a.name;
 
 /** Media come only through the proxy of the bot: one path of this origin, never a full or protocol-relative URL. */
 export const isMediaUrl = (url: string | null | undefined): url is string =>

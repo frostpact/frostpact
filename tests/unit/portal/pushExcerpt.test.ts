@@ -102,6 +102,7 @@ describe('pushBody', () => {
       width: 1,
       height: 1,
       url: 'https://cdn.discordapp.com/a.png',
+      description: null,
     })),
   });
   it('never shows the text of a ticket', () => {

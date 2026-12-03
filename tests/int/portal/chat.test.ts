@@ -1,6 +1,7 @@
 import { PermissionFlagsBits as P } from 'discord.js';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { portalSilences } from '../../../src/core/db/schema.ts';
+import { bridgeMessages, portalSilences } from '../../../src/core/db/schema.ts';
 import type { PortalChannel, PortalMe, PortalMessagePage } from '../../../src/modules/portal/api/types.ts';
 import { portalPerson, testIdentity } from '../../helpers/people.ts';
 import { lookedUp } from '../../fakes/accountData.ts';
@@ -243,6 +244,7 @@ describe('messages', () => {
       width: 10,
       height: 10,
       url: 'https://cdn.discordapp.com/attachments/1/2/a.png',
+      description: 'The map of the rally',
     };
     const big = {
       ...png,
@@ -250,6 +252,7 @@ describe('messages', () => {
       name: 'big.zip',
       size: 30 * 1024 * 1024,
       contentType: 'application/zip',
+      description: null,
     };
     const id = e.gw.addChatMessage(chat, PERSONAS.vik.id, 'files', {
       chat: {
@@ -272,13 +275,41 @@ describe('messages', () => {
       id: png.id,
       image: true,
       url: `/media/a/${files?.id}/${png.id}`,
+      alt: 'The map of the rally',
     });
-    expect(files?.attachments[1]).toMatchObject({ image: false, url: null, size: big.size });
+    expect(files?.attachments[1]).toMatchObject({ image: false, url: null, size: big.size, alt: null });
     expect(files?.reactions[0]?.emoji.url).toBe('/media/e/333333333333333333');
     expect(files?.reactions[1]?.emoji.url).toBeNull();
     const answer = body.messages.find((m) => m.content === 'an answer');
     expect(answer?.replyTo).toMatchObject({ id: files?.id, author: 'Vik', excerpt: 'files' });
     expect(JSON.stringify(body)).not.toContain('cdn.discordapp.com');
+  });
+
+  it('gives no alt text for an attachment saved before the field existed', async () => {
+    const e = await setup();
+    const png = {
+      id: '111111111111111111',
+      name: 'old.png',
+      size: 1000,
+      contentType: 'image/png',
+      width: 10,
+      height: 10,
+      url: 'https://cdn.discordapp.com/attachments/1/2/old.png',
+      description: 'The map of the rally',
+    };
+    const id = e.gw.addChatMessage(e.idOf('elm-chat'), PERSONAS.vik.id, 'old files', {
+      chat: { attachments: [png], embeds: [], reactions: [], mentions: [] },
+    });
+    await e.bridge.inbox.created(e.gw.chatOf(id));
+    // The jsonb of a row written by an earlier release: the attachments have no `description`.
+    await db.execute(
+      sql`UPDATE bridge_messages SET attachments = (SELECT jsonb_agg(a - 'description') FROM jsonb_array_elements(attachments) a) WHERE content = 'old files'`,
+    );
+    const [row] = await db.select().from(bridgeMessages).where(eq(bridgeMessages.content, 'old files'));
+    expect(row?.attachments[0]).not.toHaveProperty('description');
+    const { body } = await e.page('elm-chat');
+    const old = body.messages.find((m) => m.content === 'old files');
+    expect(old?.attachments[0]).toMatchObject({ id: png.id, name: 'old.png', image: true, alt: null });
   });
 
   it('marks a message forwarded on Discord, and only that one', async () => {

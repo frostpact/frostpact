@@ -35,8 +35,8 @@ test('Sasha reads the conversation, writes, and Discord gets it as "Sasha · por
   await row.click();
 
   await expect(messageOf(page, 'Welcome to the chat, Sasha!')).toBeVisible();
-  // The picture comes from the cache of the portal, not from Discord.
-  const picture = page.getByRole('img', { name: 'frost-map.png' });
+  // The picture comes from the cache of the portal, not from Discord; its text alternative is the alt text of Discord.
+  const picture = page.getByRole('img', { name: 'The map of the rally for tonight' });
   await expect(picture).toHaveAttribute('src', /^\/media\/a\//);
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
@@ -300,8 +300,9 @@ test('Tab stays inside the menu of a message and inside a picture opened full si
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Open the image: frost-map.png' }).click();
-  const viewer = page.getByRole('dialog', { name: 'frost-map.png' });
+  await page.getByRole('button', { name: 'Open the image: The map of the rally for tonight' }).click();
+  const viewer = page.getByRole('dialog', { name: 'The map of the rally for tonight' });
+  await expect(viewer.getByRole('img', { name: 'The map of the rally for tonight' })).toBeVisible();
   await expect(viewer).toBeVisible();
   for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
   await expect(viewer.locator(':focus')).toHaveCount(1);

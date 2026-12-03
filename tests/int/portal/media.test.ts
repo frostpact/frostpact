@@ -46,6 +46,7 @@ async function setup() {
       width: 1,
       height: 1,
       url: `${CDN}${id}/${id}.png`,
+      description: null,
       ...over,
     };
   };
