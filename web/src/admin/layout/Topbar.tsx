@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 import { useIsMutating } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -6,6 +7,7 @@ import { useScope } from '@admin/lib/scope';
 import { ROUTES } from '@admin/routes';
 import { useUi } from '@admin/store/ui';
 import { brand } from '@shared/lib/brand';
+import { useScrollPadding } from '@shared/lib/scrollPadding';
 import { UserMenu } from './UserMenu';
 
 const fixedSegments = (path: string) => path.split('/').filter((s) => s && !s.startsWith(':')).length;
@@ -33,9 +35,15 @@ export function Topbar() {
   const pageTitle = routeTitle(pathname) ?? `${brand()} Admin`;
   const own = admin ? null : me.alliance;
   const scope = own ? `${own.name} [${own.tag}] · State ${own.state}` : 'All alliances';
+  // The page scrolls under the bar: a focused control stops below it.
+  const ref = useRef<HTMLElement>(null);
+  useScrollPadding(ref, 'top');
 
   return (
-    <header className="sticky top-0 z-30 shrink-0 border-b border-line bg-surface/80 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+    <header
+      ref={ref}
+      className="sticky top-0 z-30 shrink-0 border-b border-line bg-surface/80 backdrop-blur-md pt-[env(safe-area-inset-top)]"
+    >
       <div className="h-16 flex items-center gap-2 sm:gap-3 px-4 sm:px-6 lg:px-8">
         <button
           type="button"
