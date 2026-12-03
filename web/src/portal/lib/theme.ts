@@ -1,25 +1,16 @@
 import { create } from 'zustand';
+import { chooseTheme, initialTheme, onSystemTheme, type Theme } from '@shared/lib/theme';
 
-type Theme = 'light' | 'dark';
-
-const initialTheme = (): Theme => {
-  try {
-    return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
-  } catch {
-    return 'light';
-  }
-};
-
-/** The theme of the portal; the key `theme` is the one of the panel and of /theme-init.js (before the first paint). */
+/**
+ * The theme of the portal: the choice saved under the key `theme` (the one of the panel and of /theme-init.js), else
+ * the theme of the system, which it follows while the member has not chosen.
+ */
 export const useTheme = create<{ theme: Theme; setTheme: (theme: Theme) => void }>((set) => ({
   theme: initialTheme(),
   setTheme: (theme) => {
-    try {
-      localStorage.setItem('theme', theme);
-    } catch {
-      // Storage blocked: the theme lasts until the tab closes.
-    }
-    document.documentElement.setAttribute('data-theme', theme);
+    chooseTheme(theme);
     set({ theme });
   },
 }));
+
+onSystemTheme((theme) => useTheme.setState({ theme }));

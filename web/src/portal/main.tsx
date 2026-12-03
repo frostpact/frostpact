@@ -7,6 +7,7 @@ import '@shared/styles/index.css';
 import { configureClient } from '@shared/api/client';
 import { brand } from '@shared/lib/brand';
 import { followReducedMotion } from '@shared/lib/reducedMotion';
+import { applyTheme, onSystemTheme } from '@shared/lib/theme';
 import App from './App';
 import { firstLanguage, setLanguage } from './i18n';
 import { registerPortalWorker } from './lib/serviceWorker';
@@ -15,6 +16,8 @@ import { takeLinkCode } from './lib/signIn';
 // A change of the portal carries X-Portal, not the header of the panel.
 configureClient({ csrfHeader: 'X-Portal' });
 followReducedMotion();
+// The theme of the system, while the member has not chosen one (the switch of the theme is on the Profile page).
+onSystemTheme(applyTheme);
 // <html lang> follows the language from the first paint (the browser's, until /me says otherwise); a language other
 // than English is a chunk of its own, and the router shows the Splash until it is here.
 void setLanguage(firstLanguage);

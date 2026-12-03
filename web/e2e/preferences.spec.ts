@@ -89,3 +89,47 @@ test.describe('the reduced motion setting of the system', () => {
     expect(consoleErrors).toEqual([]);
   });
 });
+
+test.describe('the theme of the system', () => {
+  test.use({ colorScheme: 'dark' });
+
+  const html = (page: Page) => page.locator('html');
+
+  test('is the theme before the first paint, with /theme-init.js alone', async ({ page }) => {
+    // Without the scripts of the app (this test does not collect the console errors of the blocked files).
+    await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
+    await page.goto('/admin/login');
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.reload();
+    await expect(html(page)).not.toHaveAttribute('data-theme', 'dark');
+  });
+
+  test('is the theme of a person who never chose one, until they choose', async ({ page, consoleErrors }) => {
+    await signIn(page, 'root');
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+    // The system changes while the page is open: the page follows it.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(html(page)).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible();
+    // A choice is saved and wins over the system from then on.
+    await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('loses to a theme saved before', async ({ page, consoleErrors }) => {
+    await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+    await signIn(page, 'root');
+    await expect(page.getByRole('button', { name: 'Switch to dark theme' })).toBeVisible();
+    await expect(html(page)).not.toHaveAttribute('data-theme', 'dark');
+    expect(consoleErrors).toEqual([]);
+  });
+});
