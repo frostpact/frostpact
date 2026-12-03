@@ -4,6 +4,9 @@ Thank you for helping. This file covers the setup, the tests and the conventions
 contribution is licensed under the AGPL-3.0-only, the license of the project, with the same additional terms (see
 [NOTICE](NOTICE)).
 
+Everyone taking part in the project, in issues, pull requests and any other space of the project, follows the
+[Code of Conduct](CODE_OF_CONDUCT.md). Report unacceptable behaviour to <contact@frostpact.com>.
+
 ## Setup
 
 - Node 26 (`.nvmrc`). Node runs the TypeScript files of the bot directly: the bot has no build step.
