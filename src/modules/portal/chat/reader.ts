@@ -56,6 +56,8 @@ export function toPortalMessage(
       width: a.width,
       height: a.height,
       url: a.size > MAX_PROXY_BYTES ? null : media(a.id),
+      // A row saved before the field has no `description` (undefined at run time, whatever the type says).
+      alt: (a.description as string | null | undefined)?.trim() || null,
     })),
     reactions: row.reactions.map((r) => ({
       emoji: {

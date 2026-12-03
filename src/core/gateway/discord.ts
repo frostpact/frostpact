@@ -895,6 +895,7 @@ export function toChatMessage(m: Message): DiscordChatMessage {
     width: a.width ?? null,
     height: a.height ?? null,
     url: a.url,
+    description: a.description ?? null,
   }));
   const ids = new Set(attachments.map((a) => a.id));
   return {
@@ -951,6 +952,7 @@ export function chatMessageFromApi(raw: APIMessage): DiscordChatMessage {
     width: a.width ?? null,
     height: a.height ?? null,
     url: a.url,
+    description: a.description ?? null,
   }));
   const ids = new Set(attachments.map((a) => a.id));
   const webhookId = raw.webhook_id && raw.webhook_id !== raw.application_id ? raw.webhook_id : null;

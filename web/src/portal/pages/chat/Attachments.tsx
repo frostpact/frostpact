@@ -2,10 +2,13 @@ import { useState } from 'react';
 import { Paperclip } from 'lucide-react';
 import type { PortalAttachment } from '@api/portal';
 import { useT } from '@portal/i18n';
-import { formatBytes, isMediaUrl } from '@portal/lib/chatView';
+import { attachmentAlt, formatBytes, isMediaUrl } from '@portal/lib/chatView';
 import ImageViewer from './ImageViewer';
 
-/** The files of a message: images as thumbnails (a tap opens the viewer), the rest as a name and a download. */
+/**
+ * The files of a message: images as thumbnails (a tap opens the viewer), the rest as a name and a download. An image is
+ * described by its alt text from Discord, else by the name of its file.
+ */
 export default function Attachments({ attachments }: { attachments: PortalAttachment[] }) {
   const t = useT();
   const [viewing, setViewing] = useState<PortalAttachment | null>(null);
@@ -19,13 +22,13 @@ export default function Attachments({ attachments }: { attachments: PortalAttach
             <button
               key={a.id}
               type="button"
-              aria-label={`${t('chat.viewImage')}: ${a.name}`}
+              aria-label={`${t('chat.viewImage')}: ${attachmentAlt(a)}`}
               className="block max-w-full overflow-hidden rounded-lg"
               onClick={() => setViewing(a)}
             >
               <img
                 src={url}
-                alt={a.name}
+                alt={attachmentAlt(a)}
                 loading="lazy"
                 {...(a.width !== null && a.height !== null && { width: a.width, height: a.height })}
                 className="h-auto max-h-72 w-auto max-w-full rounded-lg object-contain"
@@ -55,7 +58,7 @@ export default function Attachments({ attachments }: { attachments: PortalAttach
         );
       })}
       {viewing !== null && isMediaUrl(viewing.url) && (
-        <ImageViewer src={viewing.url} alt={viewing.name} onClose={() => setViewing(null)} />
+        <ImageViewer src={viewing.url} alt={attachmentAlt(viewing)} onClose={() => setViewing(null)} />
       )}
     </div>
   );

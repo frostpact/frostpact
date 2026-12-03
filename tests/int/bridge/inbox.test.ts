@@ -78,6 +78,7 @@ describe('BridgeInbox.created', () => {
       width: 4,
       height: 4,
       url: 'https://cdn.discordapp.com/attachments/1/a1/map.png',
+      description: 'The map of the rally',
     };
     const reaction = { emoji: { id: null, name: '👍', animated: false }, count: 2 };
     const { id, result } = await e.discordSays(chat, VIK, 'hello portal', {
@@ -215,6 +216,7 @@ describe('BridgeInbox.created', () => {
       width: 4,
       height: 4,
       url: 'https://cdn.discordapp.com/attachments/1/a9/rally.png',
+      description: null,
     };
     const { result } = await e.discordSays(chat, VIK, 'Rally at 20:00, @Sasha', {
       forwarded: true,

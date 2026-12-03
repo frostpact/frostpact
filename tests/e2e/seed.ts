@@ -338,6 +338,7 @@ async function seedChat(e: SeedEnv): Promise<void> {
           width: 1,
           height: 1,
           url,
+          description: 'The map of the rally for tonight',
         },
       ],
       embeds: [],

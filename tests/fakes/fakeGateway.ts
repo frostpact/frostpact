@@ -692,6 +692,7 @@ export class FakeGateway implements GuildGateway {
           width: null,
           height: null,
           url: `https://cdn.discordapp.com/attachments/${m.channelId}/${id}-${i}/${name}`,
+          description: null,
         })),
       embeds: m.chat?.embeds.map((e) => structuredClone(e)) ?? [],
       reactions: m.chat?.reactions.map((r) => structuredClone(r)) ?? [],

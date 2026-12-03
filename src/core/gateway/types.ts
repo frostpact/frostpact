@@ -101,6 +101,11 @@ export interface ChatAttachment {
   width: number | null;
   height: number | null;
   url: string;
+  /**
+   * The alt text written on Discord, null without one. Rows saved before this field have no key: whoever reads the
+   * stored jsonb treats the absence as null.
+   */
+  description: string | null;
 }
 
 /** A card of the bot, reduced: no buttons, no author, no thumbnail. */

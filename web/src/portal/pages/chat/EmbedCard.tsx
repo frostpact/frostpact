@@ -23,6 +23,8 @@ export default function EmbedCard({
   const source = image === null ? undefined : attachments.find((a) => a.url === image);
   const size =
     source?.width != null && source.height != null ? { width: source.width, height: source.height } : null;
+  // The alt text written on Discord for the attachment the card shows; without one the image stays decorative.
+  const alt = source?.alt?.trim() || null;
   return (
     <div
       className="mt-1 max-w-full rounded-lg border border-line border-l-4 bg-surface-muted p-3 text-sm"
@@ -62,13 +64,13 @@ export default function EmbedCard({
       {image !== null && (
         <button
           type="button"
-          aria-label={t('chat.viewImage')}
+          aria-label={alt === null ? t('chat.viewImage') : `${t('chat.viewImage')}: ${alt}`}
           className="mt-2 block max-w-full"
           onClick={() => setOpen(true)}
         >
           <img
             src={image}
-            alt=""
+            alt={alt ?? ''}
             loading="lazy"
             {...(size ?? {})}
             className={`h-auto max-h-60 w-auto max-w-full rounded-lg ${size === null ? 'min-h-24' : ''}`}
@@ -77,7 +79,7 @@ export default function EmbedCard({
       )}
       {embed.footer !== null && <p className="mt-2 text-xs text-ink-muted">{embed.footer}</p>}
       {open && image !== null && (
-        <ImageViewer src={image} alt={embed.title ?? ''} onClose={() => setOpen(false)} />
+        <ImageViewer src={image} alt={alt ?? embed.title ?? ''} onClose={() => setOpen(false)} />
       )}
     </div>
   );

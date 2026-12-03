@@ -188,6 +188,8 @@ export interface PortalAttachment {
   height: number | null;
   /** `/media/a/{message}/{attachment}`; null over 25 MB (name and size only). */
   url: string | null;
+  /** The alt text written on Discord; null without one (the portal then shows the name of the file). */
+  alt: string | null;
 }
 
 export interface PortalEmbed {
