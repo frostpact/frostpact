@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSetLanguage } from '@portal/api/mutations';
-import { setLanguage, useLanguage, useT, type PortalLanguage } from '@portal/i18n';
+import { LANGUAGES, setLanguage, useLanguage, useT, type PortalLanguage } from '@portal/i18n';
 import { Alert } from '@portal/layout/Alert';
 import TopBar from '@portal/layout/TopBar';
 import { portalErrorText } from '@portal/lib/errors';
@@ -11,13 +11,6 @@ import { canRegisterAgain, offersPush, statusView } from '@portal/lib/status';
 const LinkRequestBanner = lazy(() => import('./LinkRequestBanner'));
 const PushToggle = lazy(() => import('./profile/PushToggle'));
 const DeleteDataDialog = lazy(() => import('./DeleteDataDialog'));
-
-const LANGUAGES: { code: PortalLanguage; name: string }[] = [
-  { code: 'en', name: 'English' },
-  { code: 'ru', name: 'Русский' },
-  { code: 'tr', name: 'Türkçe' },
-  { code: 'zh-CN', name: '简体中文' },
-];
 
 /**
  * The page of a person who is not approved: the state of the request, the language, and Delete my
@@ -85,8 +78,8 @@ export default function StatusPage() {
             value={language}
             onChange={(e) => {
               const next = e.target.value as PortalLanguage;
-              setLanguage(next);
-              setPrefs.mutate(next);
+              // The catalog first, then the save: the /me read again after it then finds the texts here.
+              void setLanguage(next).then(() => setPrefs.mutate(next));
             }}
           >
             {LANGUAGES.map((l) => (

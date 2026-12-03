@@ -292,7 +292,7 @@ The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat o
 
 - One Discord server per installation (`GUILD_ID`): the commands are registered there, and the listeners of members,
   messages and reactions skip the events of other servers.
-- The portal speaks English, Russian, Turkish and Simplified Chinese; the panel and the texts on Discord are in English.
+- The portal speaks English, German, French, Spanish, Brazilian Portuguese, Italian, Russian, Turkish and Simplified Chinese; the panel and the texts on Discord are in English.
 - Sizes: images from the portal 8 MB, Discord media 25 MB, a chat message 2000 characters (a reply 1700), JSON bodies
   16 KB (portal) and 64 KB (panel), Ko-fi bodies 16 KB.
 - Times: 30 seconds per database statement (the migrations have no limit), 5 minutes before a stuck job of the chat

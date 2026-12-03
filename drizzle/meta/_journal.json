@@ -141,6 +141,13 @@
       "when": 1796136880887,
       "tag": "0019_bridge_forwarded",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796254202446,
+      "tag": "0020_portal_languages",
+      "breakpoints": true
     }
   ]
 }

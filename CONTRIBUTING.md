@@ -60,21 +60,22 @@ requests from new contributors start the CI after a maintainer approves them.
 - A new environment variable goes into `src/core/config.ts`, `.env.example`, `deploy/docker-compose.prod.yml`,
   `deploy/.env.production.example` and the table of `docs/install.md`.
 - A change that stores new personal data, or sends data to a new service, updates `PRIVACY.md`.
-- Every new text of the portal goes into the four catalogs of its side, `web/src/portal/i18n/` or
+- Every new text of the portal goes into the nine catalogs of its side, `web/src/portal/i18n/` or
   `src/modules/portal/i18n/`; the tests check that the catalogs have the same keys.
 
 ## Adding a language to the portal
 
 1. `src/modules/portal/api/types.ts`: add the code to `PortalLanguage`.
-2. `src/modules/portal/api/schemas.ts`: add it to every `language` enum.
-3. `src/core/db/schema.ts`: add it to the `language` columns of `portal_prefs`, `push_subscriptions` and
-   `calendar_tokens` and to their checks, then `pnpm db:generate`.
+2. `src/modules/portal/api/schemas.ts`: add it to `portalLanguage`.
+3. `src/core/db/schema.ts`: add it to `PORTAL_LANGUAGES` (the `language` columns of `portal_prefs`, `push_subscriptions`
+   and `calendar_tokens`, and their checks), then `pnpm db:generate`: the migration drops and adds the three checks.
 4. The texts of the server: `src/modules/portal/i18n/<code>.ts` with every key of `en.ts`, registered in
    `src/modules/portal/i18n/index.ts`; the English name of the language in `TRANSLATE_LANGUAGE`,
    `src/modules/portal/routes/translate.ts`.
-5. The texts of the web app: `web/src/portal/i18n/<code>.ts`, registered in `web/src/portal/i18n/index.ts` and in
+5. The texts of the web app: `web/src/portal/i18n/<code>.ts`, registered in `LOADERS` of `web/src/portal/i18n/index.ts`
+   (a chunk of its own, fetched the first time the portal needs it: only English is in the first bundle) and in
    `pickLanguage`, so that a browser in that language gets it.
-6. The language pickers: `web/src/portal/pages/profile/LanguageCard.tsx` and `web/src/portal/pages/StatusPage.tsx`.
+6. The language pickers: the name of the language in its own language, in `NAMES` of `web/src/portal/i18n/index.ts`.
 7. `web/scripts/i18n-review.ts`: import the two new catalogs; `node web/scripts/i18n-review.ts <code>` then prints a sheet
    for a native speaker to review.
 8. Run the unit, integration, web and end-to-end tests.

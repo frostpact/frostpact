@@ -7,14 +7,15 @@ import '@shared/styles/index.css';
 import { configureClient } from '@shared/api/client';
 import { brand } from '@shared/lib/brand';
 import App from './App';
-import { pickLanguage, setLanguage } from './i18n';
+import { firstLanguage, setLanguage } from './i18n';
 import { registerPortalWorker } from './lib/serviceWorker';
 import { takeLinkCode } from './lib/signIn';
 
 // A change of the portal carries X-Portal, not the header of the panel.
 configureClient({ csrfHeader: 'X-Portal' });
-// <html lang> follows the language from the first paint (the browser's, until /me says otherwise).
-setLanguage(pickLanguage(navigator.languages));
+// <html lang> follows the language from the first paint (the browser's, until /me says otherwise); a language other
+// than English is a chunk of its own, and the router shows the Splash until it is here.
+void setLanguage(firstLanguage);
 
 // The code of a personal link leaves the address bar before anything else loads (a screenshot must not show it).
 if (window.location.pathname === '/portal/link') takeLinkCode(window);

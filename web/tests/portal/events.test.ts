@@ -17,6 +17,9 @@ import {
   replaceEvent,
   withAnswer,
 } from '@portal/lib/events';
+import { loadEveryCatalog } from './catalogs';
+
+loadEveryCatalog();
 
 const t = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>) =>
   translate('en', key, params);

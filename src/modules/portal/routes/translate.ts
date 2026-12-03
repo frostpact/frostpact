@@ -16,6 +16,11 @@ export const TRANSLATE_LANGUAGE: Record<PortalLanguage, string> = {
   ru: 'Russian',
   tr: 'Turkish',
   'zh-CN': 'Simplified Chinese',
+  de: 'German',
+  fr: 'French',
+  es: 'Spanish',
+  'pt-BR': 'Brazilian Portuguese',
+  it: 'Italian',
 };
 
 /** What the portal is told: `translated` without the `cached` flag, every other outcome as it is. */

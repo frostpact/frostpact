@@ -5,7 +5,20 @@ import { fold } from '../chat/fold.ts';
 import { MAX_RSVP_OPTIONS } from '../../events/presets.ts';
 import { MAX_IMAGES } from '../../bridge/uploads.ts';
 import { membersStrings } from '../../members/strings.ts';
-import type { PortalChoice } from './types.ts';
+import type { PortalChoice, PortalLanguage } from './types.ts';
+
+/** Every language of the portal. */
+const portalLanguage = z.enum([
+  'en',
+  'ru',
+  'tr',
+  'zh-CN',
+  'de',
+  'fr',
+  'es',
+  'pt-BR',
+  'it',
+]) satisfies z.ZodType<PortalLanguage>;
 
 /** POST /api/portal/link: the code of the personal link (43 characters of base64url, 32 bytes). */
 export const portalLinkBody = z.object({ code: z.string().regex(LINK_CODE_SHAPE) }).strict();
@@ -46,7 +59,7 @@ export const linkAnswerBody = z.object({ answer: z.enum(['confirm', 'deny']) }).
 /** The language and the pushes of each type; at least one of the two. */
 export const prefsBody = z
   .object({
-    language: z.enum(['en', 'ru', 'tr', 'zh-CN']).optional(),
+    language: portalLanguage.optional(),
     push: z
       .object({ mention: z.boolean(), event: z.boolean(), ticket: z.boolean(), staff: z.boolean() })
       .partial()
@@ -103,7 +116,7 @@ export const sendBody = z
 export const editBody = z.object({ content: z.string().max(BODY_MAX) }).strict();
 
 /** The language to translate into, used when the person has not chosen one in their profile. */
-export const translateBody = z.object({ language: z.enum(['en', 'ru', 'tr', 'zh-CN']) }).strict();
+export const translateBody = z.object({ language: portalLanguage }).strict();
 /** The last message the person has read. */
 export const readBody = z.object({ lastReadId: rowId }).strict();
 /** A channel muted or not. */
@@ -185,7 +198,7 @@ export const rsvpBody = z
   .strict();
 
 /** The language of the fixed parts when the person has no profile language. */
-export const calendarResetBody = z.object({ language: z.enum(['en', 'ru', 'tr', 'zh-CN']) }).strict();
+export const calendarResetBody = z.object({ language: portalLanguage }).strict();
 
 const base64url = (bytes: number) =>
   z
@@ -217,7 +230,7 @@ export const pushSubscriptionBody = z
         auth: base64url(16),
       })
       .strict(),
-    language: z.enum(['en', 'ru', 'tr', 'zh-CN']),
+    language: portalLanguage,
   })
   .strict();
 export const pushEndpointBody = z.object({ endpoint: z.string().url().max(1024) }).strict();

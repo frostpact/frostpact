@@ -151,7 +151,7 @@ All of them come from `src/core/config.ts`. "Required with" names the module tha
 | `translate` | Translations of messages on request: a flag reaction or "Translate to my language". | `ANTHROPIC_API_KEY`, `config/translate.yaml`, Message Content Intent |
 | `donations` | Ko-fi donations announced in `#supporters`, with a monthly goal. | `KOFI_VERIFICATION_TOKEN`, a public address for the webhook |
 | `admin` | The staff panel for the R4, the R5 and the Admins. | `members`, `DISCORD_CLIENT_SECRET`, `ADMIN_PUBLIC_URL`, a public address |
-| `portal` | The members' portal, an installable web app in English, Russian, Turkish and Simplified Chinese. | `admin`, `members`, `PORTAL_PUBLIC_URL`, `DISCORD_CLIENT_SECRET`, a public address |
+| `portal` | The members' portal, an installable web app in English, German, French, Spanish, Brazilian Portuguese, Italian, Russian, Turkish and Simplified Chinese. | `admin`, `members`, `PORTAL_PUBLIC_URL`, `DISCORD_CLIENT_SECRET`, a public address |
 | `bridge` | The chat of the portal, linked both ways to Discord channels. | `members`, `DISCORD_CLIENT_SECRET`, Message Content Intent |
 
 ## 6. First start

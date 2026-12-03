@@ -9,19 +9,29 @@ import { serverText } from '../../src/modules/portal/i18n/index.ts';
  * name is filled in as given.
  */
 describe('the server texts with the name of the installation', () => {
-  it('names the calendar in the four languages', () => {
+  it('names the calendar in the nine languages', () => {
     const texts: Record<string, Record<PortalLanguage, [string, string]>> = {
       Icefall: {
         en: ['Icefall events', 'Icefall events · ABC'],
         ru: ['События Icefall', 'События Icefall · ABC'],
         tr: ['Icefall etkinlikleri', 'Icefall etkinlikleri · ABC'],
         'zh-CN': ['Icefall 活动', 'Icefall 活动 · ABC'],
+        de: ['Icefall-Events', 'Icefall-Events · ABC'],
+        fr: ['Événements Icefall', 'Événements Icefall · ABC'],
+        es: ['Eventos de Icefall', 'Eventos de Icefall · ABC'],
+        'pt-BR': ['Eventos Icefall', 'Eventos Icefall · ABC'],
+        it: ['Eventi Icefall', 'Eventi Icefall · ABC'],
       },
       Frostpact: {
         en: ['Frostpact events', 'Frostpact events · ABC'],
         ru: ['События Frostpact', 'События Frostpact · ABC'],
         tr: ['Frostpact etkinlikleri', 'Frostpact etkinlikleri · ABC'],
         'zh-CN': ['Frostpact 活动', 'Frostpact 活动 · ABC'],
+        de: ['Frostpact-Events', 'Frostpact-Events · ABC'],
+        fr: ['Événements Frostpact', 'Événements Frostpact · ABC'],
+        es: ['Eventos de Frostpact', 'Eventos de Frostpact · ABC'],
+        'pt-BR': ['Eventos Frostpact', 'Eventos Frostpact · ABC'],
+        it: ['Eventi Frostpact', 'Eventi Frostpact · ABC'],
       },
     };
     for (const [brand, byLanguage] of Object.entries(texts)) {

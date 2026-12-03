@@ -34,7 +34,7 @@ describe('migration 0013: the tables of the portal', () => {
   it('refuses a language the portal does not have', async () => {
     const p = await portalPerson(db, 'ana');
     await expect(
-      db.execute(sql`insert into portal_prefs (identity_id, language) values (${p.id}, 'de')`),
+      db.execute(sql`insert into portal_prefs (identity_id, language) values (${p.id}, 'pl')`),
     ).rejects.toThrow();
   });
 });

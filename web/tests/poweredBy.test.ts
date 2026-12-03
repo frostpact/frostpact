@@ -5,10 +5,21 @@ import { DEFAULT_BRAND, setBrand } from '@shared/lib/brand';
 import { LICENSE_URL, PROJECT_URL, SOURCE_URL, SUPPORT_URL } from '@shared/lib/project';
 import { PoweredBy } from '@shared/ui/PoweredBy';
 import { SupportLink } from '@admin/layout/SupportLink';
-import { translate, type PortalLanguage } from '@portal/i18n';
+import { translate } from '@portal/i18n';
+import { LANGUAGES, loadEveryCatalog } from './portal/catalogs';
 
 const H = ' (opens in a new tab)';
-const LANGUAGES: PortalLanguage[] = ['en', 'ru', 'tr', 'zh-CN'];
+
+loadEveryCatalog();
+
+/** The text of markup: React escapes the apostrophe of a French text, for one. */
+const unescape = (html: string) =>
+  html
+    .replaceAll('&#x27;', "'")
+    .replaceAll('&quot;', '"')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
 
 /** Every <a> of a piece of markup: its href, target, rel and text. */
 function links(html: string) {
@@ -18,8 +29,8 @@ function links(html: string) {
       href: attr('href'),
       target: attr('target'),
       rel: attr('rel'),
-      text: m[2]!.replaceAll(/<span class="sr-only">.*?<\/span>/g, '').replaceAll(/<[^>]+>/g, ''),
-      hidden: /<span class="sr-only">(.*?)<\/span>/.exec(m[2]!)?.[1] ?? null,
+      text: unescape(m[2]!.replaceAll(/<span class="sr-only">.*?<\/span>/g, '').replaceAll(/<[^>]+>/g, '')),
+      hidden: unescape(/<span class="sr-only">(.*?)<\/span>/.exec(m[2]!)?.[1] ?? '') || null,
     };
   });
 }

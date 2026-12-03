@@ -1,17 +1,9 @@
 import { useSetLanguage } from '@portal/api/mutations';
-import { setLanguage, useLanguage, useT, type PortalLanguage } from '@portal/i18n';
+import { LANGUAGES, setLanguage, useLanguage, useT, type PortalLanguage } from '@portal/i18n';
 import { Alert } from '@portal/layout/Alert';
 import { portalErrorText } from '@portal/lib/errors';
 import { useTheme } from '@portal/lib/theme';
 import Switch from '@shared/ui/Switch';
-
-/** Each language in its own name, so a person who cannot read the current one still finds theirs. */
-const LANGUAGES: { code: PortalLanguage; name: string }[] = [
-  { code: 'en', name: 'English' },
-  { code: 'ru', name: 'Русский' },
-  { code: 'tr', name: 'Türkçe' },
-  { code: 'zh-CN', name: '简体中文' },
-];
 
 /** The language (the preferences route, applied at once) and the dark theme of this browser. */
 export default function LanguageCard() {
@@ -31,8 +23,8 @@ export default function LanguageCard() {
           value={language}
           onChange={(e) => {
             const next = e.target.value as PortalLanguage;
-            setLanguage(next);
-            save.mutate(next);
+            // The catalog first, then the save: the /me read again after it then finds the texts here.
+            void setLanguage(next).then(() => save.mutate(next));
           }}
         >
           {LANGUAGES.map((l) => (
