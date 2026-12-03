@@ -76,3 +76,47 @@ for (const reduce of [false, true]) {
     expect(consoleErrors).toEqual([]);
   });
 }
+
+test.describe('the theme of the system', () => {
+  test.use({ colorScheme: 'dark' });
+
+  const html = (page: Page) => page.locator('html');
+  const darkTheme = (page: Page) => page.getByRole('switch', { name: 'Dark theme' });
+
+  test('is the theme before the first paint, with /theme-init.js alone', async ({ page }) => {
+    // Without the scripts of the app (this test does not collect the console errors of the blocked files).
+    await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
+    await page.goto('/portal/signin');
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.reload();
+    await expect(html(page)).not.toHaveAttribute('data-theme', 'dark');
+  });
+
+  test('is the theme of a member who never chose one, until they choose', async ({ page, consoleErrors }) => {
+    await signInWithLink(page, 'Sasha');
+    await bar(page).getByRole('link', { name: 'Profile' }).click();
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+    await expect(darkTheme(page)).toHaveAttribute('aria-checked', 'true');
+    // The system changes while the page is open: the page follows it.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect(html(page)).toHaveAttribute('data-theme', 'light');
+    await expect(darkTheme(page)).toHaveAttribute('aria-checked', 'false');
+    // A choice is saved and wins over the system from then on.
+    await darkTheme(page).click();
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await expect(darkTheme(page)).toHaveAttribute('aria-checked', 'true');
+    await expect(html(page)).toHaveAttribute('data-theme', 'dark');
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('loses to a theme saved before', async ({ page, consoleErrors }) => {
+    await page.addInitScript(() => localStorage.setItem('theme', 'light'));
+    await signInWithLink(page, 'Sasha');
+    await bar(page).getByRole('link', { name: 'Profile' }).click();
+    await expect(darkTheme(page)).toHaveAttribute('aria-checked', 'false');
+    await expect(html(page)).not.toHaveAttribute('data-theme', 'dark');
+    expect(consoleErrors).toEqual([]);
+  });
+});

@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { withShallow } from '@shared/lib/shallow';
+import { chooseTheme, initialTheme, onSystemTheme, type Theme } from '@shared/lib/theme';
 import { useToasts, type ToastKind } from '@shared/lib/toasts';
 
-type Theme = 'light' | 'dark';
 interface UiState {
   theme: Theme;
   toggleTheme: () => void;
@@ -14,24 +14,12 @@ interface UiState {
   setPalette: (v: boolean) => void;
 }
 
-const initialTheme = (): Theme => {
-  try {
-    return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
-  } catch {
-    return 'light';
-  }
-};
-
 const useUiStore = create<UiState>((set, get) => ({
+  // The saved choice, else the theme of the system (followed below while the person has not chosen).
   theme: initialTheme(),
   toggleTheme: () => {
     const theme: Theme = get().theme === 'dark' ? 'light' : 'dark';
-    try {
-      localStorage.setItem('theme', theme);
-    } catch {
-      // Storage blocked: the theme lasts until the tab closes.
-    }
-    document.documentElement.setAttribute('data-theme', theme);
+    chooseTheme(theme);
     set({ theme });
   },
   sidebarOpen: false,
@@ -41,6 +29,8 @@ const useUiStore = create<UiState>((set, get) => ({
   paletteOpen: false,
   setPalette: (v) => set({ paletteOpen: v }),
 }));
+
+onSystemTheme((theme) => useUiStore.setState({ theme }));
 
 /** The state of the interface only: the data come from the API through TanStack Query. */
 export const useUi = withShallow(useUiStore);
