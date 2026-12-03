@@ -46,7 +46,8 @@ export default {
         },
         info: '#D3EFFC',
         warning: '#FFEABA',
-        danger: '#F0565A',
+        // Dark enough for white text and for text on the light surfaces (4.5:1); the dark theme lightens the text.
+        danger: '#BF3438',
         success: '#2FB36F',
         // Attendance states of an occurrence (the matrix and the "last 8 events" dots).
         att: { present: '#1D76B3', going: '#8FD0F5', notgoing: '#F0565A', noanswer: '#DCE6EF' },
