@@ -1,0 +1,91 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, signIn, test } from './fixtures';
+
+/** A computed duration of an element, in seconds. */
+const seconds = (l: Locator, property: 'animationDuration' | 'transitionDuration') =>
+  l.evaluate((el, p) => parseFloat(getComputedStyle(el)[p]), property);
+
+/** The members list stays loading until the returned function is called: its placeholders pulse meanwhile. */
+async function holdMembers(page: Page): Promise<() => void> {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) => url.pathname === '/api/admin/members',
+    async (route) => {
+      await held;
+      await route.continue();
+    },
+  );
+  return release;
+}
+
+/**
+ * The opacity of the account menu at each frame from the click until it has been open for 20 frames: its fade-in,
+ * drawn by framer-motion.
+ */
+async function menuFade(page: Page): Promise<number[]> {
+  const frames = page.evaluate(
+    () =>
+      new Promise<number[]>((resolve) => {
+        const seen: number[] = [];
+        let left = 300;
+        const tick = () => {
+          const panel = document.querySelector('[role="menu"][aria-label="Account"]')?.parentElement;
+          if (panel) seen.push(Number(getComputedStyle(panel).opacity));
+          if (--left > 0 && seen.length < 20) requestAnimationFrame(tick);
+          else resolve(seen);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  await page.getByRole('button', { name: /^Signed in as/ }).click();
+  return frames;
+}
+
+test.describe('the reduced motion setting of the system', () => {
+  test('without it the placeholders pulse, the buttons fade and the menus fade in', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await signIn(page, 'root');
+    const release = await holdMembers(page);
+    await page.goto('/admin/members');
+    const placeholder = page.locator('.animate-pulse').first();
+    await expect(placeholder).toBeVisible();
+    expect(await seconds(placeholder, 'animationDuration')).toBe(2);
+    release();
+    const theme = page.getByRole('button', { name: /^Switch to (dark|light) theme$/ });
+    expect(await seconds(theme, 'transitionDuration')).toBe(0.15);
+    const fade = await menuFade(page);
+    expect(
+      fade.some((o) => o > 0 && o < 1),
+      fade.join(' '),
+    ).toBe(true);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('with it the animations and the transitions stop, and the placeholders stay visible', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await signIn(page, 'root');
+    const release = await holdMembers(page);
+    await page.goto('/admin/members');
+    const placeholder = page.locator('.animate-pulse').first();
+    await expect(placeholder).toBeVisible();
+    expect(await seconds(placeholder, 'animationDuration')).toBeLessThan(0.001);
+    release();
+    const theme = page.getByRole('button', { name: /^Switch to (dark|light) theme$/ });
+    expect(await seconds(theme, 'transitionDuration')).toBeLessThan(0.001);
+    // framer-motion: the menu is at its end from the first frame it is drawn with an opacity.
+    const fade = await menuFade(page);
+    expect(fade.length).toBeGreaterThan(0);
+    expect(
+      fade.filter((o) => o > 0 && o < 1),
+      fade.join(' '),
+    ).toEqual([]);
+    expect(fade.at(-1)).toBe(1);
+    expect(consoleErrors).toEqual([]);
+  });
+});

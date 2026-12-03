@@ -4,7 +4,10 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/manrope';
 import '@shared/styles/index.css';
+import { followReducedMotion } from '@shared/lib/reducedMotion';
 import App from '@admin/App';
+
+followReducedMotion();
 
 const root = document.getElementById('root');
 if (root)

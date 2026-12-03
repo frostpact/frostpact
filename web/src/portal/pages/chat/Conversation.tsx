@@ -17,6 +17,7 @@ import { flatten, isVisibleTo, type ChatData } from '@portal/lib/chatModel';
 import { portalErrorText } from '@portal/lib/errors';
 import { contentToDraft } from '@portal/lib/chatView';
 import { ApiError } from '@shared/api/client';
+import { prefersReducedMotion } from '@shared/lib/reducedMotion';
 import { Skeleton } from '@shared/ui/Skeleton';
 import Composer, { type ComposerDraft } from './Composer';
 import type { ItemActions } from './MessageItem';
@@ -186,8 +187,11 @@ export default function Conversation({
       retry.mutate(m.id, { onError: fail });
     },
     silence: setSilencing,
+    // A smooth scroll only for who has not asked the system for reduced motion (the CSS cannot stop this one).
     jumpTo: (id: string) =>
-      document.getElementById(`m-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+      document
+        .getElementById(`m-${id}`)
+        ?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }),
     translate: (m: PortalMessage) => translateMessage(m.id, language),
   };
 
