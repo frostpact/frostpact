@@ -63,6 +63,24 @@ h3,
 [role='tablist'] {
   scrollbar-width: none;
 }
+/*
+ * The reduced motion setting of the system: every CSS animation and transition ends at once, in both apps (one rule
+ * rather than a motion-reduce: variant on each class, so a new class follows it too). A duration close to zero, not
+ * none: the end events still fire. A spinner or a pulsing placeholder stays in place, still. framer-motion follows the
+ * same setting through followReducedMotion (@shared/lib/reducedMotion), the charts through their own default.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
 [role='tablist']::-webkit-scrollbar {
   display: none;
 }
