@@ -3,7 +3,8 @@ import type { MessagePayloadLike } from '../../core/gateway/types.ts';
 import { cutText, plain } from '../../core/text.ts';
 import type { DonationRow } from './donationRepo.ts';
 import type { DonationGifOptions } from './gif/options.ts';
-import type { GoalProgress } from './goal.ts';
+import { goalCrossTime } from './gif/scene.ts';
+import { percent, type GoalProgress } from './goal.ts';
 import { donationsStrings as s } from './strings.ts';
 
 export const GIF_NAME = 'donation.gif';
@@ -107,10 +108,23 @@ export function buildAnnouncement(
     .setFooter({ text: f.isTest ? s.testFooter : s.footer })
     .setTimestamp(f.at);
   if (f.message !== null) embed.setDescription(quoteMessage(f.message));
+  // The goal in words: the GIF shows it as a bar, and the GIF may be missing or not playing.
+  if (f.goal !== null) {
+    embed.addFields({
+      name: s.goalField,
+      value: s.goalValue(
+        percent(f.goal.before),
+        percent(f.goal.after),
+        goalReached(f.goal.before, f.goal.after),
+      ),
+    });
+  }
   const payload: MessagePayloadLike = { embeds: [embed], allowedMentions: { parse: [] } };
   if (opts.gif !== null) {
     embed.setImage(`attachment://${GIF_NAME}`);
-    payload.files = [new AttachmentBuilder(Buffer.from(opts.gif), { name: GIF_NAME })];
+    payload.files = [
+      new AttachmentBuilder(Buffer.from(opts.gif), { name: GIF_NAME, description: gifAlt(gifOptions(f)) }),
+    ];
   }
   if (opts.kofiUrl !== null) {
     payload.components = [
@@ -120,6 +134,27 @@ export function buildAnnouncement(
     ];
   }
   return payload;
+}
+
+/** The month crosses the goal with this payment: the GIF swaps its title to GOAL REACHED! (goalCrossTime). */
+function goalReached(from: number, to: number): boolean {
+  return goalCrossTime(from, to) !== null;
+}
+
+/** The numbers as the GIF draws them: at most 999 mugs and 999%. */
+const MAX_SHOWN = 999;
+
+/** The alt text of the GIF on Discord: its title, its mugs and its goal bar, in words. */
+export function gifAlt(o: DonationGifOptions): string {
+  const shown = (fraction: number) => Math.min(MAX_SHOWN, percent(fraction));
+  return s.gifAlt({
+    subscription: o.kind === 'subscription',
+    mugs: Math.min(Math.max(1, Math.round(o.coffees)), MAX_SHOWN),
+    goal:
+      o.goalFrom === null || o.goalTo === null
+        ? null
+        : { from: shown(o.goalFrom), to: shown(o.goalTo), reached: goalReached(o.goalFrom, o.goalTo) },
+  });
 }
 
 export function gifOptions(f: AnnouncementFacts): DonationGifOptions {

@@ -6,6 +6,7 @@ import {
   botLogLine,
   buildAnnouncement,
   displayName,
+  gifAlt,
   gifOptions,
   GIF_NAME,
   publicName,
@@ -118,6 +119,10 @@ describe('buildAnnouncement', () => {
     expect(embed.color).toBe(0xff8a3d);
     expect(embed.timestamp).toBe('2026-11-24T10:00:00.000Z');
     expect(payload.files?.map((f) => f.name)).toEqual([GIF_NAME]);
+    // The GIF says in words what it shows: its alt text on Discord.
+    expect(payload.files?.map((f) => f.description)).toEqual([
+      'Thank you! 3 coffee mugs. Monthly goal bar from 45% to 60%.',
+    ]);
     expect(payload.allowedMentions).toEqual({ parse: [] });
     const button = payload.components?.[0]?.components[0]?.toJSON() as { label?: string; url?: string };
     expect(button).toMatchObject({ label: s.supportButton, url: 'https://ko-fi.com/example' });
@@ -139,10 +144,36 @@ describe('buildAnnouncement', () => {
       '⭐ Frosty Jo became a monthly supporter!',
     );
   });
+  it('says the monthly goal in a field, as the GIF shows it, and that it is reached', () => {
+    expect(embedOf(facts()).embed.fields).toEqual([{ name: 'Monthly goal', value: '45% → 60%' }]);
+    expect(embedOf(facts({ goal: { before: 0.85, after: 1.15 } })).embed.fields).toEqual([
+      { name: 'Monthly goal', value: '85% → 115% · goal reached!' },
+    ]);
+    expect(embedOf(facts({ goal: { before: 1.2, after: 1.3 } })).embed.fields).toEqual([
+      { name: 'Monthly goal', value: '120% → 130%' },
+    ]);
+    expect(embedOf(facts({ goal: null })).embed.fields).toBeUndefined();
+  });
   it('turns gold when the month reaches the goal, and marks a test', () => {
     expect(embedOf(facts({ goal: { before: 0.85, after: 1.15 } })).embed.color).toBe(0xffc23d);
     expect(embedOf(facts({ goal: null })).embed.color).toBe(0xff8a3d);
     expect(embedOf(facts({ isTest: true })).embed.footer?.text).toBe(s.testFooter);
+  });
+});
+
+describe('gifAlt', () => {
+  it('says what the GIF shows: the title, the mugs and the goal bar', () => {
+    expect(gifAlt(gifOptions(facts()))).toBe('Thank you! 3 coffee mugs. Monthly goal bar from 45% to 60%.');
+    expect(gifAlt(gifOptions(facts({ coffees: null, goal: null })))).toBe('Thank you! A coffee mug.');
+    expect(gifAlt(gifOptions(facts({ coffees: 12, goal: null })))).toBe('Thank you! 12 coffee mugs.');
+    expect(gifAlt(gifOptions(facts({ kind: 'subscription', goal: { before: 0.85, after: 1.15 } })))).toBe(
+      'New monthly supporter: a coffee mug and a star. Monthly goal bar from 85% to 115%: goal reached!',
+    );
+  });
+  it('stays short, within the 1024 characters Discord accepts', () => {
+    const long = gifAlt(gifOptions(facts({ coffees: 5000, goal: { before: 40, after: 99 } })));
+    expect(long).toBe('Thank you! 999 coffee mugs. Monthly goal bar from 999% to 999%.');
+    expect(long.length).toBeLessThanOrEqual(1024);
   });
 });
 
