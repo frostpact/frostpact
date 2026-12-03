@@ -37,6 +37,7 @@ export default function EmbedCard({
             className="block font-semibold text-primary underline dark:text-accent"
           >
             {embed.title}
+            <span className="sr-only">{t('attribution.newTab')}</span>
           </a>
         ) : (
           <p className="font-semibold text-ink">{embed.title}</p>
