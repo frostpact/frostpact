@@ -87,6 +87,7 @@ export default function Markdown({ content, names }: { content: string; names: P
             className="text-primary underline dark:text-accent"
           >
             {render(n.c)}
+            <span className="sr-only">{t('attribution.newTab')}</span>
           </a>
         );
       case 'user':
