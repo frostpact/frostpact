@@ -40,7 +40,6 @@ export function UserMenu({ className }: { className?: string }) {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Signed in as ${me.discordName}, ${line}`}
         className={clsx(
           'flex items-center gap-2.5 h-10 pl-1 pr-1 md:pr-2 rounded-xl border border-transparent hover:border-line hover:bg-surface-muted transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
           open && 'border-line bg-surface-muted',
@@ -53,7 +52,9 @@ export function UserMenu({ className }: { className?: string }) {
         >
           {initials(me.discordName)}
         </span>
-        <span className="hidden md:block text-left leading-tight">
+        {/* The name of the button is its text (label in name): on screen from md, for a screen reader only below. */}
+        <span className="sr-only md:not-sr-only md:block text-left leading-tight">
+          <span className="sr-only">Signed in as </span>
           <span className="block text-[13px] font-semibold text-ink">{me.discordName}</span>
           <span className="block text-[11px] text-ink-muted">{line}</span>
         </span>

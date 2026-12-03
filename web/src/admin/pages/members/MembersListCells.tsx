@@ -27,6 +27,7 @@ export function GiftCodesIcon({ on, total }: { on: number; total: number }) {
     <Tooltip label={label}>
       <span
         tabIndex={0}
+        role="img"
         aria-label={label}
         className={clsx(
           'relative inline-flex h-7 items-center gap-1 rounded-lg px-1.5 text-[11px] font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
@@ -113,6 +114,7 @@ export function AlertMarker({ row }: { row: MemberRow }) {
     <Tooltip label={label}>
       <span
         tabIndex={0}
+        role="img"
         aria-label={label}
         className={clsx(
           'inline-flex shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60',
@@ -130,6 +132,7 @@ export function DiplomatMarker() {
     <Tooltip label="Diplomat">
       <span
         tabIndex={0}
+        role="img"
         aria-label="Diplomat"
         className="inline-flex shrink-0 rounded text-accent-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >

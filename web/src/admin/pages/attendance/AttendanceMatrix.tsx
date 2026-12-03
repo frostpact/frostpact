@@ -123,12 +123,13 @@ export const AttendanceMatrix = memo(function AttendanceMatrix({
                     data-col={ci}
                     data-att-trigger
                     data-tip={`${c.eventName} · ${fmtWeekday(c.occurrence.startsAt)}, ${fmtTime(c.occurrence.startsAt)} · ${c.ended && !c.marked && !c.cancelled ? 'Ended, not marked' : status}`}
-                    aria-label={`${c.eventName}, ${fmtWeekday(c.occurrence.startsAt)}, ${status}. Open details`}
                     className={clsx(
                       'flex w-full flex-col items-center gap-0.5 px-1 pb-2 pt-2.5 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60',
                       c.cancelled && 'opacity-60',
                     )}
                   >
+                    {/* The name of the button is its text (label in name), after the action and the whole event and day. */}
+                    <span className="sr-only">{`Open details: ${c.eventName}, ${fmtWeekday(c.occurrence.startsAt)}.`}</span>
                     <span className="text-[15px] leading-none" aria-hidden>
                       {c.emoji}
                     </span>

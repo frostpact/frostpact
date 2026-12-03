@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { PortalNames } from '@api/portal';
 import { useDonations } from '@portal/api/donations';
 import { useLanguage, useT } from '@portal/i18n';
@@ -16,6 +17,7 @@ export default function DonationsPage() {
   const language = useLanguage();
   const query = useDonations();
   const data = query.data;
+  const goalHeading = useId();
   // oxlint-disable-next-line react/purity -- the date only decides what to show now; a re-render may recompute it
   const now = new Date();
   return (
@@ -62,11 +64,13 @@ export default function DonationsPage() {
           </section>
           {data.goal && (
             <section className="card space-y-2 p-5">
-              <h2 className="text-sm font-semibold text-ink">
+              <h2 id={goalHeading} className="text-sm font-semibold text-ink">
                 {t('donations.goal', { month: monthName(data.goal.month, language) })}
               </h2>
+              {/* Named by its heading: "Goal of <month>". */}
               <div
                 role="progressbar"
+                aria-labelledby={goalHeading}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={goalWidth(data.goal.percent)}

@@ -20,8 +20,8 @@ test.describe('staff panel from the portal', () => {
 
     // No Discord: the line says Portal, not @username.
     await menu.click();
-    // The second line of the account, in the header of the open menu (not in role="menu", which holds the items).
-    const header = page.getByText('Signed in as', { exact: true }).locator('xpath=..');
+    // The second line of the account, in the header of the open menu (next to role="menu", which holds the items).
+    const header = page.getByRole('menu', { name: 'Account' }).locator('xpath=..');
     const line = header.getByText(/Portal ·/);
     await expect(line).toBeVisible();
     await expect(line).not.toContainText('@');
