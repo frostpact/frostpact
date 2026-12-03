@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ru } from '@portal/i18n/ru';
+import { LANGUAGES } from './catalogs';
 
 // Each test starts from a fresh module: only English is there, as on the first visit of a phone.
 const fresh = () => import('@portal/i18n');
@@ -21,6 +22,22 @@ describe('the catalogs of the other languages, loaded on demand', () => {
     expect(i18n.isCatalogReady('ru')).toBe(true);
     expect(i18n.t('nav.more')).toBe(ru['nav.more']);
     expect(i18n.translate('ru', 'profile.farms', { count: 3 })).toBe('3 фермы');
+  });
+
+  it('brings each language other than English, and its texts replace the English ones', async () => {
+    for (const language of LANGUAGES.filter((l) => l !== 'en')) {
+      vi.resetModules();
+      const i18n = await fresh();
+      const catalog = (await import(`../../src/portal/i18n/${language}.ts`)) as Record<
+        string,
+        Record<string, string>
+      >;
+      const texts = Object.values(catalog)[0]!;
+      expect(i18n.t('nav.more'), language).toBe('More');
+      await i18n.setLanguage(language);
+      expect(i18n.t('nav.more'), language).toBe(texts['nav.more']);
+      expect(i18n.t('nav.more'), language).not.toBe('More');
+    }
   });
 
   it('switches at once to a language already here', async () => {

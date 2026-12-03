@@ -34,6 +34,26 @@ describe('the catalogs of the server', () => {
     expect(serverText('ru', 'event.soon', { event: 'X', count: 5 })).toBe('X начнётся через 5 минут');
   });
 
+  it('picks the singular and the plural of the five new languages', () => {
+    expect(soonText('de', 'X', 1)).toBe('X beginnt in 1 Minute');
+    expect(soonText('de', 'X', 2880)).toBe('X beginnt in 2 Tagen');
+    expect(soonText('fr', 'X', 60)).toBe('X commence dans 1 heure');
+    expect(soonText('fr', 'X', 15)).toBe('X commence dans 15 minutes');
+    expect(soonText('es', 'X', 1440)).toBe('X empieza en 1 día');
+    expect(soonText('es', 'X', 180)).toBe('X empieza en 3 horas');
+    expect(soonText('pt-BR', 'X', 1)).toBe('X começa em 1 minuto');
+    expect(soonText('pt-BR', 'X', 2880)).toBe('X começa em 2 dias');
+    expect(soonText('it', 'X', 60)).toBe('X inizia tra 1 ora');
+    expect(soonText('it', 'X', 10)).toBe('X inizia tra 10 minuti');
+  });
+
+  it('keeps the French spaces before the colon and the exclamation mark', () => {
+    expect(serverText('fr', 'push.rejected.body', { reason: 'spam' })).toBe(
+      "Elle n'a pas été acceptée\u00a0: spam",
+    );
+    expect(serverText('fr', 'push.approved.title', { alliance: 'ABC' })).toBe('Bienvenue dans ABC\u202f!');
+  });
+
   it('writes Chinese without plural forms', () => {
     expect(serverText('zh-CN', 'event.soon', { event: 'X', count: 10 })).toBe('X 将在 10 分钟后开始');
   });
@@ -49,6 +69,17 @@ describe('the catalogs of the server', () => {
     );
     expect(serverText('tr', 'push.ticket.added', { ticket: '#0042' })).toBe('#0042 numaralı talebe eklendin');
     expect(serverText('zh-CN', 'push.ticketStaff.title', { ticket: '#0042' })).toBe('新工单 #0042');
+    expect(serverText('de', 'push.ticket.closed', { ticket: '#0042' })).toBe(
+      'Ticket #0042 wurde geschlossen',
+    );
+    expect(serverText('fr', 'push.ticket.message', { ticket: '#0042' })).toBe(
+      'Nouveau message dans le ticket #0042',
+    );
+    expect(serverText('es', 'push.ticket.added', { ticket: '#0042' })).toBe('Te añadieron al ticket #0042');
+    expect(serverText('pt-BR', 'push.ticketStaff.title', { ticket: '#0042' })).toBe('Novo ticket #0042');
+    expect(serverText('it', 'push.ticket.closed', { ticket: '#0042' })).toBe(
+      'Il ticket #0042 è stato chiuso',
+    );
   });
 
   it('has the ten texts of the tickets and of the suggestions', () => {

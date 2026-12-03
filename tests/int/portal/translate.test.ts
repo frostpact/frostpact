@@ -62,7 +62,7 @@ describe('translate', () => {
     expect(e.translator.requests.map((r) => r.targetLanguage)).toEqual(['Russian']);
   });
 
-  it('uses the language of the body without a preference, and the four names', async () => {
+  it('uses the language of the body without a preference, and the nine names', async () => {
     const e = await setup();
     const row = await e.said('elm-chat', 'hola');
     for (const [code, name] of [
@@ -70,6 +70,11 @@ describe('translate', () => {
       ['ru', 'Russian'],
       ['tr', 'Turkish'],
       ['zh-CN', 'Simplified Chinese'],
+      ['de', 'German'],
+      ['fr', 'French'],
+      ['es', 'Spanish'],
+      ['pt-BR', 'Brazilian Portuguese'],
+      ['it', 'Italian'],
     ] as const) {
       expect((await e.translate(row.id, { language: code })).status).toBe(200);
       expect(e.translator.requests.at(-1)?.targetLanguage).toBe(name);

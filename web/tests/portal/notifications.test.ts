@@ -3,7 +3,7 @@ import type { PortalNotification, PortalNotificationType } from '@api/portal';
 import { translate } from '@portal/i18n';
 import { en } from '@portal/i18n/en';
 import { bellLabel, notificationKey, notificationLink, notificationText } from '@portal/lib/notifications';
-import { loadEveryCatalog } from './catalogs';
+import { LANGUAGES, loadEveryCatalog } from './catalogs';
 
 loadEveryCatalog();
 
@@ -57,7 +57,7 @@ describe('notifications', () => {
     expect(t('notifications.ticket_added', { ticket: '#0042', by: 'Dax' })).toBe(
       'Dax added you to ticket #0042.',
     );
-    for (const lang of ['en', 'ru', 'tr', 'zh-CN'] as const) {
+    for (const lang of LANGUAGES) {
       const closed = translate(lang, 'notifications.ticket_closed', {
         ticket: '#0042',
         by: 'Dax',

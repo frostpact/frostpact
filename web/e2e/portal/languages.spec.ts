@@ -1,5 +1,12 @@
+import type { Catalog } from '../../src/portal/i18n/en';
+import { de } from '../../src/portal/i18n/de';
+import { es } from '../../src/portal/i18n/es';
+import { fr } from '../../src/portal/i18n/fr';
+import { it as italian } from '../../src/portal/i18n/it';
+import { ptBR } from '../../src/portal/i18n/pt-BR';
 import { ru } from '../../src/portal/i18n/ru';
-import { expect, resetSeed, test } from './fixtures';
+import { tr } from '../../src/portal/i18n/tr';
+import { expect, resetSeed, signInWithLink, test } from './fixtures';
 
 resetSeed();
 
@@ -9,6 +16,22 @@ const CASES = [
   { locale: 'tr-TR', title: 'Frostpact portalına hoş geldin', discord: 'Discord ile giriş yap' },
   { locale: 'zh-CN', title: '欢迎来到 Frostpact 门户', discord: '使用 Discord 登录' },
   { locale: 'en-US', title: 'Welcome to the Frostpact portal', discord: 'Sign in with Discord' },
+  { locale: 'de-DE', title: 'Willkommen im Frostpact-Portal', discord: 'Mit Discord anmelden' },
+  { locale: 'fr-FR', title: 'Bienvenue sur le portail Frostpact', discord: 'Se connecter avec Discord' },
+  {
+    locale: 'es-ES',
+    title: 'Te damos la bienvenida al portal de Frostpact',
+    discord: 'Iniciar sesión con Discord',
+  },
+  {
+    locale: 'es-MX',
+    title: 'Te damos la bienvenida al portal de Frostpact',
+    discord: 'Iniciar sesión con Discord',
+  },
+  { locale: 'pt-BR', title: 'Boas-vindas ao portal Frostpact', discord: 'Entrar com o Discord' },
+  // Every pt-* of the phone gets Brazilian Portuguese.
+  { locale: 'pt-PT', title: 'Boas-vindas ao portal Frostpact', discord: 'Entrar com o Discord' },
+  { locale: 'it-IT', title: 'Ti diamo il benvenuto nel portale Frostpact', discord: 'Accedi con Discord' },
 ];
 
 for (const { locale, title, discord } of CASES) {
@@ -131,45 +154,80 @@ test.describe('ru-RU tickets', () => {
   });
 });
 
-/** The bar of a member in Turkish on a phone 320 px wide: every label inside its entry and inside the bar, on two lines at most, with no overflow. */
-test.describe('tr-TR bar at 320 px', () => {
-  test.use({ locale: 'tr-TR', viewport: { width: 320, height: 640 } });
-  test('the five entries fit in the bar', async ({ page, consoleErrors }) => {
-    await page.goto('/auth/test/portal-link?nickname=Sasha');
-    await page.getByRole('button', { name: 'Giriş yap' }).click();
-    const bar = page.getByRole('navigation', { name: 'Ana menü' });
-    await expect(bar.getByRole('link')).toHaveText([
-      'Sohbet',
-      'Etkinlikler',
-      'Hediye kodları',
-      'Profil',
-      'Daha fazla',
-    ]);
-    const entries = await bar.getByRole('link').evaluateAll((links) =>
-      links.map((link) => {
-        const label = [...link.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
-        const range = document.createRange();
-        if (label) range.selectNodeContents(label);
-        const box = link.getBoundingClientRect();
-        const text = range.getBoundingClientRect();
-        const navBox = link.closest('nav')?.getBoundingClientRect();
-        return {
-          label: link.textContent ?? '',
-          lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
-          inside:
-            text.left >= box.left - 0.5 && text.right <= box.right + 0.5 && text.bottom <= box.bottom + 0.5,
-          overflow: link.scrollWidth > link.clientWidth,
-          inBar: !!navBox && text.left >= navBox.left - 0.5 && text.right <= navBox.right + 0.5,
-        };
-      }),
-    );
-    for (const entry of entries) {
-      expect(entry.lines, entry.label).toBeGreaterThanOrEqual(1);
-      expect(entry.lines, entry.label).toBeLessThanOrEqual(2);
-      expect(entry.inside, entry.label).toBe(true);
-      expect(entry.overflow, entry.label).toBe(false);
-      expect(entry.inBar, entry.label).toBe(true);
-    }
+/**
+ * A language picked in the profile: its catalog arrives on demand and the page changes without the Splash; after a
+ * reload, the language of the person (not the browser's English) waits for its catalog.
+ */
+test.describe('en-US picker', () => {
+  test.use({ locale: 'en-US' });
+  test('Brazilian Portuguese from the profile, still there after a reload', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await signInWithLink(page, 'Sasha');
+    await page.goto('/portal/profile');
+    await page.getByLabel('Language').selectOption('pt-BR');
+    const bar = page.getByRole('navigation', { name: ptBR['nav.label'] });
+    await expect(bar.getByRole('link', { name: ptBR['nav.more'] })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
+    await page.reload();
+    await expect(bar.getByRole('link', { name: ptBR['nav.more'] })).toBeVisible();
+    await expect(page.getByLabel(ptBR['profile.language'])).toHaveValue('pt-BR');
     expect(consoleErrors).toEqual([]);
   });
 });
+
+/**
+ * The bar of a member on a phone 320 px wide, in Turkish and in the new languages (German has the longest words):
+ * every label inside its entry and inside the bar, on two lines at most, with no overflow.
+ */
+const BARS: { locale: string; catalog: Catalog }[] = [
+  { locale: 'tr-TR', catalog: tr },
+  { locale: 'de-DE', catalog: de },
+  { locale: 'fr-FR', catalog: fr },
+  { locale: 'es-ES', catalog: es },
+  { locale: 'pt-BR', catalog: ptBR },
+  { locale: 'it-IT', catalog: italian },
+];
+
+for (const { locale, catalog } of BARS) {
+  test.describe(`${locale} bar at 320 px`, () => {
+    test.use({ locale, viewport: { width: 320, height: 640 } });
+    test('the five entries fit in the bar', async ({ page, consoleErrors }) => {
+      await page.goto('/auth/test/portal-link?nickname=Sasha');
+      await page.getByRole('button', { name: catalog['link.continue'] }).click();
+      const bar = page.getByRole('navigation', { name: catalog['nav.label'] });
+      await expect(bar.getByRole('link')).toHaveText(
+        (['nav.chat', 'nav.events', 'nav.giftcodes', 'nav.profile', 'nav.more'] as const).map(
+          (k) => catalog[k],
+        ),
+      );
+      const entries = await bar.getByRole('link').evaluateAll((links) =>
+        links.map((link) => {
+          const label = [...link.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
+          const range = document.createRange();
+          if (label) range.selectNodeContents(label);
+          const box = link.getBoundingClientRect();
+          const text = range.getBoundingClientRect();
+          const navBox = link.closest('nav')?.getBoundingClientRect();
+          return {
+            label: link.textContent ?? '',
+            lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
+            inside:
+              text.left >= box.left - 0.5 && text.right <= box.right + 0.5 && text.bottom <= box.bottom + 0.5,
+            overflow: link.scrollWidth > link.clientWidth,
+            inBar: !!navBox && text.left >= navBox.left - 0.5 && text.right <= navBox.right + 0.5,
+          };
+        }),
+      );
+      for (const entry of entries) {
+        expect(entry.lines, entry.label).toBeGreaterThanOrEqual(1);
+        expect(entry.lines, entry.label).toBeLessThanOrEqual(2);
+        expect(entry.inside, entry.label).toBe(true);
+        expect(entry.overflow, entry.label).toBe(false);
+        expect(entry.inBar, entry.label).toBe(true);
+      }
+      expect(consoleErrors).toEqual([]);
+    });
+  });
+}

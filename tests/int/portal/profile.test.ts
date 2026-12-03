@@ -122,6 +122,15 @@ describe('language', () => {
     expect(me.language).toBe('tr');
   });
 
+  it('saves German and Brazilian Portuguese, and /me shows them', async () => {
+    const e = await setup();
+    for (const language of ['de', 'pt-BR'] as const) {
+      expect((await e.portalSend('PUT', '/api/portal/me/prefs', { language }, e.cookie)).status).toBe(204);
+      const me = (await (await e.portalGet('/api/portal/me', e.cookie)).json()) as PortalMe;
+      expect(me.language).toBe(language);
+    }
+  });
+
   it('refuses a language the portal does not have', async () => {
     const e = await setup();
     const res = await e.portalSend('PUT', '/api/portal/me/prefs', { language: 'pl' }, e.cookie);
