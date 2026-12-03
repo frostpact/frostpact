@@ -159,11 +159,12 @@ export default function ActivityPage() {
                       <button
                         type="button"
                         onClick={() => setOpen(e)}
-                        aria-label={`Open details: ${desc.actor ?? 'system'} ${desc.text}`}
                         className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
                       >
+                        {/* The name of the button is the text of the row (label in name), after "Open details:". */}
+                        <span className="sr-only">Open details: </span>
                         <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-100 text-primary">
-                          <Icon className="h-4 w-4" />
+                          <Icon className="h-4 w-4" aria-hidden />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block break-words text-sm leading-snug text-ink">
@@ -179,13 +180,16 @@ export default function ActivityPage() {
                           </span>
                           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                             <span className="inline-flex items-center gap-1.5">
-                              {e.actor.id === 'system' ? (
-                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-muted text-ink-muted">
-                                  <Bot className="h-3 w-3" />
-                                </span>
-                              ) : (
-                                <Avatar name={e.actor.name} size="xs" />
-                              )}
+                              {/* The name follows: the picture says nothing more. */}
+                              <span aria-hidden className="inline-flex">
+                                {e.actor.id === 'system' ? (
+                                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-surface-muted text-ink-muted">
+                                    <Bot className="h-3 w-3" />
+                                  </span>
+                                ) : (
+                                  <Avatar name={e.actor.name} size="xs" />
+                                )}
+                              </span>
                               {e.actor.name}
                             </span>
                             <span aria-hidden>·</span>

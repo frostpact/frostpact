@@ -16,8 +16,10 @@ export interface StepperProps {
 }
 
 function Dot({ i, done, active }: { i: number; done: boolean; active: boolean }) {
+  // The number is decorative: the list says the position, aria-current the step on screen.
   return (
     <span
+      aria-hidden
       className={clsx(
         'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-all duration-200',
         done
@@ -92,14 +94,14 @@ export function Stepper({ steps, current, onStep, orientation = 'horizontal', cl
               onClick={() => onStep?.(i)}
               disabled={!onStep}
               aria-current={active ? 'step' : undefined}
-              aria-label={s.label}
               className="flex items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:pointer-events-none"
             >
               <Dot i={i} done={done} active={active} />
               <span
                 className={clsx(
                   'whitespace-nowrap text-[13px]',
-                  active ? 'inline font-semibold text-ink' : 'hidden font-medium sm:inline',
+                  // Below sm only the current label shows; the others name their button for a screen reader.
+                  active ? 'inline font-semibold text-ink' : 'sr-only font-medium sm:not-sr-only sm:inline',
                   !active && (done ? 'text-ink' : 'text-ink-muted'),
                 )}
               >

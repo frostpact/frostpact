@@ -249,10 +249,13 @@ export function MembersListTable({
                     <button
                       type="button"
                       onClick={() => onOpen(r)}
-                      aria-label={`Quick view of ${r.nickname}`}
                       className="card flex w-full items-center gap-3 p-3 text-left transition-colors active:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                     >
-                      <MemberAvatar name={r.nickname} size="md" />
+                      {/* The name of the button is the text of the card (label in name), after "Quick view:". */}
+                      <span className="sr-only">Quick view: </span>
+                      <span aria-hidden>
+                        <MemberAvatar name={r.nickname} size="md" />
+                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <span className="truncate text-[15px] font-semibold text-ink">{r.nickname}</span>

@@ -56,12 +56,18 @@ export function Topbar() {
         <button
           type="button"
           onClick={() => setPalette(true)}
-          aria-label="Search (⌘K)"
+          aria-keyshortcuts="Meta+K Control+K"
           className="ml-auto md:ml-6 md:mr-auto shrink-0 md:shrink flex items-center gap-2 h-9 w-9 md:w-full md:max-w-[420px] justify-center md:justify-start md:px-3 rounded-xl border border-line bg-surface-muted/60 text-ink-faint hover:border-line-strong hover:bg-surface-muted hover:text-ink-muted transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
-          <Search className="h-4 w-4 shrink-0" />
-          <span className="hidden md:inline text-[13px] truncate">Search members and pages…</span>
-          <kbd className="hidden md:inline-flex ml-auto items-center gap-0.5 h-5 px-1.5 rounded-md border border-line bg-surface text-[10px] font-medium text-ink-faint font-sans">
+          <Search className="h-4 w-4 shrink-0" aria-hidden />
+          {/* The name of the button, the text on screen from md (label in name), for a screen reader only below. */}
+          <span className="sr-only md:not-sr-only md:inline text-[13px] truncate">
+            Search members and pages…
+          </span>
+          <kbd
+            aria-hidden
+            className="hidden md:inline-flex ml-auto items-center gap-0.5 h-5 px-1.5 rounded-md border border-line bg-surface text-[10px] font-medium text-ink-faint font-sans"
+          >
             ⌘K
           </kbd>
         </button>
