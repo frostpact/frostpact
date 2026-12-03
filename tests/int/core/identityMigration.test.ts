@@ -86,6 +86,7 @@ describe('migration 0012: identities', () => {
 
   afterAll(async () => {
     // beforeAll may stop before opening these: the guards keep its error the one the run shows.
+    // The cleanup gets the time of the setup: in a full run, dropping the database once took more than 10 seconds.
     await (h as DbHandle | undefined)?.close();
     const server = admin as DbHandle | undefined;
     if (server) {
@@ -94,7 +95,7 @@ describe('migration 0012: identities', () => {
     }
     const folder = dir as string | undefined;
     if (folder !== undefined) rmSync(folder, { recursive: true, force: true });
-  });
+  }, 30_000);
 
   it('creates one identity per Discord id found, and none for system', async () => {
     const rows = await h.db.execute<{ d: string }>(
