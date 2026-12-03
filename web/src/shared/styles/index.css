@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * The text tokens keep 4.5:1 (WCAG AA) on the surfaces of their theme (surface, page, muted and the soft accent and
+ * primary backgrounds): ink-muted at least 5.5:1, ink-faint at least 4.6:1 (4.7:1 in the dark theme).
+ */
 :root {
   --surface: 255 255 255;
   --page: 244 248 251;
@@ -9,8 +13,8 @@
   --line: 227 236 243;
   --line-strong: 200 214 226;
   --ink: 15 33 51;
-  --ink-muted: 107 124 143;
-  --ink-faint: 154 170 186;
+  --ink-muted: 86 99 114;
+  --ink-faint: 96 111 128;
   --color-primary: #0b2e4f;
   --color-accent: #5bc0f2;
   --color-line: rgb(227 236 243);
@@ -23,7 +27,7 @@
   --line-strong: 50 70 92;
   --ink: 228 238 246;
   --ink-muted: 154 170 186;
-  --ink-faint: 107 124 143;
+  --ink-faint: 128 143 160;
   --color-line: rgb(30 46 64);
 }
 /* Frost: dark theme, the navy of the brand becomes light as a text colour or a soft background (components must NOT use dark: variants) */
@@ -147,6 +151,29 @@ h3,
 :root[data-theme='dark'] .text-accent-700,
 :root[data-theme='dark'] .text-accent-600 {
   color: #5bc0f2;
+}
+/* The navy of a tag on its soft navy background (bg-primary-100 above) becomes light, like text-primary. */
+:root[data-theme='dark'] .text-primary-700 {
+  color: #b0cce3;
+}
+/* Navy text on the ice-blue fill (a selected pill, the active tab, a step done) stays navy: the fill does not change. */
+:root[data-theme='dark'] .bg-accent.text-primary,
+:root[data-theme='dark'] [role='tab'][aria-selected='true'].text-primary {
+  color: #0b2e4f;
+}
+/*
+ * The red of the light theme is dark enough for white text and for text on the light surfaces; as text on the dark
+ * surfaces (and on bg-danger/10 there) a lighter red keeps 4.5:1.
+ */
+:root[data-theme='dark'] .text-danger {
+  color: #f26a6d;
+}
+:root[data-theme='dark'] .\!text-danger {
+  color: #f26a6d !important;
+}
+/* The green text of a success chip (bg-success/10, Badge tone success) on the dark surfaces: the success token. */
+:root[data-theme='dark'] .text-\[\#1c7a4c\] {
+  color: #2fb36f;
 }
 :root[data-theme='dark'] .bg-primary {
   background-color: #14426e;
