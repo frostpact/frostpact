@@ -1,3 +1,5 @@
+import type { AiModelId, Effort, TokenUsage } from '../core/ai/models.ts';
+
 /** A game word the translation keeps as written, with its meaning for the model (`config/translate.yaml`). */
 export interface GlossaryTerm {
   term: string;
@@ -11,12 +13,12 @@ export interface TranslationRequest {
   targetLanguage: string;
 }
 
-/** What one call to the model used, and what it cost (the budget is computed from `usage`). */
-export interface TokenUsage {
-  /** All the input tokens, cached ones included. */
-  inputTokens: number;
-  outputTokens: number;
-  costUsd: number;
+export type { TokenUsage } from '../core/ai/models.ts';
+
+/** The model and the effort of one translation: Settings → AI of the panel, else TRANSLATE_MODEL and TRANSLATE_EFFORT. */
+export interface TranslationCall {
+  model: AiModelId;
+  effort: Effort;
 }
 
 /** The outcome of one translation. Every answer of the model carries its usage, a refusal too. */
@@ -39,5 +41,5 @@ export type TranslationResult =
 /** Translates one text (`adapters/claude.ts`). */
 export interface Translator {
   /** Never throws: every failure is a result. */
-  translate(req: TranslationRequest): Promise<TranslationResult>;
+  translate(req: TranslationRequest, call: TranslationCall): Promise<TranslationResult>;
 }

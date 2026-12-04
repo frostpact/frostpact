@@ -2,7 +2,8 @@
 // and checks them. It costs money: without --run it only prints the cost, estimated from assumed token counts and the
 // prices (costEstimate), and the worst case.
 //   node --env-file=.env scripts/translate-eval.ts --run
-import { ClaudeTranslator, TRANSLATION_MODEL } from '../src/adapters/claude.ts';
+import { ClaudeTranslator } from '../src/adapters/claude.ts';
+import { DEFAULT_TRANSLATE_MODEL } from '../src/core/ai/models.ts';
 import { createLogger } from '../src/core/logger.ts';
 import { loadTranslateConfig } from '../src/modules/translate/translateConfig.ts';
 import { costEstimate, formatReport, loadCases, runEval } from './translate-eval/evaluate.ts';
@@ -10,7 +11,7 @@ import { costEstimate, formatReport, loadCases, runEval } from './translate-eval
 const cases = loadCases();
 if (!process.argv.includes('--run')) {
   console.log(
-    `${cases.length} messages, one call each to ${TRANSLATION_MODEL}. ${costEstimate(cases.length)}`,
+    `${cases.length} messages, one call each to ${DEFAULT_TRANSLATE_MODEL}. ${costEstimate(cases.length)}`,
   );
   console.log('To run it: node --env-file=.env scripts/translate-eval.ts --run');
   process.exit(0);

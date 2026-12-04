@@ -64,7 +64,10 @@ export class TranslateRepo {
   }
 
   /** Adds the usage of one call in a single statement, so calls that end together all count. */
-  async addUsage(month: string, usage: TokenUsage): Promise<MonthUsage> {
+  async addUsage(
+    month: string,
+    usage: Pick<TokenUsage, 'inputTokens' | 'outputTokens' | 'costUsd'>,
+  ): Promise<MonthUsage> {
     const [row] = await this.db
       .insert(aiUsage)
       .values({
