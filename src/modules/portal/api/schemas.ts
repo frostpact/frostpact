@@ -138,7 +138,12 @@ export const forumPostsQuery = z.object({
     .string()
     .regex(/^\d{1,20}(,\d{1,20}){0,19}$/)
     .optional(),
-  q: z.string().max(100).optional(),
+  // No control characters: a NUL does not reach Postgres text.
+  q: z
+    .string()
+    .max(100)
+    .regex(/^[^\u0000-\u001f\u007f]*$/)
+    .optional(),
   cursor: z.string().max(40).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(30),
 });
