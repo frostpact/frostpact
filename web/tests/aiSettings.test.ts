@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { AiFeatureSettingsView, AiModelView } from '@api/admin';
 import { fmtUsd } from '@admin/lib/ai';
-import { bodyOf, estimate, formOf, isDirty, withModel } from '@admin/pages/settings/AiSettingsModel';
+import {
+  bodyOf,
+  estimate,
+  formOf,
+  isDirty,
+  reconcile,
+  settingsKey,
+  withModel,
+} from '@admin/pages/settings/AiSettingsModel';
 
 const haiku: AiModelView = {
   id: 'claude-haiku-5-5',
@@ -92,5 +100,26 @@ describe('the form of Settings → AI', () => {
       '$0.00022',
       '<$0.0001',
     ]);
+  });
+});
+
+describe('the form when the settings change under it', () => {
+  const busier = { ...view, month: { spentUsd: 3, answered: 9, avgCostUsd: 0.0004 } };
+  const other = {
+    ...view,
+    model: { ...view.model, value: 'claude-sonnet-5-5', saved: 'claude-sonnet-5-5' },
+    updatedAt: '2026-12-05T10:00:00.000Z',
+  };
+
+  it('is not rebuilt by a change of the month alone', () => {
+    expect(settingsKey(busier)).toBe(settingsKey(view));
+    expect(settingsKey(other)).not.toBe(settingsKey(view));
+  });
+
+  it('follows new settings when untouched, and keeps unsaved edits', () => {
+    expect(reconcile(view, other, formOf(view))).toEqual(formOf(other));
+    const edited = withModel(formOf(view), models, 'claude-sonnet-5-5', false);
+    const typed = { ...edited, userLimitPerHour: { value: '12', env: false } };
+    expect(reconcile(view, other, typed)).toBe(typed);
   });
 });

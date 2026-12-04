@@ -69,3 +69,17 @@ export function estimate(
   const { input, output } = view.typicalTokens;
   return { usd: (input * model.prices.input + output * model.prices.output) / 1_000_000, from: 'prices' };
 }
+
+/** What the form depends on: the settings, not the usage of the month (that changes with every request). */
+export const settingsKey = (view: AiFeatureSettingsView): string =>
+  JSON.stringify([view.model, view.effort, view.monthlyBudgetUsd, view.userLimitPerHour, view.updatedAt]);
+
+/**
+ * The form after the settings changed under it (another save, another tab): untouched, it follows the new settings;
+ * with unsaved edits, it keeps them.
+ */
+export const reconcile = (
+  before: AiFeatureSettingsView,
+  after: AiFeatureSettingsView,
+  form: AiForm,
+): AiForm => (isDirty(before, form) ? form : formOf(after));

@@ -14,11 +14,21 @@ import { feedback } from '@admin/store/ui';
 import { ApiError } from '@shared/api/client';
 import { fmtDateTime } from '@shared/lib/format';
 import { EmptyState, Input, PageHeader, Select, Skeleton } from '@shared/ui';
-import { bodyOf, estimate, formOf, isDirty, withModel, type AiField, type AiForm } from './AiSettingsModel';
+import {
+  bodyOf,
+  estimate,
+  formOf,
+  isDirty,
+  reconcile,
+  settingsKey,
+  withModel,
+  type AiField,
+  type AiForm,
+} from './AiSettingsModel';
 
 export default function AiSettingsPage() {
   const query = useAiSettings();
-  // The feature just saved: its form is rebuilt from the new settings, so the parent keeps the message.
+  // The feature just saved: the message stays until its form is edited again.
   const [savedFeature, setSavedFeature] = useState<string | null>(null);
   return (
     <div>
@@ -44,9 +54,8 @@ export default function AiSettingsPage() {
       ) : (
         <div className="grid gap-5 xl:grid-cols-2">
           {query.data.features.map((view) => (
-            // A new form when the saved settings change (a save here, or in another tab).
             <FeatureForm
-              key={`${view.feature}:${JSON.stringify(view)}`}
+              key={view.feature}
               view={view}
               models={query.data.models}
               saved={savedFeature === view.feature}
@@ -82,6 +91,12 @@ function FeatureForm({
 }) {
   const save = useSaveAiSettings();
   const [form, setForm] = useState<AiForm>(() => formOf(view));
+  // The settings change under the form (a save here, or in another tab): it follows them unless it has unsaved edits.
+  const [base, setBase] = useState(view);
+  if (settingsKey(base) !== settingsKey(view)) {
+    setForm(reconcile(base, view, form));
+    setBase(view);
+  }
   const [fields, setFields] = useState<Record<string, string>>({});
   // The message of a save, announced where it appears: a refusal (422) or any other failure.
   const [problem, setProblem] = useState<string | null>(null);
