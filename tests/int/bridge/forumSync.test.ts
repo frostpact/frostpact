@@ -114,6 +114,24 @@ describe('the posts of the linked forums, from the events of Discord', () => {
     expect(await messagesOf(bear)).toEqual(['first', 'while the bot was away']);
   });
 
+  it('recovers a post reopened while the bot was off before the first live message it gets', async () => {
+    const { e, guides, post, info, messagesOf } = await setup();
+    const bear = e.post(guides.id, 'Bear Trap', { content: 'first' });
+    await e.linkForum(guides.id);
+    e.gw.archivePost(bear);
+    await e.bridge.forumSync.updated(await info(bear));
+    expect((await post(bear))?.archived).toBe(true);
+    // Written while the bot was off: the fake opens the post. The start-up catch-up leaves the post alone (archived).
+    e.gw.addChatMessage(bear, PERSONAS.vik.id, 'off one');
+    e.gw.addChatMessage(bear, PERSONAS.vik.id, 'off two');
+    await e.bridge.inbox.catchUp();
+    // A live message arrives before the reading of the forums reaches the post.
+    const live = e.gw.addChatMessage(bear, PERSONAS.vik.id, 'live');
+    await e.bridge.inbox.created(e.gw.chatOf(live));
+    await e.bridge.forumSync.sync('full');
+    expect(await messagesOf(bear)).toEqual(['first', 'off one', 'off two', 'live']);
+  });
+
   it('keeps the search text on the first message: edited, then deleted on Discord', async () => {
     const { e, guides, post, events } = await setup();
     const bear = e.post(guides.id, 'Bear Trap', { content: 'Rally at 20:00' });

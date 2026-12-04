@@ -86,7 +86,28 @@ export class BridgeInbox {
   }
 
   created(m: DiscordChatMessage, opts: { catchUp?: boolean } = {}): Promise<'saved' | 'own' | 'ignored'> {
-    return this.enqueue(m.channelId, () => this.save(m, opts));
+    return this.enqueue(m.channelId, async () => {
+      // A post the start-up catch-up left alone (archived): what it got while the bot was off comes before this one.
+      await this.recoverSkipped(m.channelId);
+      return this.save(m, opts);
+    });
+  }
+
+  /**
+   * The posts of the linked forums the start-up catch-up skipped because they were archived, with the last message
+   * saved at that moment. Their recovery starts from there, in their own queue, before any live message is saved
+   * (saving it moves `last_message_id` on, and what came before it would be lost) or when the reading of the forums
+   * sees the post back.
+   */
+  private readonly skipped = new Map<string, string>();
+
+  /** True when the post had a recovery waiting and it ran. A failure leaves it waiting and fails the caller. */
+  private async recoverSkipped(channelId: string): Promise<boolean> {
+    const after = this.skipped.get(channelId);
+    if (after === undefined) return false;
+    await this.recover(channelId, after);
+    this.skipped.delete(channelId);
+    return true;
   }
 
   private async save(
@@ -232,11 +253,16 @@ export class BridgeInbox {
       // The posts of the linked forums that are archived or have their first message only: nothing to read now (an
       // archived post gets nothing without being opened again, and the reading of the forums sees it come back).
       const idle = await this.deps.repo.forumPosts.idleIds();
+      const archived = await this.deps.repo.forumPosts.archivedLoadedIds();
+      this.skipped.clear();
       for (const link of await this.deps.repo.allChannels()) {
         if (link.lastMessageId === null) continue;
         // The row of a forum only holds the webhook of its threads: Discord has no messages of a forum to read.
         if (isForumRow(link)) continue;
-        if (idle.has(link.channelId)) continue;
+        if (idle.has(link.channelId)) {
+          if (archived.has(link.channelId)) this.skipped.set(link.channelId, link.lastMessageId);
+          continue;
+        }
         const thread = isThread(link);
         // The post of a closed suggestion (Rejected, Done) is locked: only who manages threads writes there, and the
         // portal keeps its history as it is. The row stays (the page shows it), the read is saved.
@@ -275,10 +301,16 @@ export class BridgeInbox {
    * portal already has.
    */
   async catchUpPlace(channelId: string): Promise<void> {
-    const link = await this.deps.repo.channel(channelId);
-    if (link?.lastMessageId == null) return;
-    const after = link.lastMessageId;
-    await this.enqueue(channelId, () => this.recover(channelId, after), true);
+    await this.enqueue(
+      channelId,
+      async () => {
+        if (await this.recoverSkipped(channelId)) return;
+        const link = await this.deps.repo.channel(channelId);
+        if (link?.lastMessageId == null) return;
+        await this.recover(channelId, link.lastMessageId);
+      },
+      true,
+    );
   }
 
   /** True (and the row dropped, as dropDeleted does for a thread) when Discord no longer has the post. */

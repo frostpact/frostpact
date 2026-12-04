@@ -91,6 +91,15 @@ export class ForumPostRepo {
       .where(eq(forumPosts.threadId, threadId));
   }
 
+  /** The archived posts whose history is loaded: the ones that can come back with messages the bot did not hear. */
+  async archivedLoadedIds(): Promise<Set<string>> {
+    const rows = await this.db
+      .select({ id: forumPosts.threadId })
+      .from(forumPosts)
+      .where(and(eq(forumPosts.archived, true), eq(forumPosts.historyLoaded, true)));
+    return new Set(rows.map((r) => r.id));
+  }
+
   /**
    * The posts the catch-up after a start leaves alone: an archived one gets nothing without being opened again (the
    * reading of the forums sees it come back), one with its first message only loads its history when it is opened.
