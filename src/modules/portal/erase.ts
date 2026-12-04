@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { forgetAiCalls } from '../../core/ai/ledger.ts';
 import {
   calendarTokens,
   identityLinkRequests,
@@ -12,7 +13,8 @@ import type { PortalDeps } from './deps.ts';
 /**
  * What the portal keeps about a person, deleted by /unregister and by Delete my data: the
  * sessions (also the ones of the panel opened from the portal), the push subscriptions, the calendar token, the
- * notifications, the personal links, the preferences and the request to link a Discord account.
+ * notifications, the personal links, the preferences and the request to link a Discord account, and takes the person out of the log of the AI
+ * calls (the rows stay, for the costs).
  */
 export async function erasePortalData(
   deps: Pick<PortalDeps, 'db' | 'sessions' | 'links'>,
@@ -25,4 +27,5 @@ export async function erasePortalData(
   await deps.links.revokeIdentity(identityId);
   await deps.db.delete(portalPrefs).where(eq(portalPrefs.identityId, identityId));
   await deps.db.delete(identityLinkRequests).where(eq(identityLinkRequests.identityId, identityId));
+  await forgetAiCalls(deps.db, identityId);
 }

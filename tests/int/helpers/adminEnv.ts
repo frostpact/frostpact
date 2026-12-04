@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { IdentityLinkRequests } from '../../../src/core/identity/linkRequests.ts';
 import type { GiftCodeRedeemer } from '../../../src/adapters/giftCodes.ts';
 import type { PlayerDataProvider } from '../../../src/adapters/playerData.ts';
+import { createAiServices, registerAiHousekeeping } from '../../../src/core/ai/services.ts';
+import { TRANSLATE_TEST_DEFAULTS } from './aiEnv.ts';
 import { AccountEvents } from '../../../src/core/accountEvents.ts';
 import { Notices } from '../../../src/core/notices.ts';
 import { ActorService, allianceRolesOf } from '../../../src/core/actor.ts';
@@ -183,6 +185,15 @@ export async function adminEnv<P extends PlayerDataProvider = FakePlayerData>(
     accountEvents: new AccountEvents(),
     notices,
   };
+  // The AI parts as the bot builds them: the translations registered, the purge and the eraser of Delete my data.
+  const ai = createAiServices({ db, audit, logger: e.logger, now: () => clock.now });
+  ai.settings.register('translate', TRANSLATE_TEST_DEFAULTS);
+  registerAiHousekeeping({
+    scheduler: membersDeps.scheduler,
+    userData: membersDeps.userData,
+    ledger: ai.ledger,
+    logger: e.logger,
+  });
   const forms = new SessionStore(db);
   // The events services as the module builds them, on the scheduler of the tests: run(at) posts and closes.
   const eventRepo = new EventRepo(db);
@@ -406,6 +417,7 @@ export async function adminEnv<P extends PlayerDataProvider = FakePlayerData>(
     get,
     send,
     audit,
+    ai,
     members,
     roles,
     provider,
