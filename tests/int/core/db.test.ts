@@ -490,15 +490,13 @@ describe('schema', () => {
     ]);
     await expect(db.insert(translations).values({ ...row, targetLang: 'Italian' })).rejects.toThrow();
     expect((await db.select().from(translations)).map((t) => t.alreadyInTarget)).toEqual([false, false]);
-    await db
-      .insert(aiUsage)
-      .values({
-        month: '2026-12-01',
-        feature: 'translate',
-        inputTokens: 900,
-        outputTokens: 60,
-        costUsd: 0.00012,
-      });
+    await db.insert(aiUsage).values({
+      month: '2026-12-01',
+      feature: 'translate',
+      inputTokens: 900,
+      outputTokens: 60,
+      costUsd: 0.00012,
+    });
     expect(await db.select().from(aiUsage)).toEqual([
       {
         month: '2026-12-01',
