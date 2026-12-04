@@ -547,4 +547,41 @@ describe('usageOf', () => {
       servedModel: 'claude-new-9',
     });
   });
+
+  it('prices each attempt at the model that ran it, not at the requested model nor at the one that answered', () => {
+    const attempt = (type: string, model: string, input: number, output: number) => ({
+      type,
+      model,
+      input_tokens: input,
+      output_tokens: output,
+      cache_read_input_tokens: 0,
+      cache_creation_input_tokens: 0,
+    });
+    const fellBack = answer({
+      // Neither the requested model nor an iteration one, so pricing at `message.model` gives another number too.
+      model: 'claude-sonnet-5',
+      usage: {
+        input_tokens: 500_000,
+        output_tokens: 200_000,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+        iterations: [
+          attempt('message', 'claude-opus-5-5', 1_000_000, 100_000),
+          attempt('fallback_message', 'claude-opus-4-8', 500_000, 200_000),
+        ],
+      },
+    });
+    // Per attempt: Opus 5.5 ($4 / $20) 1M in + 0.1M out = 4 + 2 = 6; Opus 4.8 ($5 / $25) 0.5M in + 0.2M out = 2.5 + 5 =
+    // 7.5; total 13.5. All at the requested model: 1.5M × 4 + 0.3M × 20 = 12. All at message.model (Sonnet 5, $2 / $10):
+    // 1.5M × 2 + 0.3M × 10 = 6.
+    expect(usageOf(fellBack, 'claude-opus-5-5')).toEqual({
+      inputTokens: 1_500_000,
+      outputTokens: 300_000,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: expect.closeTo(13.5, 10),
+      servedModel: 'claude-sonnet-5',
+      fallback: true,
+    });
+  });
 });
