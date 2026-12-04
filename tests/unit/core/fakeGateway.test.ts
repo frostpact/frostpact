@@ -145,10 +145,14 @@ describe('FakeGateway forum helpers', () => {
     expect(await gw.getPost(postId)).toEqual({
       id: postId,
       forumId: id,
+      title: 'More bear traps',
+      ownerId: gw.botUserId,
+      createdAt: expect.any(Date),
       tagIds: [open?.id],
       locked: false,
       archived: false,
       pinned: false,
+      archivedAt: null,
     });
     expect((await gw.snapshot()).channels.has(postId)).toBe(false);
     await expect(
@@ -423,5 +427,108 @@ describe('FakeGateway chat helpers', () => {
       reactions: [reaction],
       mentionedUserIds: ['u1'],
     });
+  });
+});
+
+describe('the forums of the fake server', () => {
+  const T0 = Date.parse('2026-12-01T10:00:00Z');
+  const at = (ms: number) => new Date(T0 + ms);
+  const VIK = '200000000000000002';
+
+  /** A forum with A (active), B and C (archived, C later), one second apart. */
+  async function forumWithPosts() {
+    const gw = new FakeGateway();
+    let now = T0;
+    gw.now = () => new Date(now);
+    const parentId = await gw.createCategory('📢 COMMUNITY', []);
+    const forumId = await gw.createChannel({ name: 'guides', type: 'forum', parentId });
+    const a = gw.addForumPost(forumId, { ownerId: VIK, title: 'A', content: 'first of A' });
+    now += 1000;
+    const b = gw.addForumPost(forumId, { ownerId: VIK, title: 'B', archived: true });
+    now += 1000;
+    const c = gw.addForumPost(forumId, { ownerId: VIK, title: 'C', archived: true });
+    return { gw, forumId, a, b, c };
+  }
+
+  it('makes the post of a user, whose first message has the id of the post', async () => {
+    const { gw, forumId, a } = await forumWithPosts();
+    expect(await gw.getPost(a)).toEqual({
+      id: a,
+      forumId,
+      title: 'A',
+      ownerId: VIK,
+      createdAt: at(0),
+      tagIds: [],
+      locked: false,
+      archived: false,
+      pinned: false,
+      archivedAt: null,
+    });
+    expect((await gw.chatMessage(a, a))?.content).toBe('first of A');
+  });
+
+  it('lists the active posts of the server and the archived ones of a forum, the latest archived first, by page', async () => {
+    const { gw, forumId, a, b, c } = await forumWithPosts();
+    expect((await gw.listActiveThreads()).map((p) => p.id)).toEqual([a]);
+    expect(await gw.listArchivedPosts(forumId, { limit: 1 })).toMatchObject({
+      posts: [{ id: c, archivedAt: at(2000) }],
+      hasMore: true,
+    });
+    expect(await gw.listArchivedPosts(forumId, { limit: 1, before: at(2000) })).toMatchObject({
+      posts: [{ id: b }],
+      hasMore: false,
+    });
+    await expect(gw.listArchivedPosts('9999', { limit: 1 })).rejects.toBeInstanceOf(ChannelGoneError);
+  });
+
+  it('joins only an active post', async () => {
+    const { gw, a, b } = await forumWithPosts();
+    await gw.joinThread(a);
+    await expect(gw.joinThread(b)).rejects.toBeInstanceOf(ThreadArchivedError);
+    await expect(gw.joinThread('9999')).rejects.toBeInstanceOf(ChannelGoneError);
+    expect([...gw.joined]).toEqual([a]);
+  });
+
+  it('opens a post unless told to close it, renames it, and archives one by hand', async () => {
+    const { gw, a, b } = await forumWithPosts();
+    expect(await gw.updatePost(b, {})).toBe(true);
+    expect(await gw.getPost(b)).toMatchObject({ archived: false, archivedAt: null });
+    expect(await gw.updatePost(a, { archived: true, name: 'A2' })).toBe(true);
+    expect(await gw.getPost(a)).toMatchObject({ title: 'A2', archived: true, archivedAt: at(2000) });
+    gw.archivePost(b, at(5000));
+    expect(await gw.getPost(b)).toMatchObject({ archived: true, archivedAt: at(5000) });
+  });
+
+  it('reads the settings of a forum, and says media for a media channel', async () => {
+    const { gw, forumId } = await forumWithPosts();
+    const [events] = await gw.setForumTags(forumId, [{ name: 'Events', moderated: false }]);
+    expect(gw.forumInfo(forumId)).toEqual({
+      type: 'forum',
+      guidelines: null,
+      tags: [{ id: events?.id, name: 'Events', moderated: false, emoji: null }],
+      requireTag: false,
+      postSlowmode: 0,
+      replySlowmode: 0,
+      sortOrder: null,
+      layout: null,
+    });
+    gw.forumSettings.set(forumId, {
+      guidelines: 'Be kind',
+      requireTag: true,
+      sortOrder: 'created',
+      layout: 'gallery',
+      emojis: { [events?.id ?? '']: '🐻' },
+    });
+    expect(gw.forumInfo(forumId)).toMatchObject({
+      guidelines: 'Be kind',
+      requireTag: true,
+      sortOrder: 'created',
+      layout: 'gallery',
+      tags: [{ emoji: '🐻' }],
+    });
+    gw.media.add(forumId);
+    expect(gw.forumInfo(forumId)).toMatchObject({ type: 'media', layout: null });
+    expect((await gw.permissionView()).channels.get(forumId)?.type).toBe('media');
+    expect(gw.forumInfo('9999')).toBeNull();
   });
 });

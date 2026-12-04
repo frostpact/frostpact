@@ -4,6 +4,7 @@ import {
   ChannelType,
   DiscordAPIError,
   GatewayRateLimitError,
+  ForumLayoutType,
   GuildFeature,
   MessageReferenceType,
   MessageType,
@@ -12,6 +13,7 @@ import {
   PermissionsBitField,
   RESTJSONErrorCodes,
   SnowflakeUtil,
+  SortOrderType,
   WebhookClient,
   type APIEmbed,
   type APIMessage,
@@ -25,6 +27,7 @@ import {
   type NonThreadGuildBasedChannel,
   type OverwriteData,
   type PermissionOverwriteOptions,
+  type ThreadChannel,
 } from 'discord.js';
 import type {
   ChannelInfo,
@@ -34,6 +37,7 @@ import type {
   CreateChannelInput,
   DiscordChatMessage,
   FetchedMessages,
+  ForumInfo,
   ForumPostInput,
   ForumTag,
   ForumTagSpec,
@@ -475,25 +479,18 @@ export class DiscordGuildGateway implements GuildGateway {
 
   async getPost(postId: string): Promise<PostInfo | null> {
     const post = await this.tryGet(postId);
-    if (!post?.isThread()) return null;
-    return {
-      id: post.id,
-      forumId: post.parentId ?? '',
-      tagIds: [...post.appliedTags],
-      locked: post.locked ?? false,
-      archived: post.archived ?? false,
-      pinned: post.flags.has(ChannelFlags.Pinned),
-    };
+    return post?.isThread() ? toPostInfo(post) : null;
   }
 
   async updatePost(postId: string, changes: PostChanges): Promise<boolean> {
     const post = await this.tryGet(postId);
     if (!post?.isThread()) return false;
-    const { tagIds, locked, pinned } = changes;
+    const { tagIds, locked, pinned, archived, name } = changes;
     try {
-      // One edit unarchives the post (archived: false) and applies the changes.
+      // One edit applies the changes and opens the post, unless it is asked to close it (archived: true).
       await post.edit({
-        archived: false,
+        archived: archived ?? false,
+        ...(name === undefined ? {} : { name: neutralizeIdentityTokens(name) }),
         ...(tagIds === undefined ? {} : { appliedTags: tagIds }),
         ...(locked === undefined ? {} : { locked }),
         ...(pinned === undefined
@@ -512,6 +509,72 @@ export class DiscordGuildGateway implements GuildGateway {
     if (!post?.isThread()) return false;
     await post.delete();
     return true;
+  }
+
+  async listActiveThreads(): Promise<PostInfo[]> {
+    const { threads } = await this.guild.channels.fetchActiveThreads();
+    return [...threads.values()].map(toPostInfo);
+  }
+
+  async listArchivedPosts(
+    forumId: string,
+    opts: { before?: Date; limit: number },
+  ): Promise<{ posts: PostInfo[]; hasMore: boolean }> {
+    const forum = await this.tryGet(forumId);
+    if (forum?.type !== ChannelType.GuildForum && forum?.type !== ChannelType.GuildMedia)
+      throw new ChannelGoneError(forumId);
+    // Not cached: a forum of a thousand archived posts would stay in the memory of the client.
+    const { threads, hasMore } = await forum.threads.fetchArchived(
+      {
+        type: 'public',
+        fetchAll: false,
+        limit: Math.min(opts.limit, 100),
+        ...(opts.before === undefined ? {} : { before: opts.before }),
+      },
+      false,
+    );
+    return { posts: [...threads.values()].map(toPostInfo), hasMore };
+  }
+
+  async joinThread(threadId: string): Promise<void> {
+    const thread = await this.tryGet(threadId);
+    if (!thread?.isThread()) throw new ChannelGoneError(threadId);
+    await thread.join();
+  }
+
+  forumInfo(forumId: string): ForumInfo | null {
+    const c = this.guild.channels.cache.get(forumId);
+    if (c?.type !== ChannelType.GuildForum && c?.type !== ChannelType.GuildMedia) return null;
+    const sortOrder =
+      c.defaultSortOrder === SortOrderType.CreationDate
+        ? 'created'
+        : c.defaultSortOrder === SortOrderType.LatestActivity
+          ? 'activity'
+          : null;
+    const layout =
+      c.type !== ChannelType.GuildForum
+        ? null
+        : c.defaultForumLayout === ForumLayoutType.GalleryView
+          ? 'gallery'
+          : c.defaultForumLayout === ForumLayoutType.ListView
+            ? 'list'
+            : null;
+    return {
+      type: c.type === ChannelType.GuildMedia ? 'media' : 'forum',
+      guidelines: c.topic || null,
+      // A custom emoji of the server is not shown: the proxy of the emoji serves only those seen in messages.
+      tags: c.availableTags.map((t) => ({
+        id: t.id,
+        name: t.name,
+        moderated: t.moderated,
+        emoji: t.emoji === null || t.emoji.id !== null ? null : t.emoji.name,
+      })),
+      requireTag: c.flags.has(ChannelFlags.RequireTag),
+      postSlowmode: c.rateLimitPerUser ?? 0,
+      replySlowmode: c.defaultThreadRateLimitPerUser ?? 0,
+      sortOrder,
+      layout,
+    };
   }
 
   async permissionView(): Promise<PermissionView> {
@@ -604,7 +667,8 @@ export class DiscordGuildGateway implements GuildGateway {
     if (
       channel.type !== ChannelType.GuildText &&
       channel.type !== ChannelType.GuildAnnouncement &&
-      channel.type !== ChannelType.GuildForum
+      channel.type !== ChannelType.GuildForum &&
+      channel.type !== ChannelType.GuildMedia
     ) {
       throw new Error(`Channel ${channelId} cannot have a webhook`);
     }
@@ -808,7 +872,11 @@ function oldestFirst(messages: Message[]): Message[] {
 
 function toViewChannel(channel: NonThreadGuildBasedChannel): ViewChannel {
   const type: ViewChannelType =
-    channel.type === ChannelType.GuildAnnouncement ? 'announcement' : kindOf(channel.type);
+    channel.type === ChannelType.GuildAnnouncement
+      ? 'announcement'
+      : channel.type === ChannelType.GuildMedia
+        ? 'media'
+        : kindOf(channel.type);
   return {
     id: channel.id,
     name: channel.name,
@@ -882,6 +950,38 @@ function shownPart(m: Message): Pick<Message, 'content' | 'attachments' | 'embed
         forwarded: true,
       }
     : { content: m.content, attachments: m.attachments, embeds: m.embeds, forwarded: false };
+}
+
+/** The parts of a thread of discord.js that a post is read from: the gateway events give the same object. */
+export type ThreadLike = Pick<
+  ThreadChannel,
+  | 'id'
+  | 'parentId'
+  | 'name'
+  | 'ownerId'
+  | 'createdTimestamp'
+  | 'flags'
+  | 'archived'
+  | 'locked'
+  | 'appliedTags'
+  | 'archiveTimestamp'
+>;
+
+/** A post as the portal reads it; a thread made before 2022 has no creation time of its own: its snowflake has it. */
+export function toPostInfo(t: ThreadLike): PostInfo {
+  const archived = t.archived ?? false;
+  return {
+    id: t.id,
+    forumId: t.parentId ?? '',
+    title: t.name,
+    ownerId: t.ownerId ?? null,
+    createdAt: new Date(t.createdTimestamp ?? SnowflakeUtil.timestampFrom(t.id)),
+    tagIds: [...t.appliedTags],
+    locked: t.locked ?? false,
+    archived,
+    pinned: t.flags.has(ChannelFlags.Pinned),
+    archivedAt: archived && t.archiveTimestamp !== null ? new Date(t.archiveTimestamp) : null,
+  };
 }
 
 /** A message of the chat as discord.js gives it (the gateway events and the reads). */
