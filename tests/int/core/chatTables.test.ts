@@ -66,7 +66,7 @@ describe('migration 0014: the tables of the chat', () => {
     ).rejects.toThrow();
     await expect(
       db.execute(
-        sql`insert into portal_channels (channel_id, kind, webhook_id, webhook_token_enc) values ('1', 'forum', 'w', 't')`,
+        sql`insert into portal_channels (channel_id, kind, webhook_id, webhook_token_enc) values ('1', 'thread', 'w', 't')`,
       ),
     ).rejects.toThrow();
   });

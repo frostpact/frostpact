@@ -762,14 +762,14 @@ export const portalPrefs = pgTable(
   (t) => [check('portal_prefs_language', portalLanguageIn(t.language))],
 );
 
-/** The channels of the chat of the portal; an Admin links them by hand ('linked'). */
+/** The places of the portal: the channels an Admin links ('linked'), the tickets, the threads of #suggestions, the forums. */
 export const portalChannels = pgTable(
   'portal_channels',
   {
     channelId: text('channel_id').primaryKey(),
-    // The bridge links the channels of the tickets and the threads of #suggestions.
-    kind: text('kind', { enum: ['linked', 'ticket', 'suggestion'] }).notNull(),
-    /** The forum of a thread of #suggestions; null for a channel. */
+    // The bridge links the channels of the tickets and the threads of #suggestions; an Admin links forums (0022).
+    kind: text('kind', { enum: ['linked', 'ticket', 'suggestion', 'forum'] }).notNull(),
+    /** The forum of a thread (a post of #suggestions or of a linked forum); null for a channel and for a forum. */
     parentId: text('parent_id'),
     webhookId: text('webhook_id').notNull(),
     /** Sealed with AES-256-GCM (src/core/secretBox.ts): never in a log, the audit or an answer. */
@@ -781,7 +781,50 @@ export const portalChannels = pgTable(
     /** The newest Discord message saved: the catch-up after a restart reads from here. */
     lastMessageId: text('last_message_id'),
   },
-  (t) => [check('portal_channels_kind', sql`${t.kind} in ('linked', 'ticket', 'suggestion')`)],
+  (t) => [
+    check('portal_channels_kind', sql`${t.kind} in ('linked', 'ticket', 'suggestion', 'forum')`),
+    // The posts of a forum: its unlink, its counts and the renewal of its webhook read them by parent (0022).
+    index('portal_channels_parent').on(t.parentId),
+  ],
+);
+
+/**
+ * The posts of the forums an Admin linked (0022): each one is also a place of portal_channels (kind 'forum', its forum
+ * as parent), which this row follows. Title and state as Discord has them; the last activity is not kept, it is the
+ * newest message saved of the post.
+ */
+export const forumPosts = pgTable(
+  'forum_posts',
+  {
+    threadId: text('thread_id')
+      .primaryKey()
+      .references(() => portalChannels.channelId, { onDelete: 'cascade' }),
+    forumId: text('forum_id').notNull(),
+    /** The name of the thread. */
+    title: text('title').notNull(),
+    /** Who made the post on Discord; null for a post of the portal, whose author is the webhook. */
+    ownerDiscordId: text('owner_discord_id'),
+    /** The person of the post: who made it from the portal, or the identity of ownerDiscordId. */
+    ownerIdentityId: uuid('owner_identity_id')
+      .references(() => identities.id, { onDelete: 'set null' })
+      .$type<IdentityId>(),
+    createdAt: tz('created_at').notNull(),
+    /** When Discord archived it; null while it is active. */
+    archivedAt: tz('archived_at'),
+    pinned: boolean('pinned').notNull().default(false),
+    archived: boolean('archived').notNull().default(false),
+    locked: boolean('locked').notNull().default(false),
+    /** The ids of its tags; the names are read from the tags of the forum. */
+    tagIds: text('tag_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** False while the portal has only its first message (archived when its forum was linked). */
+    historyLoaded: boolean('history_loaded').notNull().default(false),
+    /** The title and the first message, lower case and without accents (fold): what the search of a forum reads. */
+    searchText: text('search_text').notNull().default(''),
+  },
+  (t) => [index('forum_posts_forum').on(t.forumId)],
 );
 
 /**

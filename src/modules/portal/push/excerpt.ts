@@ -1,7 +1,7 @@
 import type { GuildGateway } from '../../../core/gateway/types.ts';
 import { cutText } from '../../../core/text.ts';
 import { plainText } from '../../../core/web/errors.ts';
-import type { BridgeMessageRow } from '../../bridge/repo.ts';
+import type { BridgeMessageRow, PortalChannelRow } from '../../bridge/repo.ts';
 import type { PortalLanguage, PortalNames } from '../api/types.ts';
 import { serverText } from '../i18n/index.ts';
 import { PUSH_BODY_MAX } from './sender.ts';
@@ -101,7 +101,7 @@ export function bellText(content: string, name: MemberName = () => null): string
 
 /** The body of a mention push; a channel of a ticket never shows its text (a report on a lock screen). */
 export function pushBody(
-  kind: 'linked' | 'ticket' | 'suggestion',
+  kind: PortalChannelRow['kind'],
   row: Pick<BridgeMessageRow, 'content' | 'attachments'>,
   names: PortalNames,
   lang: PortalLanguage,

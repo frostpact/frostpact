@@ -18,10 +18,11 @@ import {
 import type { ChatAttachment, ChatEmbed, ChatReaction } from '../../core/gateway/types.ts';
 import type { IdentityId } from '../../core/identity/types.ts';
 import type { Rank } from '../../core/permissions.ts';
+import { ForumPostRepo } from './forumPosts.ts';
 
 export interface PortalChannelRow {
   channelId: string;
-  kind: 'linked' | 'ticket' | 'suggestion';
+  kind: 'linked' | 'ticket' | 'suggestion' | 'forum';
   parentId: string | null;
   webhookId: string;
   webhookTokenEnc: string;
@@ -99,9 +100,12 @@ const sameEmoji = (a: ChatReaction['emoji'], b: ChatReaction['emoji']) =>
 /** The chat tables of the portal: channels, messages, reads and mutes. */
 export class BridgeRepo {
   private readonly db: Db;
+  /** The posts of the linked forums (forum_posts). */
+  readonly forumPosts: ForumPostRepo;
 
   constructor(db: Db) {
     this.db = db;
+    this.forumPosts = new ForumPostRepo(db);
   }
 
   // Channels
@@ -267,13 +271,24 @@ export class BridgeRepo {
     });
   }
 
-  /** The threads of a forum in the portal. */
-  async threadsOf(forumId: string): Promise<string[]> {
-    const rows = await this.db
-      .select({ id: portalChannels.channelId })
-      .from(portalChannels)
-      .where(eq(portalChannels.parentId, forumId));
-    return rows.map((r) => r.id);
+  /**
+   * A forum leaves the portal with its posts, in one transaction: its row is locked first, so a post being linked at
+   * that moment (ForumPostRepo.insert) either finished before and goes too, or finds no forum. The ids of the posts.
+   */
+  async deleteForum(forumId: string): Promise<string[]> {
+    return this.db.transaction(async (tx) => {
+      await tx
+        .select({ id: portalChannels.channelId })
+        .from(portalChannels)
+        .where(eq(portalChannels.channelId, forumId))
+        .for('update');
+      const posts = await tx
+        .delete(portalChannels)
+        .where(eq(portalChannels.parentId, forumId))
+        .returning({ id: portalChannels.channelId });
+      await tx.delete(portalChannels).where(eq(portalChannels.channelId, forumId));
+      return posts.map((p) => p.id);
+    });
   }
 
   async deleteChannel(channelId: string): Promise<boolean> {

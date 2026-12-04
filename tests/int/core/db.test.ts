@@ -91,6 +91,7 @@ describe('schema', () => {
       'event_occurrences',
       'event_rsvps',
       'events',
+      'forum_posts',
       'gift_code_queue',
       'gift_code_redemptions',
       'gift_codes',

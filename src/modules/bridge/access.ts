@@ -14,6 +14,7 @@ import type {
 } from '../../core/gateway/types.ts';
 import type { IdentityId, Person } from '../../core/identity/types.ts';
 import { AUTHOR_ALLOW } from '../tickets/access.ts';
+import { isForumRow, isThread } from './kinds.ts';
 import type { LinkedChannels } from './linked.ts';
 import type { BridgeRepo, PortalChannelRow } from './repo.ts';
 
@@ -113,7 +114,7 @@ export class ChannelAccess {
     channelId: string,
   ): { bits: bigint; thread: boolean } | null {
     const place = this.deps.linked.place(channelId);
-    if (place?.kind === 'suggestion' && place.parentId !== null) {
+    if (place !== null && isThread(place)) {
       const forum = view.channels.get(place.parentId);
       // Only the permissions of a forum: a parent that is a channel of the chat or a ticket would lend its own.
       if (forum?.type !== 'forum') return null;
@@ -169,7 +170,7 @@ export class ChannelAccess {
     for (const id of this.deps.linked.ids()) {
       const place = this.deps.linked.place(id);
       // The row of the forum holds the webhook of its threads: it is not a place to read.
-      if (place?.kind === 'suggestion' && place.parentId === null) continue;
+      if (place !== null && isForumRow(place)) continue;
       if (this.canView(view, viewer, id)) ids.add(id);
     }
     return ids;
@@ -178,14 +179,14 @@ export class ChannelAccess {
   /** One place of any kind the person sees, or null (not in the portal, gone, hidden, or the row of a forum). */
   async inChannel(viewer: Viewer, channelId: string): Promise<PortalPlace | null> {
     const link = await this.deps.repo.channel(channelId);
-    if (!link || (link.kind === 'suggestion' && link.parentId === null)) return null;
+    if (!link || isForumRow(link)) return null;
     const view = await this.deps.gateway().permissionView();
     const got = this.bitsIn(view, viewer, channelId);
     if (got === null) return null;
     const can = portalAbilities(got.bits, got.thread);
     if (!can.view) return null;
     // A closed suggestion is a locked post: reading yes, writing no.
-    if (got.thread && (await this.deps.repo.threadClosed(channelId))) {
+    if (got.thread && link.kind === 'suggestion' && (await this.deps.repo.threadClosed(channelId))) {
       return { link, can: { ...can, write: false, attach: false, mentionEveryone: false } };
     }
     return { link, can };
