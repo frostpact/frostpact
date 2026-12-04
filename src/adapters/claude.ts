@@ -156,10 +156,11 @@ export function sendToClaude(
 }
 
 /**
- * What a call used and cost. With a server-side fallback `usage.iterations` lists every attempt (the declined ones as
- * `message`, the one that answered as `fallback_message`) and the top-level `usage` only the last one: each attempt is
- * priced at the model that ran it. A refusal before any output is billed only in some categories; it is counted here
- * anyway, an estimate on the safe side of the budget. A model this version does not price is priced as the requested one.
+ * What a call used and cost. With a server-side fallback the API documents `usage.iterations` as listing every attempt
+ * (the declined ones as `message`, the one that answered as `fallback_message`) while the top-level `usage` is assumed
+ * here to cover only the last one: each attempt is priced at the model that ran it. Whether a refusal before any output
+ * is billed may depend on its category (an assumption, not verified); it is counted here anyway, an estimate on the
+ * safe side of the budget. A model this version does not price is priced as the requested one.
  */
 export function usageOf(message: ClaudeMessage, requested: AiModelId): TokenUsage {
   const own = modelInfo(requested).prices;
