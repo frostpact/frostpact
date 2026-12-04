@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../../core/db/client.ts';
-import { suggestions, ticketParticipants, tickets } from '../../../core/db/schema.ts';
+import { forumPosts, suggestions, ticketParticipants, tickets } from '../../../core/db/schema.ts';
 import type { PermissionView } from '../../../core/gateway/types.ts';
 import type { IdentityId } from '../../../core/identity/types.ts';
 import { isForumRow } from '../../bridge/kinds.ts';
@@ -13,12 +13,13 @@ import { serverText } from '../i18n/index.ts';
 export type PushPlace =
   | { kind: 'linked'; channel: string; url: string }
   | { kind: 'ticket'; ticket: string; url: string; members: IdentityId[] }
-  | { kind: 'suggestion'; suggestion: string; url: string };
+  | { kind: 'suggestion'; suggestion: string; url: string }
+  | { kind: 'forum'; forum: string; post: string; url: string };
 
 /**
  * The place of a row of portal_channels: a channel of the chat by its name, a ticket only by its number (never the name of
  * its channel, which says the type) with its author and its added people, a thread by the number of its suggestion (never
- * its title nor its author, who may be anonymous). Null for the row of a forum, or a ticket or a suggestion that is gone.
+ * its title nor its author, who may be anonymous), a post of a forum by its forum and its title. Null for the row of a forum, or a ticket or a suggestion that is gone.
  */
 export async function pushPlace(
   db: Db,
@@ -57,9 +58,22 @@ export async function pushPlace(
         .where(eq(suggestions.threadId, link.channelId));
       return s ? { kind: 'suggestion', suggestion: `#${s.id}`, url: `/portal/suggestions/${s.id}` } : null;
     }
-    // The push of the posts of a linked forum comes with the portal pages of the forums.
-    case 'forum':
-      return null;
+    case 'forum': {
+      // The row of a forum has no messages: only its posts push.
+      if (link.parentId === null) return null;
+      const [p] = await db
+        .select({ title: forumPosts.title })
+        .from(forumPosts)
+        .where(eq(forumPosts.threadId, link.channelId));
+      return p
+        ? {
+            kind: 'forum',
+            forum: view.channels.get(link.parentId)?.name ?? '',
+            post: p.title,
+            url: `/portal/chat/forum/${link.parentId}/${link.channelId}`,
+          }
+        : null;
+    }
   }
 }
 
@@ -80,6 +94,12 @@ export function placeTitle(lang: PortalLanguage, place: PushPlace, reply: boolea
       return serverText(lang, reply ? 'push.reply.suggestionTitle' : 'push.mention.suggestionTitle', {
         name,
         suggestion: place.suggestion,
+      });
+    case 'forum':
+      // "#guides · Bear Trap": the forum and the title of the post, where a channel has its name.
+      return serverText(lang, reply ? 'push.reply.title' : 'push.mention.title', {
+        name,
+        channel: `${place.forum} · ${place.post}`,
       });
   }
 }
