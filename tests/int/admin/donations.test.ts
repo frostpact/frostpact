@@ -20,6 +20,7 @@ const modules = {
   donations: true,
   portal: true,
   chat: true,
+  ai: false,
 };
 
 /** A goal of 20 EUR, a coffee at 3 EUR; payments of November (NOW is 2026-11-24) and one of October. */

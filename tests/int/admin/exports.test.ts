@@ -269,6 +269,7 @@ describe('GET /api/admin/exports/attendance.csv', () => {
         donations: false,
         portal: true,
         chat: true,
+        ai: false,
       },
     });
     const res = await e.get('/api/admin/exports/attendance.csv', await e.signIn('root'));

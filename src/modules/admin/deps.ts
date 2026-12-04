@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { allianceRolesOf, type ActorService } from '../../core/actor.ts';
 import type { AuditLog } from '../../core/audit.ts';
 import { giftcodeRedeemOn } from '../../core/config.ts';
+import type { AiSettings } from '../../core/ai/settings.ts';
 import type { Db } from '../../core/db/client.ts';
 import type { GuildGateway } from '../../core/gateway/types.ts';
 import type { IdentityRepo } from '../../core/identity/identityRepo.ts';
@@ -92,6 +93,8 @@ export interface AdminDeps {
   /** The services of /alliance and of Edit donations: they share the setup run of /setup apply. */
   allianceService: AllianceService;
   donations: DonationsService;
+  /** The settings of the AI features (Settings → AI), shared with the translations. */
+  aiSettings: AiSettings;
   /** The numbers of the configuration that Settings shows. */
   limits: SettingsLimits;
   /** The log of the bot: the panel writes in it only the rows of its exports (the members export, the attendance export, `notify: false`). */
@@ -219,6 +222,7 @@ export function createAdminDeps(ctx: ModuleContext, loginMethods: readonly Login
       managed: ctx.managed,
     }),
     donations: new DonationsService({ db: ctx.db, audit: ctx.audit, setup: ctx.setup }),
+    aiSettings: ctx.ai.settings,
     limits: {
       backfillDays: ctx.config.giftcodeBackfillDays,
       maxFarmAccounts: ctx.config.maxFarmAccounts,
@@ -236,6 +240,7 @@ export function createAdminDeps(ctx: ModuleContext, loginMethods: readonly Login
       donations: enabled.includes('donations'),
       portal: enabled.includes('portal'),
       chat: enabled.includes('bridge'),
+      ai: enabled.includes('translate'),
     },
     portalPublicUrl: enabled.includes('portal') ? (ctx.config.portalPublicUrl ?? null) : null,
     loginMethods,

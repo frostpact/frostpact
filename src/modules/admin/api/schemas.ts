@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { GIFT_CODE_PATTERN } from '../../../adapters/giftCodes.ts';
+import { AI_MODEL_IDS, EFFORTS } from '../../../core/ai/models.ts';
+import { AI_FEATURES } from '../../../core/db/schema.ts';
 import { asIdentityId, isIdentityId } from '../../../core/identity/types.ts';
 import { adminStrings as s } from '../strings.ts';
 import type {
@@ -7,6 +9,7 @@ import type {
   AddCodeBody,
   AllianceBody,
   AddDetailsBody,
+  AiSettingsBody,
   AttendanceQuery,
   DiplomatBody,
   DonationSettingsBody,
@@ -194,3 +197,14 @@ export const allianceParam = z.object({ id: idSchema });
 export const attendanceExportQuery = attendanceQuery.extend({
   rank: z.enum(['all', 'staff', 'R3', 'R2', 'R1']).default('all'),
 });
+
+/** A save of Settings → AI; the effort the model accepts is the rule of AiSettings. */
+export const aiSettingsBody = z
+  .object({
+    feature: z.enum(AI_FEATURES),
+    model: z.enum(AI_MODEL_IDS, s.aiModel).nullable(),
+    effort: z.enum(EFFORTS, s.aiEffort).nullable(),
+    monthlyBudgetUsd: z.number(s.aiBudget).positive(s.aiBudget).max(1000, s.aiBudget).nullable(),
+    userLimitPerHour: z.number(s.aiLimit).int(s.aiLimit).min(1, s.aiLimit).max(1000, s.aiLimit).nullable(),
+  })
+  .strict() satisfies z.ZodType<AiSettingsBody>;

@@ -229,6 +229,7 @@ describe('GET /api/admin/overview', () => {
         donations: false,
         portal: true,
         chat: true,
+        ai: false,
       },
     });
     const o = await overview(await e.get('/api/admin/overview', await e.signIn('root')));

@@ -79,6 +79,7 @@ const env = await adminEnv(
       donations: true,
       portal: true,
       chat: true,
+      ai: true,
     },
   },
   { provider: new E2eLookup(), redeemer: new E2eRedeemer(), pollMs: 500, portalUrl: E2E_PORTAL_ORIGIN },

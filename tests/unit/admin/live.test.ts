@@ -27,6 +27,7 @@ describe('groupsFor', () => {
     ]);
     expect(groups('event.attendance')).toEqual(groups('event.edit'));
     expect(groups('giftcode.add')).toEqual(['giftcodes', 'giftcode', 'overview', 'activity']);
+    expect(groups('ai.settings.update')).toEqual(['ai-settings', 'ai-usage', 'activity']);
     expect(groups('donations.update')).toEqual(['donations', 'donation-settings', 'activity']);
     expect(groups('alliance.archive')).toEqual([
       'alliances',
