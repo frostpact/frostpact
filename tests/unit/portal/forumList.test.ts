@@ -34,6 +34,7 @@ describe('the order and the pages of the posts of a forum', () => {
     const cursor = encodeCursor(at, '1300000000000000001');
     expect(cursor).toBe(`${at.getTime()}.1300000000000000001`);
     expect(decodeCursor(cursor)).toEqual({ at, id: '1300000000000000001' });
+    expect(decodeCursor('253402300799999.1')).toEqual({ at: new Date(253402300799999), id: '1' });
     for (const bad of [
       '',
       'abc',
@@ -43,6 +44,8 @@ describe('the order and the pages of the posts of a forum', () => {
       '-1.2',
       `${'9'.repeat(16)}.1`,
       `1.${'1'.repeat(21)}`,
+      // Past the year 9999 Postgres cannot read the date.
+      '253402300800000.1',
     ]) {
       expect(decodeCursor(bad)).toBeNull();
     }

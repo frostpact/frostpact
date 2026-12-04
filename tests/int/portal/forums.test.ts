@@ -1,10 +1,11 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   PortalForum,
   PortalForumPostDetail,
   PortalForumPostPage,
   PortalMessagePage,
 } from '../../../src/modules/portal/api/types.ts';
+import { HISTORY_RETRY_MS } from '../../../src/modules/bridge/links.ts';
 import { testIdentity } from '../../helpers/people.ts';
 import { PERSONAS } from '../helpers/adminEnv.ts';
 import { openTestDb, truncateAll } from '../helpers/db.ts';
@@ -212,7 +213,16 @@ describe('GET /api/portal/forums/:id/posts', () => {
   it('refuses a cursor it did not write and a query out of bounds', async () => {
     const { e, guides, cookie } = await setup();
     await e.linkForum(guides.id);
-    for (const query of ['?cursor=abc', '?limit=51', '?sort=newest', '?tags=a,b', `?q=${'x'.repeat(101)}`]) {
+    for (const query of [
+      '?cursor=abc',
+      '?cursor=253402300800000.1',
+      '?q=%00',
+      '?q=a%01b',
+      '?limit=51',
+      '?sort=newest',
+      '?tags=a,b',
+      `?q=${'x'.repeat(101)}`,
+    ]) {
       expect((await e.portalGet(`/api/portal/forums/${guides.id}/posts${query}`, cookie)).status).toBe(400);
     }
   });
@@ -259,8 +269,32 @@ describe('GET /api/portal/forums/:id/posts/:postId', () => {
     expect(failed.historyFailed).toBe(true);
     expect(failed.post.archived).toBe(true);
     expect(await messages()).toEqual(['first']);
+    e.clock.now = new Date(e.clock.now.getTime() + HISTORY_RETRY_MS);
     const loaded = await getJson<PortalForumPostDetail>(`/api/portal/forums/${guides.id}/posts/${old}`);
     expect(loaded.historyFailed).toBe(false);
     expect(await messages()).toEqual(['first', 'second']);
+  });
+
+  it('asks Discord again for a failed history only after a minute, and answers historyFailed meanwhile', async () => {
+    const { e, guides, getJson } = await setup();
+    const old = e.post(guides.id, 'Old', { content: 'first' });
+    e.gw.addChatMessage(old, PERSONAS.vik.id, 'second');
+    e.gw.archivePost(old);
+    await e.linkForum(guides.id);
+    const latest = vi.spyOn(e.gw, 'latestMessages');
+    const open = () => getJson<PortalForumPostDetail>(`/api/portal/forums/${guides.id}/posts/${old}`);
+    e.gw.failOn = 'latestMessages';
+    expect((await open()).historyFailed).toBe(true);
+    expect(latest).toHaveBeenCalledTimes(1);
+    // Discord would answer now, but the page waits.
+    e.gw.failOn = null;
+    e.clock.now = new Date(e.clock.now.getTime() + 30_000);
+    expect((await open()).historyFailed).toBe(true);
+    expect(latest).toHaveBeenCalledTimes(1);
+    e.clock.now = new Date(e.clock.now.getTime() + 31_000);
+    expect((await open()).historyFailed).toBe(false);
+    expect(latest).toHaveBeenCalledTimes(2);
+    expect((await open()).historyFailed).toBe(false);
+    expect(latest).toHaveBeenCalledTimes(2);
   });
 });

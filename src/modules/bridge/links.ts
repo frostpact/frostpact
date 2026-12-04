@@ -41,6 +41,8 @@ export type LinkResult =
 export type PlaceLink = 'linked' | 'already' | 'failed';
 /** After a link that failed, the next try waits this long. */
 export const LINK_RETRY_MS = 5 * 60_000;
+/** A post whose history Discord did not give is not asked again for this long (its page opens again and again). */
+export const HISTORY_RETRY_MS = 60_000;
 
 /** The posts of a forum loading in the background after its link. */
 interface ForumLoad {
@@ -78,6 +80,8 @@ export class ChannelLinks {
   private readonly linking = new Map<string, Promise<PlaceLink>>();
   /** When the link of a ticket, or the webhook of a forum, last failed (by channel id). */
   private readonly failedAt = new Map<string, number>();
+  /** When the history of a post last failed to load, by thread (in memory, like failedAt). */
+  private readonly historyFailedAt = new Map<string, number>();
   /** Set by stop(): the link of the open tickets ends after the one on its way. */
   private stopping = false;
   /** The link of the open tickets on its way, for stop() to wait. */
@@ -486,12 +490,17 @@ export class ChannelLinks {
       const post = await this.repo.forumPosts.get(threadId);
       if (!post) return false;
       if (post.historyLoaded) return true;
+      const now = this.deps.now().getTime();
+      const failed = this.historyFailedAt.get(threadId);
+      if (failed !== undefined && now - failed < HISTORY_RETRY_MS) return false;
       try {
         await this.inbox.load(threadId, () => this.deps.gateway().latestMessages(threadId, 100));
       } catch (err) {
+        this.historyFailedAt.set(threadId, now);
         this.deps.logger.warn({ err, threadId }, 'portal forums: could not load the messages of a post');
         return false;
       }
+      this.historyFailedAt.delete(threadId);
       await this.repo.forumPosts.setHistoryLoaded(threadId);
       return true;
     });

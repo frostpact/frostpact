@@ -21,6 +21,7 @@ export function sumCounts(counts: Iterable<UnreadCount | undefined>): UnreadCoun
 /** The characters of the excerpt of a post in the list of its forum. */
 export const POST_EXCERPT = 150;
 /** `<ms>.<id>`: the value of the order of the last post of a page, in milliseconds, and its id. */
+const MAX_CURSOR_MS = 253_402_300_799_999;
 const CURSOR = /^(\d{1,15})\.(\d{1,20})$/;
 
 export function encodeCursor(at: Date, id: string): string {
@@ -30,7 +31,10 @@ export function encodeCursor(at: Date, id: string): string {
 /** Null for anything encodeCursor did not write: the route answers 400. */
 export function decodeCursor(cursor: string): { at: Date; id: string } | null {
   const m = CURSOR.exec(cursor);
-  return m ? { at: new Date(Number(m[1])), id: m[2] ?? '' } : null;
+  if (!m) return null;
+  const ms = Number(m[1]);
+  // The last millisecond of the year 9999: past it ISO writes a year Postgres does not read.
+  return ms > MAX_CURSOR_MS ? null : { at: new Date(ms), id: m[2] ?? '' };
 }
 
 /** The order of the forum on Discord; without one, the recent activity (what Discord shows). */
