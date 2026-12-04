@@ -9,32 +9,35 @@ import Anthropic, {
   RequestTimeoutError,
   type ClientOptions,
 } from '@anthropic-ai/sdk';
+import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { z } from 'zod';
+import {
+  attemptUsd,
+  modelInfo,
+  pricesOf,
+  type AiModelId,
+  type AttemptTokens,
+  type Effort,
+  type TokenUsage,
+} from '../core/ai/models.ts';
 import type { Logger } from '../core/logger.ts';
 import type {
   GlossaryTerm,
-  TokenUsage,
+  TranslationCall,
   TranslationRequest,
   TranslationResult,
   Translator,
 } from './translation.ts';
 
-/** The model of the translations: the exact id, with no date suffix. */
-export const TRANSLATION_MODEL = 'claude-haiku-5-5';
-
-/**
- * Claude Haiku 5.5 in US dollars per million tokens, for prompts up to 100K tokens ($0.50 / $2.50 above; a
- * translation is a few thousand at most). Cache reads are 0.1× the input price, 5-minute cache writes 1.25×.
- * Source: the claude-api reference (model migration guide, "Migrating to Claude Haiku 5.5"), read on 2026-11-16.
- */
-export const HAIKU_PRICES_PER_MTOK = { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 } as const;
+/** The beta of the server-side fallback: `fallbacks: "default"` needs this date. */
+export const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 /**
  * Room for the longest translation: a Discord message has up to 4000 characters (with Nitro), which in Chinese,
  * Japanese or Russian can be one token per character or more with the tokenizer of Haiku 5.5, plus the JSON of the
  * answer and the adaptive thinking, which counts towards max_tokens. A cap of 2048 is too low: such a message can
  * exceed it. It is a cap, not a cost: the bill is the tokens actually written, so the output of one call costs at most
- * 8192 × $0.50 / 1M ≈ $0.004 (the input comes on top).
+ * 8192 × the output price of the model ($0.004 on Haiku 5.5, $0.16 on Opus 5.5; the input comes on top).
  */
 export const MAX_TOKENS = 8192;
 /**
@@ -116,28 +119,98 @@ export function userTurn(req: TranslationRequest): string {
   return `Target language: ${req.targetLanguage}\n<message>\n${text}\n</message>`;
 }
 
-export function costUsd(usage: Anthropic.Usage): number {
-  const p = HAIKU_PRICES_PER_MTOK;
-  const dollarsPerMillion =
-    usage.input_tokens * p.input +
-    usage.output_tokens * p.output +
-    (usage.cache_creation_input_tokens ?? 0) * p.cacheWrite +
-    (usage.cache_read_input_tokens ?? 0) * p.cacheRead;
-  return dollarsPerMillion / 1_000_000;
+/** An answer of the Messages API: from the plain endpoint, or from the beta one when the request asks for the fallback. */
+export type ClaudeMessage = Anthropic.Message | BetaMessage;
+
+/** One request of a feature to the model. */
+export interface ClaudeRequest {
+  model: AiModelId;
+  effort: Effort;
+  maxTokens: number;
+  system: string;
+  messages: Anthropic.MessageParam[];
+  format: Anthropic.JSONOutputFormat;
 }
 
-function tokenUsage(usage: Anthropic.Usage): TokenUsage {
-  return {
-    inputTokens:
-      usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0),
-    outputTokens: usage.output_tokens,
-    costUsd: costUsd(usage),
+/**
+ * Sends one request. No temperature, top_p, top_k or assistant prefill (400 on these models); thinking stays adaptive
+ * (the default) and the effort decides how much the model thinks. Sonnet 5.5 and Opus 5.5 ask for `fallbacks:
+ * "default"` on the beta endpoint: a refusal of a classifier runs again on the model Anthropic recommends for its
+ * category. Haiku 5.5 has no server-side fallback and keeps the plain endpoint.
+ */
+export function sendToClaude(
+  client: Anthropic,
+  req: ClaudeRequest,
+  signal: AbortSignal,
+): Promise<ClaudeMessage> {
+  const base = {
+    model: req.model,
+    max_tokens: req.maxTokens,
+    output_config: { effort: req.effort, format: req.format },
+    system: req.system,
+    messages: req.messages,
   };
+  return modelInfo(req.model).serverFallback
+    ? client.beta.messages.create({ ...base, betas: [FALLBACK_BETA], fallbacks: 'default' }, { signal })
+    : client.messages.create(base, { signal });
 }
 
-/** Reads an answer: the stop reason first, then the text blocks by type (thinking blocks may come first). */
-export function readAnswer(message: Anthropic.Message): TranslationResult {
-  const usage = tokenUsage(message.usage);
+/**
+ * What a call used and cost. With a server-side fallback `usage.iterations` lists every attempt (the declined ones as
+ * `message`, the one that answered as `fallback_message`) and the top-level `usage` only the last one: each attempt is
+ * priced at the model that ran it. A refusal before any output is billed only in some categories; it is counted here
+ * anyway, an estimate on the safe side of the budget. A model this version does not price is priced as the requested one.
+ */
+export function usageOf(message: ClaudeMessage, requested: AiModelId): TokenUsage {
+  const own = modelInfo(requested).prices;
+  const iterations = 'iterations' in message.usage ? (message.usage.iterations ?? []) : [];
+  const attempts: { model: string; tokens: AttemptTokens }[] = [];
+  for (const it of iterations) {
+    if (it.type !== 'message' && it.type !== 'fallback_message') continue;
+    attempts.push({
+      model: it.model ?? requested,
+      tokens: {
+        input: it.input_tokens,
+        output: it.output_tokens,
+        cacheRead: it.cache_read_input_tokens,
+        cacheWrite: it.cache_creation_input_tokens,
+      },
+    });
+  }
+  if (attempts.length === 0) {
+    const u = message.usage;
+    attempts.push({
+      model: message.model,
+      tokens: {
+        input: u.input_tokens,
+        output: u.output_tokens,
+        cacheRead: u.cache_read_input_tokens ?? 0,
+        cacheWrite: u.cache_creation_input_tokens ?? 0,
+      },
+    });
+  }
+  const usage: TokenUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    costUsd: 0,
+    servedModel: message.model,
+    fallback: iterations.some((it) => it.type === 'fallback_message'),
+  };
+  for (const { model, tokens } of attempts) {
+    usage.inputTokens += tokens.input + tokens.cacheRead + tokens.cacheWrite;
+    usage.outputTokens += tokens.output;
+    usage.cacheReadTokens += tokens.cacheRead;
+    usage.cacheWriteTokens += tokens.cacheWrite;
+    usage.costUsd += attemptUsd(pricesOf(model) ?? own, tokens);
+  }
+  return usage;
+}
+
+/** Reads an answer: the stop reason first, then the text blocks by type (thinking and fallback blocks may come first). */
+export function readAnswer(message: ClaudeMessage, requested: AiModelId): TranslationResult {
+  const usage = usageOf(message, requested);
   if (message.stop_reason === 'refusal') {
     return { kind: 'refused', category: message.stop_details?.category ?? null, usage };
   }
@@ -145,7 +218,8 @@ export function readAnswer(message: Anthropic.Message): TranslationResult {
   if (message.stop_reason !== 'end_turn') {
     return { kind: 'invalid', detail: `stop reason ${message.stop_reason ?? 'none'}`, usage };
   }
-  const text = message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
+  let text = '';
+  for (const block of message.content) if (block.type === 'text') text += block.text;
   let parsed: z.infer<typeof answerSchema>;
   try {
     parsed = answerSchema.parse(JSON.parse(text));
@@ -208,7 +282,7 @@ export interface ClaudeTranslatorOptions {
   deadlineMs?: number;
 }
 
-/** Claude Haiku 5.5 through the official SDK. */
+/** The translations through the official SDK, on the model and with the effort of each call. */
 export class ClaudeTranslator implements Translator {
   private readonly client: Anthropic;
   private readonly system: string;
@@ -227,22 +301,22 @@ export class ClaudeTranslator implements Translator {
     this.deadlineMs = opts.deadlineMs ?? DEADLINE_MS;
   }
 
-  async translate(req: TranslationRequest): Promise<TranslationResult> {
+  async translate(req: TranslationRequest, call: TranslationCall): Promise<TranslationResult> {
     try {
-      // No temperature, top_p, top_k or assistant prefill (400 on Haiku 5.5), no `fallbacks` (none for this
-      // model). Thinking stays adaptive (the default): effort "low" lets the model skip it on easy messages.
-      const message = await this.client.messages.create(
+      const message = await sendToClaude(
+        this.client,
         {
-          model: TRANSLATION_MODEL,
-          max_tokens: MAX_TOKENS,
-          output_config: { effort: 'low', format: OUTPUT_FORMAT },
+          model: call.model,
+          effort: call.effort,
+          maxTokens: MAX_TOKENS,
           system: this.system,
           messages: [{ role: 'user', content: userTurn(req) }],
+          format: OUTPUT_FORMAT,
         },
-        { signal: AbortSignal.timeout(this.deadlineMs) },
+        AbortSignal.timeout(this.deadlineMs),
       );
       // Inside the try: an answer that is not a message (no usage, no content) makes it throw.
-      return readAnswer(message);
+      return readAnswer(message, call.model);
     } catch (err) {
       return failure(err);
     }

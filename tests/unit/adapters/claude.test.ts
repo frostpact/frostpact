@@ -3,14 +3,14 @@ import type { Logger } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ClaudeTranslator,
-  costUsd,
   failure,
+  FALLBACK_BETA,
   MAX_TOKENS,
   systemPrompt,
-  TRANSLATION_MODEL,
+  usageOf,
   userTurn,
 } from '../../../src/adapters/claude.ts';
-import type { GlossaryTerm, TranslationResult } from '../../../src/adapters/translation.ts';
+import type { GlossaryTerm, TranslationCall, TranslationResult } from '../../../src/adapters/translation.ts';
 
 const glossary: GlossaryTerm[] = [
   { term: 'SvS', meaning: 'State vs State war event' },
@@ -23,6 +23,7 @@ const usage = {
   cache_creation_input_tokens: 0,
   cache_read_input_tokens: 0,
 };
+const HAIKU_LOW: TranslationCall = { model: 'claude-haiku-5-5', effort: 'low' };
 
 /** An answer of the Messages API, as the SDK reads it from the wire: thinking first, then the JSON. */
 function message(over: Record<string, unknown> = {}, answer: unknown = undefined) {
@@ -40,7 +41,7 @@ function message(over: Record<string, unknown> = {}, answer: unknown = undefined
     id: 'msg_test',
     type: 'message',
     role: 'assistant',
-    model: TRANSLATION_MODEL,
+    model: 'claude-haiku-5-5',
     content: [
       { type: 'thinking', thinking: '', signature: 'sig' },
       { type: 'text', text },
@@ -81,16 +82,72 @@ const abortable = (init: RequestInit | undefined, reject: (err: unknown) => void
   init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
 
 const result = async (answer: Answer): Promise<TranslationResult> =>
-  translator(answer).claude.translate(request);
+  translator(answer).claude.translate(request, HAIKU_LOW);
+
+/** A fallback of Sonnet 5.5 to Sonnet 5 after a refusal before any output, as the beta endpoint answers it. */
+function fallbackAnswer(over: Record<string, unknown> = {}) {
+  return {
+    ...message({ model: 'claude-sonnet-5' }),
+    content: [
+      {
+        type: 'fallback',
+        from: { model: 'claude-sonnet-5-5' },
+        to: { model: 'claude-sonnet-5' },
+        trigger: { type: 'refusal', category: 'cyber' },
+      },
+      {
+        type: 'text',
+        text: JSON.stringify({
+          source_language: 'Spanish',
+          already_in_target_language: false,
+          translation: 'Rally tra 5 minuti!',
+        }),
+      },
+    ],
+    usage: {
+      input_tokens: 400,
+      output_tokens: 50,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 0,
+      iterations: [
+        {
+          type: 'message',
+          model: 'claude-sonnet-5-5',
+          input_tokens: 500,
+          output_tokens: 0,
+          cache_read_input_tokens: 0,
+          cache_creation_input_tokens: 0,
+        },
+        {
+          type: 'fallback_message',
+          model: 'claude-sonnet-5',
+          input_tokens: 400,
+          output_tokens: 50,
+          cache_read_input_tokens: 0,
+          cache_creation_input_tokens: 0,
+        },
+      ],
+    },
+    ...over,
+  };
+}
 
 describe('ClaudeTranslator', () => {
   it('sends the fixed instructions, the language and the message in the user turn, with effort low', async () => {
     const { fetch, claude } = translator(async () => json(message()));
-    expect(await claude.translate(request)).toEqual({
+    expect(await claude.translate(request, HAIKU_LOW)).toEqual({
       kind: 'translated',
       text: 'Rally tra 5 minuti! <@123> https://example.com/a_b',
       sourceLanguage: 'Spanish',
-      usage: { inputTokens: 900, outputTokens: 60, costUsd: expect.closeTo(0.00012, 10) },
+      usage: {
+        inputTokens: 900,
+        outputTokens: 60,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: expect.closeTo(0.00012, 10),
+        servedModel: 'claude-haiku-5-5',
+        fallback: false,
+      },
     });
     const [url, init] = fetch.mock.calls[0] ?? [];
     expect(String(url)).toBe('https://api.anthropic.com/v1/messages');
@@ -106,6 +163,9 @@ describe('ClaudeTranslator', () => {
     expect(body.messages.at(-1).role).toBe('user');
     for (const key of ['thinking', 'temperature', 'top_p', 'top_k', 'fallbacks'])
       expect(body).not.toHaveProperty(key);
+    expect(
+      new Headers(init?.headers as ConstructorParameters<typeof Headers>[0]).get('anthropic-beta'),
+    ).toBeNull();
   });
 
   it('writes the same instructions for every message, with the glossary', () => {
@@ -149,7 +209,15 @@ describe('ClaudeTranslator', () => {
     const cut = message({ stop_reason: 'max_tokens' }, '{"source_language":"Spanish","already_in');
     expect(await result(async () => json(cut))).toEqual({
       kind: 'truncated',
-      usage: { inputTokens: 900, outputTokens: 60, costUsd: expect.closeTo(0.00012, 10) },
+      usage: {
+        inputTokens: 900,
+        outputTokens: 60,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: expect.closeTo(0.00012, 10),
+        servedModel: 'claude-haiku-5-5',
+        fallback: false,
+      },
     });
   });
 
@@ -170,7 +238,7 @@ describe('ClaudeTranslator', () => {
     const limited = translator(async () =>
       json({ type: 'error', error: { type: 'rate_limit_error' } }, 429, { 'retry-after-ms': '1' }),
     );
-    expect(await limited.claude.translate(request)).toEqual({
+    expect(await limited.claude.translate(request, HAIKU_LOW)).toEqual({
       kind: 'unavailable',
       reason: 'rate limited (429)',
     });
@@ -178,7 +246,7 @@ describe('ClaudeTranslator', () => {
     const overloaded = translator(async () =>
       json({ type: 'error', error: { type: 'overloaded_error' } }, 529, { 'retry-after-ms': '1' }),
     );
-    expect(await overloaded.claude.translate(request)).toEqual({
+    expect(await overloaded.claude.translate(request, HAIKU_LOW)).toEqual({
       kind: 'unavailable',
       reason: 'server error (529)',
     });
@@ -187,14 +255,14 @@ describe('ClaudeTranslator', () => {
         ? json({ type: 'error', error: { type: 'api_error' } }, 500, { 'retry-after-ms': '1' })
         : json(message()),
     );
-    expect(await recovers.claude.translate(request)).toMatchObject({ kind: 'translated' });
+    expect(await recovers.claude.translate(request, HAIKU_LOW)).toMatchObject({ kind: 'translated' });
     expect(recovers.fetch).toHaveBeenCalledTimes(2);
   });
 
   it('does not retry a wrong key or a wrong request, and keeps the error body out of the reason', async () => {
     const body = { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } };
     const wrongKey = translator(async () => json(body, 401));
-    expect(await wrongKey.claude.translate(request)).toEqual({
+    expect(await wrongKey.claude.translate(request, HAIKU_LOW)).toEqual({
       kind: 'misconfigured',
       reason: 'AuthenticationError (HTTP 401, request req_1)',
     });
@@ -237,7 +305,7 @@ describe('ClaudeTranslator', () => {
         logger,
         fetch: fetch as unknown as typeof globalThis.fetch,
       });
-      const failed = await claude.translate(request);
+      const failed = await claude.translate(request, HAIKU_LOW);
       expect(failed.kind).toMatch(/^(misconfigured|unavailable)$/);
       reasons.push(JSON.stringify(failed));
     }
@@ -257,7 +325,7 @@ describe('ClaudeTranslator', () => {
       request_id: 'req_1',
     };
     const spent = translator(async () => json(body, 429));
-    expect(await spent.claude.translate(request)).toEqual({
+    expect(await spent.claude.translate(request, HAIKU_LOW)).toEqual({
       kind: 'misconfigured',
       reason: 'EnforcedSpendLimitReachedError (HTTP 429, request req_1)',
     });
@@ -297,7 +365,10 @@ describe('ClaudeTranslator', () => {
         }),
       { timeoutMs: 20 },
     );
-    expect(await hangs.claude.translate(request)).toEqual({ kind: 'unavailable', reason: 'timeout' });
+    expect(await hangs.claude.translate(request, HAIKU_LOW)).toEqual({
+      kind: 'unavailable',
+      reason: 'timeout',
+    });
     expect(hangs.fetch).toHaveBeenCalledTimes(2);
     expect(
       await result(async () => {
@@ -313,7 +384,7 @@ describe('ClaudeTranslator', () => {
       { deadlineMs: 300 },
     );
     const started = Date.now();
-    expect(await limited.claude.translate(request)).toEqual({
+    expect(await limited.claude.translate(request, HAIKU_LOW)).toEqual({
       kind: 'unavailable',
       reason: 'deadline exceeded',
     });
@@ -331,7 +402,7 @@ describe('ClaudeTranslator', () => {
       },
     );
     const started = Date.now();
-    expect(await hangs.claude.translate(request)).toEqual({
+    expect(await hangs.claude.translate(request, HAIKU_LOW)).toEqual({
       kind: 'unavailable',
       reason: 'deadline exceeded',
     });
@@ -346,7 +417,7 @@ describe('ClaudeTranslator', () => {
         }),
       { timeoutMs: 1000, deadlineMs: 100 },
     );
-    expect(await slowBody.claude.translate(request)).toEqual({
+    expect(await slowBody.claude.translate(request, HAIKU_LOW)).toEqual({
       kind: 'unavailable',
       reason: 'deadline exceeded',
     });
@@ -375,27 +446,105 @@ describe('ClaudeTranslator', () => {
       });
     }
   });
+
+  it('sends the model and the effort of the call; Sonnet and Opus ask for the server-side fallback, Haiku does not', async () => {
+    for (const model of ['claude-sonnet-5-5', 'claude-opus-5-5'] as const) {
+      const { fetch, claude } = translator(async () => json(message({ model })));
+      await claude.translate(request, { model, effort: 'medium' });
+      const [url, init] = fetch.mock.calls[0] ?? [];
+      expect(String(url)).toBe('https://api.anthropic.com/v1/messages');
+      expect(
+        new Headers(init?.headers as ConstructorParameters<typeof Headers>[0]).get('anthropic-beta'),
+      ).toContain(FALLBACK_BETA);
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        model,
+        max_tokens: MAX_TOKENS,
+        output_config: { effort: 'medium' },
+        fallbacks: 'default',
+      });
+    }
+    const haiku = translator(async () => json(message()));
+    await haiku.claude.translate(request, { model: 'claude-haiku-5-5', effort: 'max' });
+    const body = JSON.parse(String(haiku.fetch.mock.calls[0]?.[1]?.body));
+    expect(body.output_config.effort).toBe('max');
+    expect(body).not.toHaveProperty('fallbacks');
+  });
+
+  it('reads the answer of a fallback model and prices each attempt at the model that ran it', async () => {
+    const claude = translator(async () => json(fallbackAnswer())).claude;
+    expect(await claude.translate(request, { model: 'claude-sonnet-5-5', effort: 'low' })).toEqual({
+      kind: 'translated',
+      text: 'Rally tra 5 minuti!',
+      sourceLanguage: 'Spanish',
+      // 500 input at $2 (Sonnet 5.5, declined) + 400 input at $2 and 50 output at $10 (Sonnet 5).
+      usage: {
+        inputTokens: 900,
+        outputTokens: 50,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: expect.closeTo(0.0023, 10),
+        servedModel: 'claude-sonnet-5',
+        fallback: true,
+      },
+    });
+    const refusedToo = fallbackAnswer({
+      stop_reason: 'refusal',
+      stop_details: { category: 'cyber', explanation: null },
+      content: [],
+    });
+    expect(
+      await translator(async () => json(refusedToo)).claude.translate(request, {
+        model: 'claude-sonnet-5-5',
+        effort: 'low',
+      }),
+    ).toMatchObject({ kind: 'refused', category: 'cyber', usage: { fallback: true } });
+  });
 });
 
-describe('costUsd', () => {
+describe('usageOf', () => {
+  const answer = (over: Record<string, unknown>) => message(over) as never;
+
   it('prices the usage of Haiku 5.5: $0.10 input and $0.50 output per million tokens', () => {
-    expect(costUsd({ ...usage } as never)).toBeCloseTo(0.00012, 10);
-    expect(
-      costUsd({
-        input_tokens: 1_000_000,
-        output_tokens: 1_000_000,
-        cache_creation_input_tokens: null,
-        cache_read_input_tokens: null,
-      } as never),
-    ).toBeCloseTo(0.6, 10);
-    // Cache writes 1.25× and reads 0.1× of the input price, should they ever appear.
-    expect(
-      costUsd({
+    expect(usageOf(answer({}), 'claude-haiku-5-5')).toEqual({
+      inputTokens: 900,
+      outputTokens: 60,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costUsd: expect.closeTo(0.00012, 10),
+      servedModel: 'claude-haiku-5-5',
+      fallback: false,
+    });
+    const cached = answer({
+      usage: {
         input_tokens: 0,
         output_tokens: 0,
         cache_creation_input_tokens: 1_000_000,
         cache_read_input_tokens: 1_000_000,
-      } as never),
-    ).toBeCloseTo(0.135, 10);
+      },
+    });
+    // Cache writes 1.25× and reads 0.1× of the input price; both count as input.
+    expect(usageOf(cached, 'claude-haiku-5-5')).toMatchObject({
+      inputTokens: 2_000_000,
+      cacheReadTokens: 1_000_000,
+      cacheWriteTokens: 1_000_000,
+      costUsd: expect.closeTo(0.135, 10),
+    });
+  });
+
+  it('prices Opus 5.5 at $4 and $20, and a model it does not know as the one asked for', () => {
+    const big = {
+      input_tokens: 1_000_000,
+      output_tokens: 1_000_000,
+      cache_creation_input_tokens: null,
+      cache_read_input_tokens: null,
+    };
+    expect(usageOf(answer({ model: 'claude-opus-5-5', usage: big }), 'claude-opus-5-5').costUsd).toBeCloseTo(
+      24,
+      10,
+    );
+    expect(usageOf(answer({ model: 'claude-new-9', usage: big }), 'claude-sonnet-5-5')).toMatchObject({
+      costUsd: expect.closeTo(12, 10),
+      servedModel: 'claude-new-9',
+    });
   });
 });

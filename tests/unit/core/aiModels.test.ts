@@ -28,7 +28,8 @@ describe('the models of the AI features', () => {
   });
 
   it('prices input, output and the prompt cache per million tokens', () => {
-    const at = (id: string) => attemptUsd(pricesOf(id) ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, million);
+    const at = (id: string) =>
+      attemptUsd(pricesOf(id) ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, million);
     expect(at('claude-haiku-5-5')).toBeCloseTo(0.6, 10);
     expect(at('claude-sonnet-5-5')).toBeCloseTo(12, 10);
     expect(at('claude-opus-5-5')).toBeCloseTo(24, 10);

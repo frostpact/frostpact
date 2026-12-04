@@ -1,3 +1,4 @@
+import { DEFAULT_TRANSLATE_EFFORT, DEFAULT_TRANSLATE_MODEL } from '../../core/ai/models.ts';
 import type { IdentityId } from '../../core/identity/types.ts';
 import type { TokenUsage, TranslationResult } from '../../adapters/translation.ts';
 import type { TranslateDeps } from './deps.ts';
@@ -79,7 +80,10 @@ export class TranslateService {
     const recent = await repo.requestsSince(req.identityId, new Date(now.getTime() - HOUR_MS));
     if (recent >= this.deps.limitPerHour) return this.done(req, { kind: 'limited' });
     await repo.addRequest(req.identityId, now);
-    const result = await translator.translate({ text: req.text, targetLanguage: req.targetLanguage });
+    const result = await translator.translate(
+      { text: req.text, targetLanguage: req.targetLanguage },
+      { model: DEFAULT_TRANSLATE_MODEL, effort: DEFAULT_TRANSLATE_EFFORT },
+    );
     // The model answered: whatever fails from here on, the user still gets the answer.
     if ('usage' in result) await this.afterCall('cost', result, () => this.spend(result.usage, now));
     await this.afterCall('alerts', result, () => this.watch(result, now));

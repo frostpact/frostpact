@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { HAIKU_PRICES_PER_MTOK, MAX_TOKENS } from '../../src/adapters/claude.ts';
+import { MAX_TOKENS } from '../../src/adapters/claude.ts';
+import { DEFAULT_TRANSLATE_EFFORT, DEFAULT_TRANSLATE_MODEL, modelInfo } from '../../src/core/ai/models.ts';
 import type {
   GlossaryTerm,
   TokenUsage,
@@ -155,7 +156,7 @@ export interface EvalReport {
   cases: CaseReport[];
   passed: number;
   failed: number;
-  usage: TokenUsage;
+  usage: Pick<TokenUsage, 'inputTokens' | 'outputTokens' | 'costUsd'>;
 }
 
 /** Translates every case, one after the other, and checks it. */
@@ -165,9 +166,12 @@ export async function runEval(
   glossary: readonly GlossaryTerm[],
 ): Promise<EvalReport> {
   const reports: CaseReport[] = [];
-  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
+  const usage: EvalReport['usage'] = { inputTokens: 0, outputTokens: 0, costUsd: 0 };
   for (const c of cases) {
-    const result = await translator.translate({ text: c.text, targetLanguage: c.target });
+    const result = await translator.translate(
+      { text: c.text, targetLanguage: c.target },
+      { model: DEFAULT_TRANSLATE_MODEL, effort: DEFAULT_TRANSLATE_EFFORT },
+    );
     if ('usage' in result) {
       usage.inputTokens += result.usage.inputTokens;
       usage.outputTokens += result.usage.outputTokens;
@@ -194,7 +198,7 @@ const ASSUMED_TOKENS_PER_CALL = { input: 1000, output: 200 } as const;
 
 /** The cost of `calls` translations: an estimate from the assumed tokens and the prices, and the worst case. */
 export function costEstimate(calls: number): string {
-  const { input, output } = HAIKU_PRICES_PER_MTOK;
+  const { input, output } = modelInfo(DEFAULT_TRANSLATE_MODEL).prices;
   const cost = (outputTokens: number) =>
     (calls * (ASSUMED_TOKENS_PER_CALL.input * input + outputTokens * output)) / 1_000_000;
   return [
