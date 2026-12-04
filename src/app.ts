@@ -1,3 +1,4 @@
+import { createAiServices } from './core/ai/services.ts';
 import { Client, Events, Status, type Guild } from 'discord.js';
 import { AccountEvents } from './core/accountEvents.ts';
 import { Notices } from './core/notices.ts';
@@ -89,6 +90,7 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
       await audit.notify(`⛔ Job **${job.type}** (#${job.id}) failed permanently: ${job.error}`);
     },
   });
+  const ai = createAiServices({ db: dbh.db, audit, logger, now: () => new Date() });
   const http = new HttpServer(logger);
   const web = new WebListeners(logger);
   registerSessionPurge(scheduler, new WebSessionStore(dbh.db), logger);
@@ -118,6 +120,7 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
     profileSections: new ProfileSections(),
     accountEvents: new AccountEvents(),
     notices: new Notices(),
+    ai,
     gateway: getGateway,
     guild: getGuild,
   };

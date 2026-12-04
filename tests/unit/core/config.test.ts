@@ -34,6 +34,8 @@ describe('loadConfig', () => {
       translateMonthlyBudgetUsd: 20,
       translateUserLimitPerHour: 30,
       translatePublicTtlMin: 10,
+      translateModel: 'claude-haiku-5-5',
+      translateEffort: 'low',
       kofiVerificationToken: undefined,
       httpPort: 8080,
       discordClientSecret: undefined,
@@ -239,6 +241,21 @@ describe('loadConfig', () => {
       /TRANSLATE_USER_LIMIT_PER_HOUR/,
     );
     expect(() => loadConfig({ ...base, TRANSLATE_PUBLIC_TTL_MIN: '61' })).toThrow(/TRANSLATE_PUBLIC_TTL_MIN/);
+  });
+
+  it('reads the model and the effort of the translations: Haiku 5.5 and low by default', () => {
+    expect(
+      loadConfig({ ...base, TRANSLATE_MODEL: 'claude-opus-5-5', TRANSLATE_EFFORT: 'high' }),
+    ).toMatchObject({
+      translateModel: 'claude-opus-5-5',
+      translateEffort: 'high',
+    });
+    expect(loadConfig({ ...base, TRANSLATE_MODEL: '', TRANSLATE_EFFORT: '' })).toMatchObject({
+      translateModel: 'claude-haiku-5-5',
+      translateEffort: 'low',
+    });
+    expect(() => loadConfig({ ...base, TRANSLATE_MODEL: 'claude-haiku-4-5' })).toThrow(/TRANSLATE_MODEL/);
+    expect(() => loadConfig({ ...base, TRANSLATE_EFFORT: 'turbo' })).toThrow(/TRANSLATE_EFFORT/);
   });
 
   it('takes the name of the installation from BRAND_NAME, Frostpact by default', () => {

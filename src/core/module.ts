@@ -1,3 +1,4 @@
+import type { AiServices } from './ai/services.ts';
 import type {
   Client,
   GatewayIntentBits,
@@ -57,6 +58,8 @@ export interface ModuleContext {
   accountEvents: AccountEvents;
   /** What the modules tell the people of the portal. */
   notices: Notices;
+  /** The AI features: their settings (Settings → AI of the panel) and their calls. */
+  ai: AiServices;
   gateway: () => GuildGateway;
   guild: () => Guild;
 }

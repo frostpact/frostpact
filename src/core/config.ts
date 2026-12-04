@@ -1,5 +1,13 @@
 import { createECDH } from 'node:crypto';
 import { z } from 'zod';
+import {
+  AI_MODEL_IDS,
+  DEFAULT_TRANSLATE_EFFORT,
+  DEFAULT_TRANSLATE_MODEL,
+  EFFORTS,
+  type AiModelId,
+  type Effort,
+} from './ai/models.ts';
 
 const snowflake = z.string().regex(/^\d{17,20}$/, 'must be a Discord ID');
 const emptyAsUnset = (v: unknown) => (v === '' ? undefined : v);
@@ -102,6 +110,8 @@ const schema = z
       emptyAsUnset,
       z.coerce.number().int().min(1).max(1000).default(30),
     ),
+    TRANSLATE_MODEL: z.preprocess(emptyAsUnset, z.enum(AI_MODEL_IDS).default(DEFAULT_TRANSLATE_MODEL)),
+    TRANSLATE_EFFORT: z.preprocess(emptyAsUnset, z.enum(EFFORTS).default(DEFAULT_TRANSLATE_EFFORT)),
     TRANSLATE_PUBLIC_TTL_MIN: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(60).default(10)),
     KOFI_VERIFICATION_TOKEN: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
     HTTP_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8080)),
@@ -277,6 +287,10 @@ export interface Config {
   translateMonthlyBudgetUsd: number;
   /** Calls to the model one user can cause in an hour. */
   translateUserLimitPerHour: number;
+  /** The model of the translations until an Admin picks another one in Settings → AI. */
+  translateModel: AiModelId;
+  /** How much the model thinks on a translation, until an Admin picks another effort in Settings → AI. */
+  translateEffort: Effort;
   /** Minutes a public translation (flag reaction) stays before the bot deletes it. */
   translatePublicTtlMin: number;
   /** The verification token of the Ko-fi webhook (secret): never logged or shown. */
@@ -330,6 +344,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     anthropicApiKey: e.ANTHROPIC_API_KEY,
     translateMonthlyBudgetUsd: e.TRANSLATE_MONTHLY_BUDGET_USD,
     translateUserLimitPerHour: e.TRANSLATE_USER_LIMIT_PER_HOUR,
+    translateModel: e.TRANSLATE_MODEL,
+    translateEffort: e.TRANSLATE_EFFORT,
     translatePublicTtlMin: e.TRANSLATE_PUBLIC_TTL_MIN,
     kofiVerificationToken: e.KOFI_VERIFICATION_TOKEN,
     httpPort: e.HTTP_PORT,
