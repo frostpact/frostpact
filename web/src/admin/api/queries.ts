@@ -16,6 +16,7 @@ import type {
   GiftCodeDetail,
   GiftCodeList,
   GiftCodeStatus,
+  AiSettingsInfo,
   Me,
   MemberDetail,
   MemberPortal,
@@ -330,5 +331,13 @@ export function useSettings() {
     queryKey: keys.settings(),
     queryFn: ({ signal }) => apiFetch<SettingsInfo>('/api/admin/settings', { signal }),
     staleTime: Infinity,
+  });
+}
+
+/** Settings → AI: the models and each AI feature that is on. */
+export function useAiSettings() {
+  return useQuery({
+    queryKey: keys.aiSettings(),
+    queryFn: ({ signal }) => apiFetch<AiSettingsInfo>('/api/admin/ai/settings', { signal }),
   });
 }

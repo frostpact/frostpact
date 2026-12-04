@@ -57,6 +57,7 @@ describe('the actions of the members pages', () => {
       linkDiscord: ['members', 'member', 'activity'],
       setPortalChannel: ['portal-channels', 'activity'],
       silenceMember: ['member', 'activity'],
+      saveAiSettings: ['ai-settings', 'ai-usage', 'activity'],
     });
   });
 

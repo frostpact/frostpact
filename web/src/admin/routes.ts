@@ -45,6 +45,7 @@ export const ROUTES: RouteDef[] = [
   { path: '/portal-channels', title: 'Portal channels', adminOnly: true, nav: true, module: 'chat' },
   { path: '/activity', title: 'Activity', adminOnly: false, nav: true },
   { path: '/settings', title: 'Settings', adminOnly: false, nav: true },
+  { path: '/settings/ai', title: 'AI settings', adminOnly: true, nav: false, module: 'ai' },
   { path: '/login', title: 'Sign in', adminOnly: false, nav: false },
 ];
 
