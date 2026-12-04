@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from 'pino';
 import { InteractionRouter } from '../../../src/core/interactions/router.ts';
+import { createAiServices } from '../../../src/core/ai/services.ts';
 import type { ModuleContext } from '../../../src/core/module.ts';
 import { UserDataRegistry } from '../../../src/core/userData.ts';
 import { translateParts } from '../../../src/modules/translate/shared.ts';
@@ -18,11 +19,14 @@ function context(): ModuleContext {
       guildId: 'guild-1',
       configDir: 'config',
       anthropicApiKey: 'sk-ant-test',
+      translateModel: 'claude-haiku-5-5',
+      translateEffort: 'low',
       translateMonthlyBudgetUsd: 20,
       translateUserLimitPerHour: 30,
       translatePublicTtlMin: 10,
     },
     db: {},
+    ai: createAiServices({ db: {} as never, audit: {} as never, logger, now: () => new Date() }),
     logger,
     router: new InteractionRouter(logger),
     scheduler: { register: vi.fn(), registerRecurring: vi.fn(), enqueue: vi.fn(async () => undefined) },

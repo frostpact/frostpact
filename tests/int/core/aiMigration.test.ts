@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DrizzleQueryError, sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AiLedger } from '../../../src/core/ai/ledger.ts';
 import { createDb, runMigrations, type DbHandle } from '../../../src/core/db/client.ts';
-import { TranslateRepo } from '../../../src/modules/translate/translateRepo.ts';
+import { usage } from '../../fakes/fakeTranslator.ts';
 import { testDatabaseUrl } from '../helpers/db.ts';
 
 const NAME = 'frostpact_migration_ai_test';
@@ -210,10 +211,16 @@ describe('migration ai_settings_usage, on the data of an installation that trans
   });
 
   it('adds the next translation of the month to its migrated row', async () => {
-    const row = await new TranslateRepo(h.db).addUsage('2026-12-01', {
-      inputTokens: 1000,
-      outputTokens: 100,
-      costUsd: 0.000123,
+    const { month: row } = await new AiLedger(h.db).record({
+      at: new Date('2026-12-04T10:00:00Z'),
+      feature: 'translate',
+      model: 'claude-haiku-5-5',
+      effort: 'low',
+      identityId: null,
+      outcome: 'ok',
+      usage: { ...usage(0.000123), inputTokens: 1000, outputTokens: 100 },
+      durationMs: null,
+      details: {},
     });
     expect(row).toMatchObject({
       month: '2026-12-01',

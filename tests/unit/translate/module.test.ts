@@ -2,6 +2,7 @@ import { Events, GatewayIntentBits, Partials, type Client } from 'discord.js';
 import type { Logger } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import { InteractionRouter } from '../../../src/core/interactions/router.ts';
+import { createAiServices } from '../../../src/core/ai/services.ts';
 import type { ModuleContext } from '../../../src/core/module.ts';
 import { UserDataRegistry } from '../../../src/core/userData.ts';
 import { createTranslateModule } from '../../../src/modules/translate/index.ts';
@@ -22,11 +23,14 @@ function context(over: { anthropicApiKey?: string | undefined; configDir?: strin
       guildId: 'guild-1',
       configDir: over.configDir ?? 'config',
       anthropicApiKey: 'anthropicApiKey' in over ? over.anthropicApiKey : 'sk-ant-test',
+      translateModel: 'claude-haiku-5-5',
+      translateEffort: 'low',
       translateMonthlyBudgetUsd: 20,
       translateUserLimitPerHour: 30,
       translatePublicTtlMin: 10,
     },
     db: {},
+    ai: createAiServices({ db: {} as never, audit: {} as never, logger, now: () => new Date() }),
     logger,
     router,
     scheduler,
@@ -51,6 +55,14 @@ describe('translate module', () => {
     const { ctx, router, scheduler, userData } = context();
     const translate = createTranslateModule();
     translate.register(ctx);
+    // The environment registers the starting settings of the translations.
+    expect(ctx.ai.settings.defaultsOf('translate')).toEqual({
+      model: 'claude-haiku-5-5',
+      effort: 'low',
+      monthlyBudgetUsd: 20,
+      userLimitPerHour: 30,
+      typicalTokens: { input: 700, output: 300 },
+    });
     expect(translate.commands.map((c) => c.name)).toEqual(['Translate to my language', 'translate']);
     expect(translate.intents).toEqual([GatewayIntentBits.GuildMessageReactions]);
     expect(translate.partials).toEqual([Partials.Message, Partials.Reaction]);

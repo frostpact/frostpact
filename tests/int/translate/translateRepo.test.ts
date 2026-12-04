@@ -71,64 +71,6 @@ describe('TranslateRepo', () => {
     expect(await repo.requestsSince(testIdentity('u3'), plus(NOW, -60 * MINUTE))).toBe(0);
   });
 
-  it('adds the usage of every call to its month, also when calls end together', async () => {
-    const repo = new TranslateRepo(db);
-    expect(await repo.usage('2026-12-01')).toBeNull();
-    const call = { inputTokens: 900, outputTokens: 60, costUsd: 0.00012 };
-    await Promise.all(Array.from({ length: 10 }, () => repo.addUsage('2026-12-01', call)));
-    const row = await repo.addUsage('2026-12-01', call);
-    expect(row).toEqual({
-      month: '2026-12-01',
-      feature: 'translate',
-      inputTokens: 9900,
-      outputTokens: 660,
-      costUsd: 0.00132,
-      warnedAt: null,
-      exhaustedAt: null,
-    });
-    await repo.addUsage('2027-01-01', call);
-    expect((await repo.usage('2027-01-01'))?.costUsd).toBe(0.00012);
-  });
-
-  it('marks the alerts of a month once', async () => {
-    const repo = new TranslateRepo(db);
-    await repo.addUsage('2026-12-01', { inputTokens: 1, outputTokens: 1, costUsd: 1 });
-    expect(await repo.markWarned('2026-12-01', NOW)).toBe(true);
-    expect(await repo.markWarned('2026-12-01', NOW)).toBe(false);
-    const marks = await Promise.all([1, 2, 3].map(() => repo.markExhausted('2026-12-01', NOW)));
-    expect(marks.filter(Boolean)).toHaveLength(1);
-    expect(await repo.usage('2026-12-01')).toMatchObject({ warnedAt: NOW, exhaustedAt: NOW });
-    expect(await repo.markWarned('2027-01-01', NOW)).toBe(false);
-  });
-
-  it('lets one of two callers at the same time send an alert, and starts again the next month', async () => {
-    const repo = new TranslateRepo(db);
-    const cost = { inputTokens: 1, outputTokens: 1, costUsd: 1 };
-    await repo.addUsage('2026-12-01', cost);
-    const marks = await Promise.all([repo.markWarned('2026-12-01', NOW), repo.markWarned('2026-12-01', NOW)]);
-    expect(marks.sort()).toEqual([false, true]);
-    const january = new Date('2027-01-01T00:00:00Z');
-    await repo.addUsage('2027-01-01', cost);
-    expect(await repo.markWarned('2027-01-01', january)).toBe(true);
-    expect(await repo.markExhausted('2027-01-01', january)).toBe(true);
-    expect(await repo.usage('2026-12-01')).toMatchObject({ warnedAt: NOW, exhaustedAt: null });
-  });
-
-  it('frees the mark of an alert that was not posted, and only that mark', async () => {
-    const repo = new TranslateRepo(db);
-    await repo.addUsage('2026-12-01', { inputTokens: 1, outputTokens: 1, costUsd: 1 });
-    expect(await repo.markWarned('2026-12-01', NOW)).toBe(true);
-    expect(await repo.markExhausted('2026-12-01', NOW)).toBe(true);
-    // A mark of another time is not this caller's: it stays.
-    await repo.releaseAlert('2026-12-01', 'warned', plus(NOW, MINUTE));
-    expect(await repo.markWarned('2026-12-01', NOW)).toBe(false);
-    await repo.releaseAlert('2026-12-01', 'warned', NOW);
-    expect(await repo.usage('2026-12-01')).toMatchObject({ warnedAt: null, exhaustedAt: NOW });
-    expect(await repo.markWarned('2026-12-01', plus(NOW, MINUTE))).toBe(true);
-    await repo.releaseAlert('2026-12-01', 'exhausted', NOW);
-    expect(await repo.markExhausted('2026-12-01', plus(NOW, MINUTE))).toBe(true);
-  });
-
   it('lets one public translation of a message per language be on show, and takes over a stale one', async () => {
     const repo = new TranslateRepo(db);
     const stale = plus(NOW, -15 * MINUTE);

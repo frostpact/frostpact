@@ -4,12 +4,11 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { jobs, translationReplies } from '../../../src/core/db/schema.ts';
 import { Scheduler } from '../../../src/core/scheduler.ts';
 import { DELETE_REPLY_JOB, ReactionService } from '../../../src/modules/translate/reactionService.ts';
-import type { TranslateDeps } from '../../../src/modules/translate/deps.ts';
 import { TranslateRepo } from '../../../src/modules/translate/translateRepo.ts';
 import { testIdentity } from '../../helpers/people.ts';
 import { usage } from '../../fakes/fakeTranslator.ts';
 import { openTestDb, truncateAll } from '../helpers/db.ts';
-import { MINUTE, NOW, plus, translateEnv } from '../helpers/translateEnv.ts';
+import { MINUTE, NOW, plus, translateEnv, type TranslateEnvOptions } from '../helpers/translateEnv.ts';
 
 /** The database fails when the id of a posted reply is saved. */
 class LostReplyRepo extends TranslateRepo {
@@ -30,7 +29,7 @@ const { db } = handle;
 afterAll(() => handle.close());
 beforeEach(() => truncateAll(db));
 
-async function reactionsEnv(over: Partial<TranslateDeps> = {}) {
+async function reactionsEnv(over: TranslateEnvOptions = {}) {
   const e = await translateEnv(db, over);
   const reactions = new ReactionService(e.deps, e.service);
   /** A message of `author` in #general. */

@@ -29,8 +29,14 @@ async function setup(over: { limitPerHour?: number; budgetUsd?: number; on?: boo
       scheduler: e.scheduler,
       logger: e.logger,
       flags: loadTranslateConfig('config').flags,
-      budgetUsd: over.budgetUsd ?? 20,
-      limitPerHour: over.limitPerHour ?? 30,
+      settings: async () => ({
+        feature: 'translate',
+        model: 'claude-haiku-5-5',
+        effort: 'low',
+        monthlyBudgetUsd: over.budgetUsd ?? 20,
+        userLimitPerHour: over.limitPerHour ?? 30,
+      }),
+      ledger: e.ai.ledger,
       publicTtlMin: 10,
       clock: () => e.clock.now,
     });

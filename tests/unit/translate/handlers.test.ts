@@ -36,7 +36,7 @@ const translated: TranslateOutcome = {
 
 function setup(outcome: TranslateOutcome = translated) {
   const router = new InteractionRouter(logger);
-  const service = { translate: vi.fn(async () => outcome), limitPerHour: 30 };
+  const service = { translate: vi.fn(async () => outcome) };
   registerTranslateHandlers(router, service as unknown as TranslateService, identities);
   return { router, service };
 }
