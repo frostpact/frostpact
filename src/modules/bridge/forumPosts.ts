@@ -1,8 +1,8 @@
-import { and, asc, eq, or } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, desc, eq, getTableColumns, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../../core/db/client.ts';
 import { bridgeMessages, forumPosts, portalChannels } from '../../core/db/schema.ts';
 import { fold } from '../../core/fold.ts';
-import type { PortalChannelRow } from './repo.ts';
+import type { BridgeMessageRow, PortalChannelRow } from './repo.ts';
 
 export type ForumPostRow = typeof forumPosts.$inferSelect;
 export type NewForumPost = Omit<ForumPostRow, 'threadId'>;
@@ -11,6 +11,33 @@ export type PostState = Pick<
   ForumPostRow,
   'title' | 'pinned' | 'archived' | 'archivedAt' | 'locked' | 'tagIds'
 >;
+
+export type PostSort = 'activity' | 'created';
+
+/** A page of the posts of a forum. */
+export interface PostListQuery {
+  sort: PostSort;
+  /** Posts with at least one of these tags; empty: any. */
+  tagIds: readonly string[];
+  /** A folded text the search text of a post holds; '': any. */
+  search: string;
+  /** The pinned posts, or the others. */
+  pinned: boolean;
+  /** After this point of the order: the value and the id of the last post of the page before; null: from the top. */
+  cursor: { at: Date; id: string } | null;
+  limit: number;
+}
+
+/** A post with its last activity. */
+export interface ListedPost extends ForumPostRow {
+  lastActivityAt: Date;
+}
+
+/** The last activity of a post: its newest message saved, else its creation (it is not kept: it is read). */
+const ACTIVITY = sql<Date>`coalesce(
+  (select max(${bridgeMessages.createdAt}) from ${bridgeMessages}
+    where ${bridgeMessages.channelId} = ${forumPosts.threadId} and ${bridgeMessages.status} = 'sent'),
+  ${forumPosts.createdAt})`.mapWith(forumPosts.createdAt);
 
 /** What the search of a forum reads: the title and the first message, folded. */
 export function searchTextOf(title: string, firstMessage: string): string {
@@ -124,5 +151,56 @@ export class ForumPostRepo {
       .from(forumPosts)
       .where(or(eq(forumPosts.archived, true), eq(forumPosts.historyLoaded, false)));
     return new Set(rows.map((r) => r.id));
+  }
+
+  /**
+   * A page of the posts of a forum, newest first by activity or by creation, the id (as a number) after equal values.
+   * `more`: there are posts after this page.
+   */
+  async list(forumId: string, q: PostListQuery): Promise<{ rows: ListedPost[]; more: boolean }> {
+    const key = q.sort === 'activity' ? ACTIVITY : sql`${forumPosts.createdAt}`;
+    const id = sql`${forumPosts.threadId}::numeric`;
+    const rows = await this.db
+      .select({ ...getTableColumns(forumPosts), lastActivityAt: ACTIVITY })
+      .from(forumPosts)
+      .where(
+        and(
+          eq(forumPosts.forumId, forumId),
+          eq(forumPosts.pinned, q.pinned),
+          q.tagIds.length === 0 ? undefined : arrayOverlaps(forumPosts.tagIds, [...q.tagIds]),
+          // strpos, not LIKE: `%` and `_` are characters like the others.
+          q.search === '' ? undefined : sql`strpos(${forumPosts.searchText}, ${q.search}) > 0`,
+          q.cursor === null
+            ? undefined
+            : sql`(${key}, ${id}) < (${q.cursor.at.toISOString()}::timestamptz, ${q.cursor.id}::numeric)`,
+        ),
+      )
+      .orderBy(desc(key), desc(id))
+      .limit(q.limit + 1);
+    return { rows: rows.slice(0, q.limit), more: rows.length > q.limit };
+  }
+
+  /** One post with its last activity; null when it is not in the portal. */
+  async listed(threadId: string): Promise<ListedPost | null> {
+    const [row] = await this.db
+      .select({ ...getTableColumns(forumPosts), lastActivityAt: ACTIVITY })
+      .from(forumPosts)
+      .where(eq(forumPosts.threadId, threadId));
+    return row ?? null;
+  }
+
+  /** The first message of each post (the one with the id of the post), by post: the excerpt and the image of its row. */
+  async firstMessages(threadIds: readonly string[]): Promise<Map<string, BridgeMessageRow>> {
+    if (threadIds.length === 0) return new Map();
+    const rows = await this.db
+      .select()
+      .from(bridgeMessages)
+      .where(
+        and(
+          inArray(bridgeMessages.discordMessageId, [...threadIds]),
+          sql`${bridgeMessages.channelId} = ${bridgeMessages.discordMessageId}`,
+        ),
+      );
+    return new Map(rows.map((r) => [r.channelId, r]));
   }
 }

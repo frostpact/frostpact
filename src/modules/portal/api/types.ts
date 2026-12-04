@@ -563,3 +563,81 @@ export interface PortalSupporter {
   coffees: number | null;
   at: ISO;
 }
+
+export type PortalForumSort = 'activity' | 'created';
+export type PortalForumView = 'list' | 'gallery';
+
+export interface PortalForumTag {
+  id: Id;
+  name: string;
+  /** A Unicode emoji, or null. */
+  emoji: string | null;
+  /** Only who manages the posts applies it. */
+  moderated: boolean;
+}
+
+/** GET /api/portal/forums/:id: a forum an Admin linked that the person sees. */
+export interface PortalForum {
+  id: Id;
+  name: string;
+  /** A media channel always shows its posts as a gallery. */
+  type: 'forum' | 'media';
+  /** The guidelines of the forum, markdown of Discord; null without. */
+  guidelines: string | null;
+  tags: PortalForumTag[];
+  /** A new post needs a tag. */
+  requireTag: boolean;
+  /** Seconds between two posts of a person and between two messages of a post; 0: none. */
+  slowmode: { post: number; reply: number };
+  /** The order and the view of the forum on Discord, when the person has not chosen one. */
+  defaultSort: PortalForumSort;
+  defaultView: PortalForumView;
+  muted: boolean;
+  /** `read` always (else 404); `write`: answering in its posts (Send Messages in Threads, no timeout). */
+  can: { read: boolean; write: boolean };
+}
+
+/** A post in the list of its forum. */
+export interface PortalForumPost {
+  id: Id;
+  title: string;
+  /** Who made it; `name` null: someone who left ("Former member"). */
+  author: { id: Id | null; name: string | null };
+  createdAt: ISO;
+  /** Its newest message, else its creation. */
+  lastActivityAt: ISO;
+  pinned: boolean;
+  /** Closed on Discord (archived). */
+  archived: boolean;
+  locked: boolean;
+  /** The names of its tags, in the order of the forum. */
+  tags: string[];
+  unread: number;
+  mentions: number;
+  /** About 150 characters of its first message as plain text; '' without one. */
+  excerpt: string;
+  /** The first image of its first message (`/media/a/…`), or null. */
+  image: string | null;
+}
+
+/** GET /api/portal/forums/:id/posts: the pinned post on the first page only, when it passes the filters. */
+export interface PortalForumPostPage {
+  pinned: PortalForumPost | null;
+  posts: PortalForumPost[];
+  /** The `cursor` of the next page; null: this is the last. */
+  nextCursor: string | null;
+}
+
+/** GET /api/portal/forums/:id/posts/:postId. */
+export interface PortalForumPostDetail {
+  post: PortalForumPost;
+  /** The conversation (the chat routes on the post), named after its title. */
+  place: PortalChannel;
+  /** The older messages of the post could not be loaded: the page shows the first one and a Retry. */
+  historyFailed: boolean;
+}
+
+/** The data of the event `forum` of the stream. */
+export interface ForumEventData {
+  forumId: Id;
+}

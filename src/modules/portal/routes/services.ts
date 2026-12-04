@@ -3,6 +3,7 @@ import { ApiError } from '../../../core/web/errors.ts';
 import type { BridgeServices } from '../../bridge/services.ts';
 import type { CalendarService } from '../calendar/calendar.ts';
 import type { ChatNames } from '../chat/names.ts';
+import type { ForumReader } from '../chat/forumReader.ts';
 import type { ChatReader } from '../chat/reader.ts';
 import type { ChatStream } from '../chat/stream.ts';
 import type { ChatWriter } from '../chat/writer.ts';
@@ -23,6 +24,8 @@ export interface ChatServices {
   bridge: BridgeServices;
   names: ChatNames;
   reader: ChatReader;
+  /** The forums an Admin linked. */
+  forums: ForumReader;
   writer: ChatWriter;
   stream: ChatStream;
 }

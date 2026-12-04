@@ -20,6 +20,7 @@ import { spaStatic } from '../../core/web/static.ts';
 import { IdentityLinkRequests } from '../../core/identity/linkRequests.ts';
 import { CalendarService } from './calendar/calendar.ts';
 import { MANIFEST_PATH, portalManifest } from './manifest.ts';
+import { ForumReader } from './chat/forumReader.ts';
 import { ChatNames } from './chat/names.ts';
 import { PeoplePicks } from './people.ts';
 import { ChatReader } from './chat/reader.ts';
@@ -40,6 +41,7 @@ import { mountAccountRoutes } from './routes/accounts.ts';
 import { mountCalendarFeed, mountCalendarRoutes } from './routes/calendar.ts';
 import { mountChannelStateRoutes } from './routes/channelState.ts';
 import { mountChatRoutes } from './routes/chat.ts';
+import { mountForumRoutes } from './routes/forums.ts';
 import { mountDeleteMeRoutes } from './routes/deleteMe.ts';
 import { mountDeviceRoutes } from './routes/devices.ts';
 import { mountEventRoutes } from './routes/events.ts';
@@ -131,6 +133,7 @@ export function createPortalApp(deps: PortalDeps): {
       bridge: deps.chat,
       names,
       reader,
+      forums: new ForumReader({ bridge: deps.chat, names, reader, now: deps.now }),
       stream: new ChatStream({ reader, bridge: deps.chat, logger: deps.logger }),
       writer: new ChatWriter({ deps, bridge: deps.chat, names }),
     };
@@ -224,6 +227,7 @@ export function createPortalApp(deps: PortalDeps): {
   mountPushRoutes(app, s);
   mountNotificationRoutes(app, s);
   mountChatRoutes(app, s);
+  mountForumRoutes(app, s);
   mountPeopleRoutes(app, s);
   mountTicketRoutes(app, s);
   mountSuggestionRoutes(app, s);

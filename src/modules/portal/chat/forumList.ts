@@ -1,4 +1,8 @@
-import type { UnreadCount } from '../../bridge/repo.ts';
+import type { ForumInfo } from '../../../core/gateway/types.ts';
+import { INLINE_TYPES, MAX_PROXY_BYTES } from '../../bridge/media.ts';
+import type { BridgeMessageRow, UnreadCount } from '../../bridge/repo.ts';
+import type { PortalForumSort, PortalForumView, PortalNames } from '../api/types.ts';
+import { pushExcerpt } from '../push/excerpt.ts';
 
 /** The counts of a forum in the Chat: the unread messages and the mentions of its posts, and the newest message of all. */
 export function sumCounts(counts: Iterable<UnreadCount | undefined>): UnreadCount {
@@ -12,4 +16,54 @@ export function sumCounts(counts: Iterable<UnreadCount | undefined>): UnreadCoun
     if (c.lastId !== null && (lastId === null || c.lastId > lastId)) lastId = c.lastId;
   }
   return { unread, mentions, lastId };
+}
+
+/** The characters of the excerpt of a post in the list of its forum. */
+export const POST_EXCERPT = 150;
+/** `<ms>.<id>`: the value of the order of the last post of a page, in milliseconds, and its id. */
+const CURSOR = /^(\d{1,15})\.(\d{1,20})$/;
+
+export function encodeCursor(at: Date, id: string): string {
+  return `${at.getTime()}.${id}`;
+}
+
+/** Null for anything encodeCursor did not write: the route answers 400. */
+export function decodeCursor(cursor: string): { at: Date; id: string } | null {
+  const m = CURSOR.exec(cursor);
+  return m ? { at: new Date(Number(m[1])), id: m[2] ?? '' } : null;
+}
+
+/** The order of the forum on Discord; without one, the recent activity (what Discord shows). */
+export function defaultSort(info: Pick<ForumInfo, 'sortOrder'> | null): PortalForumSort {
+  return info?.sortOrder ?? 'activity';
+}
+
+/** A media channel is a gallery; a forum, its view on Discord, else a list. */
+export function defaultView(
+  type: 'forum' | 'media',
+  info: Pick<ForumInfo, 'layout'> | null,
+): PortalForumView {
+  return type === 'media' || info?.layout === 'gallery' ? 'gallery' : 'list';
+}
+
+/** About 150 characters of the first message, as a push shows a message (names, no markdown, no uuid). */
+export function postExcerpt(
+  first: Pick<BridgeMessageRow, 'content'> | undefined,
+  names: PortalNames,
+): string {
+  return first === undefined ? '' : pushExcerpt(first.content, names, POST_EXCERPT);
+}
+
+/** The first picture of the first message through the media cache, else the image of its first card with one. */
+export function postImage(
+  first: Pick<BridgeMessageRow, 'id' | 'attachments' | 'embeds'> | undefined,
+): string | null {
+  if (first === undefined) return null;
+  const media = (attachmentId: string) => `/media/a/${first.id}/${attachmentId}`;
+  const picture = first.attachments.find(
+    (a) => INLINE_TYPES.has(a.contentType ?? '') && a.size <= MAX_PROXY_BYTES,
+  );
+  if (picture) return media(picture.id);
+  const card = first.embeds.find((e) => e.imageAttachment !== null);
+  return card?.imageAttachment ? media(card.imageAttachment) : null;
 }

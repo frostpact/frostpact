@@ -124,6 +124,25 @@ export const muteBody = z.object({ muted: z.boolean() }).strict();
 /** The text after the @; empty gives the first names in order. */
 export const mentionsQuery = z.object({ q: z.string().max(32).default('') });
 
+/** A forum in the path. */
+export const forumParam = z.object({ id: snowflake });
+/** A post of a forum in the path. */
+export const forumPostParam = z.object({ id: snowflake, postId: snowflake });
+/**
+ * The page of the posts of a forum: the order (left out, the forum's), up to 20 tags (a forum has 20 at most; a post
+ * with any of them), a text, the cursor of the page before (checked by the reader) and the size.
+ */
+export const forumPostsQuery = z.object({
+  sort: z.enum(['activity', 'created']).optional(),
+  tags: z
+    .string()
+    .regex(/^\d{1,20}(,\d{1,20}){0,19}$/)
+    .optional(),
+  q: z.string().max(100).optional(),
+  cursor: z.string().max(40).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(30),
+});
+
 /** GET /api/portal/people: 2 to 32 characters. */
 export const peopleQuery = z.object({
   // Two combining accents pass the length and fold to nothing, which would match everyone.
