@@ -1,9 +1,10 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sql, type SQL } from 'drizzle-orm';
+import { DrizzleQueryError, sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, runMigrations, type DbHandle } from '../../../src/core/db/client.ts';
+import { TranslateRepo } from '../../../src/modules/translate/translateRepo.ts';
 import { testDatabaseUrl } from '../helpers/db.ts';
 
 const NAME = 'frostpact_migration_ai_test';
@@ -30,6 +31,16 @@ function migrationsBefore(suffix: string): string {
 }
 
 const rows = async (h: DbHandle, query: SQL) => (await h.db.execute(query)).rows;
+
+/** The Postgres error a statement fails with (its code and the constraint it broke). */
+async function rejection(h: DbHandle, query: SQL): Promise<unknown> {
+  const err = await h.db.execute(query).then(
+    () => null,
+    (e: unknown) => e,
+  );
+  expect(err).toBeInstanceOf(DrizzleQueryError);
+  return (err as DrizzleQueryError).cause;
+}
 
 describe('migration ai_settings_usage, on the data of an installation that translates', () => {
   let admin: DbHandle;
@@ -77,7 +88,8 @@ describe('migration ai_settings_usage, on the data of an installation that trans
       await rows(
         h,
         sql`select month::text, feature, input_tokens::text, output_tokens::text, cost_usd::text,
-          warned_at is not null as warned, exhausted_at is not null as exhausted from ai_usage order by month`,
+          warned_at = timestamptz '2026-11-20 10:00:00+00' as warned,
+          exhausted_at = timestamptz '2026-11-28 18:30:00+00' as exhausted from ai_usage order by month`,
       ),
     ).toEqual([
       {
@@ -86,8 +98,8 @@ describe('migration ai_settings_usage, on the data of an installation that trans
         input_tokens: '1200000',
         output_tokens: '150000',
         cost_usd: '0.195000',
-        warned: false,
-        exhausted: false,
+        warned: null,
+        exhausted: null,
       },
       {
         month: '2026-11-01',
@@ -104,8 +116,8 @@ describe('migration ai_settings_usage, on the data of an installation that trans
         input_tokens: '300000',
         output_tokens: '40000',
         cost_usd: '0.050001',
-        warned: false,
-        exhausted: false,
+        warned: null,
+        exhausted: null,
       },
     ]);
   });
@@ -135,27 +147,38 @@ describe('migration ai_settings_usage, on the data of an installation that trans
     await h.db.execute(
       sql`insert into ai_usage (month, feature, cost_usd) values ('2026-12-01', 'writing', 0.01)`,
     );
-    await expect(
-      h.db.execute(sql`insert into ai_usage (month, feature) values ('2026-12-01', 'translate')`),
-    ).rejects.toThrow();
-    await expect(
-      h.db.execute(sql`insert into ai_usage (month, feature) values ('2026-12-01', 'other')`),
-    ).rejects.toThrow();
+    expect(
+      await rejection(h, sql`insert into ai_usage (month, feature) values ('2026-12-01', 'translate')`),
+    ).toMatchObject({ code: '23505', constraint: 'ai_usage_month_feature_pk' });
+    expect(
+      await rejection(h, sql`insert into ai_usage (month, feature) values ('2026-12-01', 'other')`),
+    ).toMatchObject({ code: '23514', constraint: 'ai_usage_feature' });
   });
 
   it('adds ai_settings and ai_calls with their checks and the indexes of the dashboard', async () => {
     await h.db.execute(
       sql`insert into ai_settings (feature, model) values ('translate', 'claude-sonnet-5-5')`,
     );
-    await expect(h.db.execute(sql`insert into ai_settings (feature) values ('other')`)).rejects.toThrow();
+    expect(await rejection(h, sql`insert into ai_settings (feature) values ('other')`)).toMatchObject({
+      code: '23514',
+      constraint: 'ai_settings_feature',
+    });
     await h.db.execute(
       sql`insert into ai_calls (at, feature, model, effort, outcome) values (now(), 'translate', 'claude-haiku-5-5', 'low', 'ok')`,
     );
-    await expect(
-      h.db.execute(
+    expect(
+      await rejection(
+        h,
         sql`insert into ai_calls (at, feature, model, effort, outcome) values (now(), 'translate', 'm', 'low', 'nope')`,
       ),
-    ).rejects.toThrow();
+    ).toMatchObject({ code: '23514', constraint: 'ai_calls_outcome' });
+    expect(
+      await rejection(
+        h,
+        sql`insert into ai_calls (at, feature, model, effort, outcome, identity_id)
+          values (now(), 'translate', 'm', 'low', 'ok', gen_random_uuid())`,
+      ),
+    ).toMatchObject({ code: '23503', constraint: 'ai_calls_identity_id_identities_id_fk' });
     expect(
       await rows(h, sql`select cost_usd::text, details, duration_ms, identity_id from ai_calls`),
     ).toEqual([{ cost_usd: '0.000000', details: {}, duration_ms: null, identity_id: null }]);
@@ -184,5 +207,20 @@ describe('migration ai_settings_usage, on the data of an installation that trans
       { message_id: 'm1', text: 'Ciao' },
     ]);
     expect(await rows(h, sql`select count(*)::int as n from translation_requests`)).toEqual([{ n: 1 }]);
+  });
+
+  it('adds the next translation of the month to its migrated row', async () => {
+    const row = await new TranslateRepo(h.db).addUsage('2026-12-01', {
+      inputTokens: 1000,
+      outputTokens: 100,
+      costUsd: 0.000123,
+    });
+    expect(row).toMatchObject({
+      month: '2026-12-01',
+      feature: 'translate',
+      inputTokens: 301000,
+      outputTokens: 40100,
+      costUsd: 0.050124,
+    });
   });
 });
