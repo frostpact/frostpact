@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { bridgeMessages, forumPosts, portalChannels } from '../../../src/core/db/schema.ts';
 import { searchTextOf, type NewForumPost } from '../../../src/modules/bridge/forumPosts.ts';
@@ -7,7 +7,12 @@ import { openTestDb, truncateAll } from '../helpers/db.ts';
 
 const handle = openTestDb();
 const { db } = handle;
-afterAll(() => handle.close());
+// A second connection pool: the transaction that holds a lock while the repo (on the first) waits for it.
+const other = openTestDb();
+afterAll(async () => {
+  await other.close();
+  await handle.close();
+});
 beforeEach(() => truncateAll(db));
 
 const FORUM = '310000000000000001';
@@ -116,5 +121,60 @@ describe('ForumPostRepo', () => {
     expect([...(await repo.forumPosts.idleIds())].sort()).toEqual(['1002', '1003']);
     await repo.forumPosts.setHistoryLoaded('1002');
     expect([...(await repo.forumPosts.idleIds())]).toEqual(['1003']);
+  });
+
+  describe('the locks between linking a post and unlinking its forum', () => {
+    /** Until a statement of another connection waits for a lock (bounded: no fixed sleep). */
+    const untilBlocked = async () => {
+      for (let i = 0; i < 200; i++) {
+        const res = await db.execute<{ n: number }>(
+          sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+        );
+        if ((res.rows[0]?.n ?? 0) > 0) return;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      throw new Error('no statement is waiting for a lock');
+    };
+
+    it('an unlink that finds a post being linked waits for it and takes it too', async () => {
+      await linkForum();
+      let unlink: Promise<string[]> | undefined;
+      await other.db.transaction(async (tx) => {
+        // The post being linked holds the row of its forum (shared) until it commits.
+        await tx
+          .select({ id: portalChannels.channelId })
+          .from(portalChannels)
+          .where(eq(portalChannels.channelId, FORUM))
+          .for('share');
+        unlink = repo.deleteForum(FORUM);
+        // Swallowed here, awaited below: a rejection must not go unhandled while the transaction runs.
+        unlink.catch(() => undefined);
+        await untilBlocked();
+        await tx.insert(portalChannels).values(place('1001'));
+        await tx.insert(forumPosts).values({ ...postOf('Bear Trap'), threadId: '1001' });
+      });
+      expect(await unlink).toEqual(['1001']);
+      expect(await db.select().from(portalChannels)).toEqual([]);
+      expect(await db.select().from(forumPosts)).toEqual([]);
+    });
+
+    it('a post that finds its forum being unlinked waits and finds nowhere to go', async () => {
+      await linkForum();
+      let linking: Promise<boolean> | undefined;
+      await other.db.transaction(async (tx) => {
+        await tx
+          .select({ id: portalChannels.channelId })
+          .from(portalChannels)
+          .where(eq(portalChannels.channelId, FORUM))
+          .for('update');
+        await tx.delete(portalChannels).where(eq(portalChannels.channelId, FORUM));
+        linking = repo.forumPosts.insert(place('1001'), postOf('Bear Trap'));
+        linking.catch(() => undefined);
+        await untilBlocked();
+      });
+      expect(await linking).toBe(false);
+      expect(await db.select().from(portalChannels)).toEqual([]);
+      expect(await db.select().from(forumPosts)).toEqual([]);
+    });
   });
 });
