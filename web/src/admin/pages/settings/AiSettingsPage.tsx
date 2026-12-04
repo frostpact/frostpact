@@ -4,7 +4,8 @@
  * seconds. The rules (the models, the efforts of a model, the ranges) are the server's: its answer says what to fix.
  */
 import { useState } from 'react';
-import { RotateCcw, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChartColumn, RotateCcw, Sparkles } from 'lucide-react';
 import type { AiFeatureSettingsView, AiModelView } from '@api/admin';
 import { useSaveAiSettings } from '@admin/api/mutations';
 import { useAiSettings } from '@admin/api/queries';
@@ -35,6 +36,12 @@ export default function AiSettingsPage() {
       <PageHeader
         title="AI settings"
         breadcrumb={[{ label: 'Settings', to: '/settings' }, { label: 'AI' }]}
+        actions={
+          <Link to="/ai-usage" className="btn-outline">
+            <ChartColumn className="h-4 w-4" aria-hidden />
+            AI usage
+          </Link>
+        }
         subtitle="The model, the effort, the monthly budget and the hourly limit of each AI feature. A value saved here wins over the environment."
       />
       {query.isPending ? (

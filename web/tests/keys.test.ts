@@ -13,6 +13,10 @@ describe('query keys', () => {
     expect(keys.memberPortal('123')).toEqual(['member', '123', 'portal']);
     expect(keys.portalChannels()).toEqual(['portal-channels']);
     expect(keys.aiSettings()).toEqual(['ai-settings']);
+    expect(keys.aiUsage({ from: '2026-11-01', to: '2026-11-30' })).toEqual([
+      'ai-usage',
+      { from: '2026-11-01', to: '2026-11-30' },
+    ]);
     expect(keys.requests(null)).toEqual(['requests', null]);
     expect(keys.diplomats()).toEqual(['diplomats']);
     expect(keys.discordUsers('fr')).toEqual(['discord-users', 'fr']);

@@ -4,6 +4,8 @@ import type { ActivityPage } from '@api/admin';
 import { keys } from '@admin/api/keys';
 import {
   activityPath,
+  aiUsageExportPath,
+  aiUsagePath,
   attendanceExportPath,
   giftCodesMoving,
   membersExportPath,
@@ -27,6 +29,15 @@ describe('the paths of the reads', () => {
     expect(membersExportPath({})).toBe('/api/admin/exports/members.csv');
     expect(attendanceExportPath({ event: '7', period: '8w', rank: 'staff' })).toBe(
       '/api/admin/exports/attendance.csv?event=7&period=8w&rank=staff',
+    );
+  });
+
+  it('give AI usage and its CSV the days and the feature, in a fixed order', () => {
+    expect(aiUsagePath({ from: '2026-11-01', to: '2026-11-30', feature: 'translate' })).toBe(
+      '/api/admin/ai/usage?from=2026-11-01&to=2026-11-30&feature=translate',
+    );
+    expect(aiUsageExportPath({ from: '2026-11-01', to: '2026-11-30' })).toBe(
+      '/api/admin/ai/usage.csv?from=2026-11-01&to=2026-11-30',
     );
   });
 

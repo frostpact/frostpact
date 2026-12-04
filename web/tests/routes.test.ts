@@ -103,6 +103,8 @@ describe('isOpen on the routes of the Admins only', () => {
     expect(isOpen('/settings/ai', { role: 'admin', modules: { ...on, ai: true } })).toBe(true);
     expect(isOpen('/settings/ai', { role: 'admin', modules: { ...on, ai: false } })).toBe(false);
     expect(isOpen('/settings/ai', { role: 'R5', modules: { ...on, ai: true } })).toBe(false);
+    expect(isOpen('/ai-usage', { role: 'admin', modules: { ...on, ai: true } })).toBe(true);
+    expect(isOpen('/ai-usage', { role: 'R4', modules: { ...on, ai: true } })).toBe(false);
   });
 
   it('closes every route marked adminOnly to an R4 and opens the same pages to an Admin', () => {

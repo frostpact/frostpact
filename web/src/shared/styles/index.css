@@ -30,6 +30,26 @@
   --ink-faint: 128 143 160;
   --color-line: rgb(30 46 64);
 }
+/*
+ * The colours of the charts (AI usage): slots 1-4 of the reference palette of the dataviz method, in this order, checked
+ * for colour vision deficiencies on the surfaces of both themes (adjacent pairs). In the light theme slots 3 and 4 stay
+ * under 3:1 on white: every chart has a legend and a table of its data. The status colours of the budget meter go with an
+ * icon and a text. Text never takes these colours.
+ */
+:root {
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --status-warning: #fab219;
+  --status-critical: #d03b3b;
+}
+:root[data-theme='dark'] {
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --chart-4: #c98500;
+}
 /* Frost: dark theme, the navy of the brand becomes light as a text colour or a soft background (components must NOT use dark: variants) */
 :root[data-theme='dark'] .text-primary {
   color: #e6edf5;

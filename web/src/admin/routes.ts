@@ -43,6 +43,7 @@ export const ROUTES: RouteDef[] = [
   },
   { path: '/alliances', title: 'Alliances', adminOnly: true, nav: true },
   { path: '/portal-channels', title: 'Portal channels', adminOnly: true, nav: true, module: 'chat' },
+  { path: '/ai-usage', title: 'AI usage', adminOnly: true, nav: true, module: 'ai' },
   { path: '/activity', title: 'Activity', adminOnly: false, nav: true },
   { path: '/settings', title: 'Settings', adminOnly: false, nav: true },
   { path: '/settings/ai', title: 'AI settings', adminOnly: true, nav: false, module: 'ai' },
