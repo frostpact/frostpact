@@ -197,6 +197,22 @@ export class BridgeRepo {
     return row?.id ?? null;
   }
 
+  /** The forum #suggestions of /setup, which its own module shows in the portal; null before /setup. */
+  async suggestionsForumId(): Promise<string | null> {
+    const [row] = await this.db
+      .select({ id: managedObjects.discordId })
+      .from(managedObjects)
+      .where(
+        and(
+          eq(managedObjects.kind, 'channel'),
+          eq(managedObjects.key, 'suggestions'),
+          isNull(managedObjects.allianceId),
+        ),
+      )
+      .limit(1);
+    return row?.id ?? null;
+  }
+
   /**
    * The post of a closed suggestion (Rejected, Done) is locked: nobody writes there from the portal. A
    * thread no suggestion holds counts as closed too: no writing where the portal cannot tell.
@@ -250,6 +266,13 @@ export class BridgeRepo {
     previousWebhookId: string,
   ): Promise<boolean> {
     return this.db.transaction(async (tx) => {
+      // The owner first, in its own statement, as deleteForum does: the order is always the forum, then its posts.
+      const owner = await tx
+        .select({ id: portalChannels.channelId })
+        .from(portalChannels)
+        .where(and(eq(portalChannels.channelId, ownerId), eq(portalChannels.webhookId, previousWebhookId)))
+        .for('update');
+      if (owner.length === 0) return false;
       const rows = await tx
         .select({ id: portalChannels.channelId })
         .from(portalChannels)
@@ -260,7 +283,6 @@ export class BridgeRepo {
           ),
         )
         .for('update');
-      if (!rows.some((r) => r.id === ownerId)) return false;
       for (const { id } of rows) {
         await tx
           .update(portalChannels)

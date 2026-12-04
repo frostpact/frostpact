@@ -11,8 +11,8 @@ import { actionResult } from './result.ts';
 import type { AdminServices } from './services.ts';
 
 /**
- * The channels of the server that can be in the portal chat, and the link of one; the
- * Admins only. The routes are 404 while the bridge module is off.
+ * The channels and forums of the server that can be in the portal chat, and the link of one; the Admins only.
+ * The routes are 404 while the bridge module is off.
  */
 export function mountPortalChannelsRoutes(app: Hono<AdminEnv>, s: AdminServices): void {
   const { deps } = s;
@@ -47,7 +47,9 @@ export function mountPortalChannelsRoutes(app: Hono<AdminEnv>, s: AdminServices)
         const message =
           result.kind === 'already'
             ? bridgeStrings.alreadyLinked(channelId)
-            : bridgeStrings.linked(channelId, result.loaded);
+            : result.kind === 'forum'
+              ? bridgeStrings.forumLinked(channelId, result.posts)
+              : bridgeStrings.linked(channelId, result.loaded);
         return c.json(await actionResult(s, message, result.kind === 'linked' ? result.notes : [], name));
       }
       const { unlinked, notes } = await chat.links.unlink(actor, channelId);

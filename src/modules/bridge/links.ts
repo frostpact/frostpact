@@ -6,27 +6,51 @@ import {
   MissingPermissionsError,
   TooManyWebhooksError,
 } from '../../core/gateway/errors.ts';
-import type { PermissionView, ViewChannel, ViewChannelType, WebhookRef } from '../../core/gateway/types.ts';
+import type {
+  PermissionView,
+  PostInfo,
+  ViewChannel,
+  ViewChannelType,
+  WebhookRef,
+} from '../../core/gateway/types.ts';
 import type { IdentityId } from '../../core/identity/types.ts';
 import type { Actor } from '../../core/permissions.ts';
 import { SecretBoxError } from '../../core/secretBox.ts';
 import { coreStrings } from '../../core/strings.ts';
 import type { BridgeDeps } from './deps.ts';
 import type { BridgeInbox } from './inbox.ts';
-import { isForumRow, isThread } from './kinds.ts';
+import { listForumPosts } from './forumListing.ts';
+import { searchTextOf, type NewForumPost } from './forumPosts.ts';
+import { isAdminLinked, isForumPost, isForumRow, isThread } from './kinds.ts';
 import type { LinkedChannels } from './linked.ts';
+import { forumEvent } from './live.ts';
 import type { BridgeRepo, PortalChannelRow } from './repo.ts';
 import { bridgeStrings, webhookName } from './strings.ts';
 import type { WebhookVault } from './vault.ts';
 
 /** How far before the link the recovery of an empty channel starts: a clock a little ahead must not skip messages. */
 const CLOCK_MARGIN_MS = 10_000;
-const LINKABLE: ReadonlySet<ViewChannelType> = new Set(['text', 'announcement']);
+const LINKABLE: ReadonlySet<ViewChannelType> = new Set(['text', 'announcement', 'forum', 'media']);
+/** A forum or a media channel: linked with its posts. */
+const FORUMS: ReadonlySet<ViewChannelType> = new Set(['forum', 'media']);
 
-export type LinkResult = { kind: 'linked'; loaded: number; notes: string[] } | { kind: 'already' };
+export type LinkResult =
+  | { kind: 'linked'; loaded: number; notes: string[] }
+  | { kind: 'forum'; posts: number }
+  | { kind: 'already' };
 export type PlaceLink = 'linked' | 'already' | 'failed';
 /** After a link that failed, the next try waits this long. */
 export const LINK_RETRY_MS = 5 * 60_000;
+
+/** The posts of a forum loading in the background after its link. */
+interface ForumLoad {
+  done: number;
+  total: number;
+  failed: number;
+  /** Set by an unlink: the load ends after the post on its way. */
+  cancelled: boolean;
+  finished: Promise<void>;
+}
 
 export interface LinksDeps {
   deps: BridgeDeps;
@@ -58,6 +82,10 @@ export class ChannelLinks {
   private stopping = false;
   /** The link of the open tickets on its way, for stop() to wait. */
   private openTickets: Promise<number> | null = null;
+  /** One load of the history at a time for each post. */
+  private readonly histories = new Map<string, Promise<boolean>>();
+  /** The posts of a forum loading in the background, by forum. */
+  private readonly forumLoads = new Map<string, ForumLoad>();
 
   constructor(d: LinksDeps) {
     this.deps = d.deps;
@@ -105,6 +133,9 @@ export class ChannelLinks {
     const channel = view.channels.get(channelId);
     if (!channel) throw new UserFacingError(bridgeStrings.channelNotFound);
     if (!LINKABLE.has(channel.type)) throw new UserFacingError(bridgeStrings.notTextChannel);
+    // #suggestions is in the portal through its own page (votes, statuses), never as a forum of the Chat.
+    if (FORUMS.has(channel.type) && channelId === (await this.repo.suggestionsForumId()))
+      throw new UserFacingError(bridgeStrings.suggestionsForum);
     if ((await this.ticketChannels(view, [channelId])).size > 0)
       throw new UserFacingError(bridgeStrings.ticketChannel);
     if (await this.repo.channel(channelId)) return { kind: 'already' };
@@ -119,6 +150,7 @@ export class ChannelLinks {
         throw new UserFacingError(bridgeStrings.needsManageWebhooks);
       throw err;
     }
+    if (FORUMS.has(channel.type)) return this.linkForum(actor, channelId, hook);
     const { inserted, loaded, loadFailed } = await this.attach({
       channelId,
       kind: 'linked',
@@ -160,25 +192,36 @@ export class ChannelLinks {
     /** False for the webhook of a forum, which its threads share. */
     ownsHook: boolean;
     linkedBy: IdentityId | null;
+    /** When the place counts as linked; left out, now (never before the webhook was made). */
+    linkedAt?: Date;
+    /** What is saved now: the newest 100 messages (default), or the first one only (an archived post). */
+    history?: 'latest' | 'first';
+    /** The row of forum_posts of a post, written in one transaction with its place. */
+    post?: NewForumPost;
   }): Promise<{ inserted: boolean; loaded: number; loadFailed: boolean }> {
     const { channelId, hook } = input;
     const drop = async () => {
       if (input.ownsHook) await this.deleteOrReport(channelId, hook.id);
     };
+    const place = {
+      channelId,
+      kind: input.kind,
+      parentId: input.parentId,
+      webhookId: hook.id,
+      webhookTokenEnc: this.vault.seal(channelId, hook.token),
+      linkedBy: input.linkedBy,
+      // What the place had before its link counts as older than the link (the card of a ticket and the
+      // history push nothing), also with the clock of the VPS behind Discord's: never before the webhook was made,
+      // on the clock of Discord (its id is a snowflake). For a webhook made before (a forum) the clock of the bot wins.
+      linkedAt:
+        input.linkedAt ?? new Date(Math.max(this.deps.now().getTime(), SnowflakeUtil.timestampFrom(hook.id))),
+    };
     let inserted: boolean;
     try {
-      inserted = await this.repo.insertChannel({
-        channelId,
-        kind: input.kind,
-        parentId: input.parentId,
-        webhookId: hook.id,
-        webhookTokenEnc: this.vault.seal(channelId, hook.token),
-        linkedBy: input.linkedBy,
-        // What the place had before its link counts as older than the link (the card of a ticket and the
-        // history push nothing), also with the clock of the VPS behind Discord's: never before the webhook was made,
-        // on the clock of Discord (its id is a snowflake). For a webhook made before (a forum) the clock of the bot wins.
-        linkedAt: new Date(Math.max(this.deps.now().getTime(), SnowflakeUtil.timestampFrom(hook.id))),
-      });
+      inserted =
+        input.post === undefined
+          ? await this.repo.insertChannel(place)
+          : await this.repo.forumPosts.insert(place, input.post);
     } catch (err) {
       await drop();
       throw err;
@@ -190,7 +233,15 @@ export class ChannelLinks {
     // The history goes into the queue of the place before the place counts as linked: the live events that follow
     // wait behind it and take higher ids than the history.
     const gateway = this.deps.gateway();
-    const loading = this.inbox.load(channelId, () => gateway.latestMessages(channelId, 100));
+    const read =
+      input.history === 'first'
+        ? async () => {
+            // The first message of a post has the id of the post.
+            const first = await gateway.chatMessage(channelId, channelId);
+            return first === null ? [] : [first];
+          }
+        : () => gateway.latestMessages(channelId, 100);
+    const loading = this.inbox.load(channelId, read);
     this.linked.add(channelId, { kind: input.kind, parentId: input.parentId });
     let loaded = 0;
     let loadFailed = false;
@@ -291,6 +342,179 @@ export class ChannelLinks {
   }
 
   /**
+   * A forum or a media channel: its row with the webhook its posts share, the list of its posts (active and archived),
+   * the audit, then its posts in the background. When Discord does not list the posts, nothing stays.
+   */
+  private async linkForum(actor: Actor, forumId: string, hook: WebhookRef): Promise<LinkResult> {
+    let inserted: boolean;
+    try {
+      inserted = await this.repo.insertChannel({
+        channelId: forumId,
+        kind: 'forum',
+        parentId: null,
+        webhookId: hook.id,
+        webhookTokenEnc: this.vault.seal(forumId, hook.token),
+        linkedBy: actor.identityId,
+        linkedAt: this.deps.now(),
+      });
+    } catch (err) {
+      await this.deleteOrReport(forumId, hook.id);
+      throw err;
+    }
+    // Two Admins at once: the second webhook goes away.
+    if (!inserted) {
+      await this.deleteOrReport(forumId, hook.id);
+      return { kind: 'already' };
+    }
+    this.linked.add(forumId, { kind: 'forum', parentId: null });
+    let posts: PostInfo[];
+    try {
+      posts = await listForumPosts(this.deps.gateway(), forumId, null);
+    } catch (err) {
+      this.deps.logger.warn({ err, forumId }, 'portal forums: could not list the posts of a forum');
+      await this.repo.deleteForum(forumId);
+      this.linked.delete(forumId);
+      await this.deleteOrReport(forumId, hook.id);
+      throw new UserFacingError(bridgeStrings.forumListFailed);
+    }
+    await this.deps.audit.record({
+      actorId: actor.identityId,
+      action: 'portal.channel.link',
+      target: `<#${forumId}>`,
+      details: { forum: true, posts: posts.length },
+      allianceId: null,
+    });
+    this.loadPosts(forumId, posts);
+    return { kind: 'forum', posts: posts.length };
+  }
+
+  /** The posts of a forum just linked, after the answer to the panel: see loadEveryPost. */
+  private loadPosts(forumId: string, posts: readonly PostInfo[]): void {
+    const load: ForumLoad = {
+      done: 0,
+      total: posts.length,
+      failed: 0,
+      cancelled: false,
+      finished: Promise.resolve(),
+    };
+    this.forumLoads.set(forumId, load);
+    load.finished = this.loadEveryPost(forumId, posts, load).finally(() => {
+      if (this.forumLoads.get(forumId) === load) this.forumLoads.delete(forumId);
+    });
+  }
+
+  /**
+   * One post at a time, the newest first. One that fails stays out (the reading of the forums takes it again) and is
+   * counted for the note of #bot-log at the end. An unlink, or the stop of the bot, ends it after the post on its way.
+   */
+  private async loadEveryPost(forumId: string, posts: readonly PostInfo[], load: ForumLoad): Promise<void> {
+    const newest = [...posts].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    for (const post of newest) {
+      if (this.stopping || load.cancelled) return;
+      try {
+        if ((await this.linkPost(forumId, post)) === 'failed') load.failed++;
+      } catch (err) {
+        load.failed++;
+        this.deps.logger.warn({ err, forumId, postId: post.id }, 'portal forums: could not link a post');
+      }
+      load.done++;
+    }
+    if (load.failed === 0) return;
+    try {
+      await this.deps.audit.notify(bridgeStrings.postsNotLoaded(forumId, load.total, load.failed));
+    } catch (err) {
+      this.deps.logger.warn({ err, forumId }, 'portal chat: could not post the note');
+    }
+  }
+
+  /**
+   * A post of a linked forum in the portal: its place, with the webhook of the forum, and its row of forum_posts in one
+   * transaction, then what it shows now. An active post: the bot joins it (D9) and its newest 100 messages are saved; an
+   * archived one keeps its first message only until its page is opened or it comes back (loadHistory). `fresh`: a post
+   * made just now (ThreadCreate): its first message is newer than its link, so its mentions push. 'failed': the forum is
+   * not in the portal (any more) or has no webhook; 'already': the post was linked meanwhile.
+   */
+  linkPost(forumId: string, info: PostInfo, opts: { fresh?: boolean } = {}): Promise<PlaceLink> {
+    return this.once(this.linking, info.id, async () => {
+      if (await this.repo.channel(info.id)) return 'already';
+      const forum = await this.repo.channel(forumId);
+      if (forum?.kind !== 'forum' || forum.parentId !== null) return 'failed';
+      const hook = await this.forumHook(forumId);
+      if (hook === null) return 'failed';
+      if (!info.archived) await this.deps.gateway().joinThread(info.id);
+      const owner = info.ownerId === null ? null : await this.deps.identities.byDiscord(info.ownerId);
+      const { inserted, loadFailed } = await this.attach({
+        channelId: info.id,
+        kind: 'forum',
+        parentId: forumId,
+        hook,
+        ownsHook: false,
+        linkedBy: null,
+        ...(opts.fresh ? { linkedAt: new Date(info.createdAt.getTime() - 1) } : {}),
+        history: info.archived ? 'first' : 'latest',
+        post: {
+          forumId,
+          title: info.title,
+          ownerDiscordId: info.ownerId,
+          ownerIdentityId: owner,
+          createdAt: info.createdAt,
+          archivedAt: info.archivedAt,
+          pinned: info.pinned,
+          archived: info.archived,
+          locked: info.locked,
+          tagIds: info.tagIds,
+          historyLoaded: false,
+          searchText: searchTextOf(info.title, ''),
+        },
+      });
+      if (!inserted) return 'already';
+      if (!info.archived && !loadFailed) await this.repo.forumPosts.setHistoryLoaded(info.id);
+      await this.repo.forumPosts.refreshSearch(info.id);
+      this.deps.live.publish(forumEvent(forumId));
+      return 'linked';
+    });
+  }
+
+  /**
+   * The newest 100 messages of a post that has its first one only: when its page is opened or it comes back. True when
+   * they are saved (or were already); false when Discord did not give them (the page says so and offers a retry).
+   */
+  loadHistory(threadId: string): Promise<boolean> {
+    return this.once(this.histories, threadId, async () => {
+      const post = await this.repo.forumPosts.get(threadId);
+      if (!post) return false;
+      if (post.historyLoaded) return true;
+      try {
+        await this.inbox.load(threadId, () => this.deps.gateway().latestMessages(threadId, 100));
+      } catch (err) {
+        this.deps.logger.warn({ err, threadId }, 'portal forums: could not load the messages of a post');
+        return false;
+      }
+      await this.repo.forumPosts.setHistoryLoaded(threadId);
+      return true;
+    });
+  }
+
+  /** How far the background load of a forum is (Portal channels shows it); null when none is running. */
+  forumProgress(forumId: string): { done: number; total: number } | null {
+    const load = this.forumLoads.get(forumId);
+    return load ? { done: load.done, total: load.total } : null;
+  }
+
+  /** Every background load of the posts of a forum has ended (the tests, the end-to-end seed, the stop of the bot). */
+  async idle(): Promise<void> {
+    await Promise.all([...this.forumLoads.values()].map((load) => load.finished));
+  }
+
+  /** The load of a forum stops after the post on its way; `wait`: until it has. */
+  private async stopLoad(forumId: string, wait: boolean): Promise<void> {
+    const load = this.forumLoads.get(forumId);
+    if (!load) return;
+    load.cancelled = true;
+    if (wait) await load.finished;
+  }
+
+  /**
    * The webhook of a forum from its row, or made now (one per forum): with the row, or in place of one whose
    * token no longer opens. Null when Discord refused it or its row could not be written, and then for LINK_RETRY_MS: a
    * page opened again and again asks nothing. The outbox calls recreateWebhook itself and never waits here.
@@ -314,7 +538,7 @@ export class ChannelLinks {
           this.failedAt.delete(forumId);
           return renewed;
         } catch (err) {
-          this.deps.logger.warn({ err, forumId }, 'portal suggestions: no new webhook for the forum');
+          this.deps.logger.warn({ err, forumId }, 'portal forums: no new webhook for the forum');
           this.failedAt.set(forumId, now);
           return null;
         }
@@ -325,7 +549,7 @@ export class ChannelLinks {
           .gateway()
           .createWebhook(forumId, webhookName(this.deps.brand), await this.deps.avatar());
       } catch (err) {
-        this.deps.logger.warn({ err, forumId }, 'portal suggestions: no webhook for the forum');
+        this.deps.logger.warn({ err, forumId }, 'portal forums: no webhook for the forum');
         this.failedAt.set(forumId, now);
         return null;
       }
@@ -341,10 +565,7 @@ export class ChannelLinks {
           linkedAt: this.deps.now(),
         });
       } catch (err) {
-        this.deps.logger.warn(
-          { err, forumId },
-          'portal suggestions: could not keep the webhook of the forum',
-        );
+        this.deps.logger.warn({ err, forumId }, 'portal forums: could not keep the webhook of the forum');
         await this.deleteOrReport(forumId, hook.id);
         this.failedAt.set(forumId, now);
         return null;
@@ -402,28 +623,40 @@ export class ChannelLinks {
     return linked;
   }
 
-  /** At the stop of the bot: no ticket is linked after this one, and the one on its way ends first. */
+  /** At the stop of the bot: no ticket and no post is linked after the one on its way, which ends first. */
   async stop(): Promise<void> {
     this.stopping = true;
-    await this.openTickets?.catch(() => undefined);
+    await Promise.all([this.openTickets?.catch(() => undefined), this.idle()]);
   }
 
-  /** Admins only. The messages, reads, mutes, uploads and cache rows of the channel go with the row (cascades). */
+  /**
+   * Admins only: a channel of the chat, or a forum with its posts (its load stops first). The messages, reads, mutes,
+   * uploads and cache rows of each place go with its row (cascades).
+   */
   async unlink(actor: Actor, channelId: string): Promise<{ unlinked: boolean; notes: string[] }> {
     if (!actor.isAdmin) throw new UserFacingError(coreStrings.noPermission);
     const link = await this.repo.channel(channelId);
-    if (link?.kind !== 'linked') return { unlinked: false, notes: [] };
+    if (link === null || !isAdminLinked(link)) return { unlinked: false, notes: [] };
+    const forum = link.kind === 'forum';
+    if (forum) await this.stopLoad(channelId, true);
     const notes: string[] = [];
     // false: the webhook was already deleted by hand, which is what we wanted.
     if (!(await this.deleteOrReport(channelId, link.webhookId)))
       notes.push(bridgeStrings.webhookNotDeleted(this.deps.brand));
-    await this.repo.deleteChannel(channelId);
+    let posts = 0;
+    if (forum) {
+      const ids = await this.repo.deleteForum(channelId);
+      for (const id of ids) this.linked.delete(id);
+      posts = ids.length;
+    } else {
+      await this.repo.deleteChannel(channelId);
+    }
     this.linked.delete(channelId);
     await this.deps.audit.record({
       actorId: actor.identityId,
       action: 'portal.channel.unlink',
       target: `<#${channelId}>`,
-      details: { webhookDeleted: notes.length === 0 },
+      details: forum ? { webhookDeleted: notes.length === 0, posts } : { webhookDeleted: notes.length === 0 },
       allianceId: null,
     });
     return { unlinked: true, notes };
@@ -510,10 +743,10 @@ export class ChannelLinks {
     }
     const places = (await this.repo.allChannels()).filter((c) => !isThread(c));
     const gone = places.filter((c) => !view.channels.has(c.channelId));
-    // The share counts the channels of the chat only: the tickets come and go (those deleted while the bot was off
-    // would stop the drop at every start), and many open tickets would hide a partial cache.
-    const chat = places.filter((c) => c.kind === 'linked');
-    const chatGone = gone.filter((c) => c.kind === 'linked');
+    // The share counts what an Admin linked (channels of the chat and forums) only: the tickets come and go (those
+    // deleted while the bot was off would stop the drop at every start), and many open tickets would hide a partial cache.
+    const chat = places.filter((c) => isAdminLinked(c));
+    const chatGone = gone.filter((c) => isAdminLinked(c));
     if (chat.length >= 2 && chatGone.length * 2 > chat.length) {
       this.deps.logger.warn(
         { missing: chatGone.length, linked: chat.length },
@@ -534,15 +767,17 @@ export class ChannelLinks {
       this.linked.delete(channelId);
       return;
     }
-    // A forum takes its posts with it, in one transaction.
+    // A forum takes its posts with it, in one transaction; a load of its posts still running stops.
     if (isForumRow(link)) {
+      await this.stopLoad(channelId, false);
       for (const id of await this.repo.deleteForum(channelId)) this.linked.delete(id);
     } else {
       await this.repo.deleteChannel(channelId);
     }
     this.linked.delete(channelId);
+    if (isForumPost(link)) this.deps.live.publish(forumEvent(link.parentId));
     // A ticket closes every day and a post can go: no note, no audit.
-    if (link.kind !== 'linked') return;
+    if (!isAdminLinked(link)) return;
     await this.deps.audit.notify(bridgeStrings.channelDeleted(channelId));
     await this.deps.audit.record(
       {

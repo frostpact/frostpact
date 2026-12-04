@@ -34,7 +34,13 @@ export interface NoticeLiveEvent {
   notificationId: number;
 }
 
-export type LiveEvent = AuditLiveEvent | ChatLiveEvent | NoticeLiveEvent;
+/** The posts of a linked forum, or its settings, changed: the portal reads the forum again. No content travels. */
+export interface ForumLiveEvent {
+  kind: 'forum';
+  forumId: string;
+}
+
+export type LiveEvent = AuditLiveEvent | ChatLiveEvent | NoticeLiveEvent | ForumLiveEvent;
 export type LiveListener = (event: LiveEvent) => void;
 
 /** An in-process, synchronous bus without persistence: the audit log publishes, SSE listens. */
@@ -56,7 +62,14 @@ export class LiveBus {
           {
             err,
             kind: event.kind,
-            action: event.kind === 'audit' ? event.action : event.kind === 'chat' ? event.type : 'notice',
+            action:
+              event.kind === 'audit'
+                ? event.action
+                : event.kind === 'chat'
+                  ? event.type
+                  : event.kind === 'forum'
+                    ? 'forum'
+                    : 'notice',
           },
           'live listener failed',
         );

@@ -10,8 +10,14 @@ export const bridgeStrings = {
   catchUpTruncated: (channelId: string, max: number) =>
     `⚠️ More than ${max} messages were written in <#${channelId}> while the bot was offline: the portal misses the oldest of them.`,
   needsManageWebhooks: 'The bot needs Manage Webhooks in this channel.',
-  notTextChannel: 'Only text and announcement channels can be in the portal.',
+  notTextChannel: 'Only text, announcement, forum and media channels can be in the portal.',
   channelNotFound: 'Channel not found.',
+  suggestionsForum: 'The forum of the suggestions is already in the portal, on the Suggestions page.',
+  forumListFailed: "Discord didn't give the posts of this forum. Try again in a minute.",
+  forumLinked: (channelId: string, posts: number) =>
+    `Linked to the portal: <#${channelId}>, ${posts} ${posts === 1 ? 'post' : 'posts'}. They load in the background.`,
+  postsNotLoaded: (forumId: string, total: number, failed: number) =>
+    `⚠️ <#${forumId}>: ${total} posts, ${failed} not loaded. The next reading of the forums tries them again.`,
   ticketChannel:
     "Ticket channels can't be linked to the chat: every ticket joins the portal by itself, on the Tickets page.",
   tooManyWebhooks:

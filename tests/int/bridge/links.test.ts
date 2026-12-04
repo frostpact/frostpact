@@ -185,14 +185,15 @@ describe('ChannelLinks.link', () => {
     expect(await db.select().from(portalChannels)).toHaveLength(0);
   });
 
-  it('refuses voice channels, categories and forums; takes announcement channels', async () => {
+  it('refuses voice channels and categories, and #suggestions with its own text; takes announcement channels', async () => {
     const { e, actorOf, byType, byName, chat } = await setup();
     const root = await actorOf('root');
-    for (const id of [byType('voice'), byType('category'), byName('suggestions')]) {
-      await expect(e.bridge.links.link(root, id)).rejects.toThrow(
-        'Only text and announcement channels can be in the portal.',
-      );
+    for (const id of [byType('voice'), byType('category')]) {
+      await expect(e.bridge.links.link(root, id)).rejects.toThrow(bridgeStrings.notTextChannel);
     }
+    await expect(e.bridge.links.link(root, byName('suggestions'))).rejects.toThrow(
+      bridgeStrings.suggestionsForum,
+    );
     expect(await db.select().from(portalChannels)).toHaveLength(0);
     e.gw.announcements.add(chat);
     expect((await e.bridge.links.link(root, chat)).kind).toBe('linked');
