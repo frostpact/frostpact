@@ -17,6 +17,8 @@ import type {
   GiftCodeList,
   GiftCodeStatus,
   AiSettingsInfo,
+  AiUsageQuery,
+  AiUsageReport,
   Me,
   MemberDetail,
   MemberPortal,
@@ -193,6 +195,22 @@ export const activityPath = (params: ActivityQuery) =>
     { ...params, limit: params.limit === undefined ? undefined : String(params.limit) },
     ['group', 'actor', 'q', 'before', 'limit'],
   );
+
+/** AI usage of a period: the days and the feature, in a fixed order. */
+export const aiUsagePath = (q: AiUsageQuery) =>
+  withQuery('/api/admin/ai/usage', { ...q }, ['from', 'to', 'feature']);
+/** The calls of the same period as CSV (the browser downloads it). */
+export const aiUsageExportPath = (q: AiUsageQuery) =>
+  withQuery('/api/admin/ai/usage.csv', { ...q }, ['from', 'to', 'feature']);
+
+/** AI usage; the previous period stays on screen while another one loads. */
+export function useAiUsage(q: AiUsageQuery) {
+  return useQuery({
+    queryKey: keys.aiUsage(q),
+    queryFn: ({ signal }) => apiFetch<AiUsageReport>(aiUsagePath(q), { signal }),
+    placeholderData: keepPreviousData,
+  });
+}
 
 /** The events in scope and the state events; the cards keep their place while a filter is read. */
 export function useEvents(params: EventsQuery) {

@@ -1,5 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
-import type { ActivityQuery, AttendanceQuery, EventsQuery, MembersQuery, QueryGroup } from '@api/admin';
+import type {
+  ActivityQuery,
+  AiUsageQuery,
+  AttendanceQuery,
+  EventsQuery,
+  MembersQuery,
+  QueryGroup,
+} from '@api/admin';
 
 /**
  * The query keys of the staff area: the first element is the group that a stream event or a
@@ -31,6 +38,7 @@ export const keys = {
   settings: () => ['settings'] as const,
   portalChannels: () => ['portal-channels'] as const,
   aiSettings: () => ['ai-settings'] as const,
+  aiUsage: (q: AiUsageQuery) => ['ai-usage', q] as const,
 } satisfies Record<string, (...args: never[]) => readonly [QueryGroup, ...unknown[]]>;
 
 /** Marks stale every query of the groups; the ones on screen are read again at once. */

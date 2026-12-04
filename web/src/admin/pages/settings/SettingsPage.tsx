@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, Clock, Gift, LogOut, Sparkles, Users } from 'lucide-react';
+import { CalendarDays, ChartColumn, Clock, Gift, LogOut, Sparkles, Users } from 'lucide-react';
 import { useSignOut } from '@admin/api/mutations';
 import { useSettings } from '@admin/api/queries';
 import { AllianceTag } from '@admin/domain';
@@ -105,12 +105,16 @@ export default function SettingsPage() {
           {me.role === 'admin' && me.modules.ai && (
             <Card
               title="AI"
-              subtitle="The model, the effort, the budget and the hourly limit of the AI features."
+              subtitle="The model, the effort, the budget and the hourly limit of the AI features, and what they cost."
             >
               <div className="flex flex-wrap gap-2">
                 <Link to="/settings/ai" className="btn-outline btn-sm">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden />
                   AI settings
+                </Link>
+                <Link to="/ai-usage" className="btn-ghost btn-sm">
+                  <ChartColumn className="h-3.5 w-3.5" aria-hidden />
+                  AI usage
                 </Link>
               </div>
             </Card>

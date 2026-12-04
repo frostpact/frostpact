@@ -15,6 +15,7 @@ import {
   ScrollText,
   Settings,
   Shield,
+  Sparkles,
   UserPlus,
   Users,
   X,
@@ -54,6 +55,7 @@ const ADMIN: NavEntry[] = [
   { to: '/donations', label: 'Donations', icon: HandCoins },
   { to: '/alliances', label: 'Alliances', icon: Shield },
   { to: '/portal-channels', label: 'Portal channels', icon: MessagesSquare },
+  { to: '/ai-usage', label: 'AI usage', icon: Sparkles },
 ];
 const MORE: NavEntry[] = [
   { to: '/activity', label: 'Activity', icon: ScrollText },
