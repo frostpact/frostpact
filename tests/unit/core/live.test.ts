@@ -11,6 +11,20 @@ import {
 const event: AuditLiveEvent = { kind: 'audit', action: 'member.rank', allianceId: null };
 
 describe('LiveBus', () => {
+  it('names a forum event in the warning of a listener that throws', () => {
+    const logger = pino({ level: 'silent' });
+    const warn = vi.spyOn(logger, 'warn');
+    const bus = new LiveBus(logger);
+    bus.subscribe(() => {
+      throw new Error('broken tab');
+    });
+    bus.publish({ kind: 'forum', forumId: '1200000000000000001' });
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'forum', action: 'forum' }),
+      'live listener failed',
+    );
+  });
+
   it('delivers each event to every listener until it unsubscribes', () => {
     const bus = new LiveBus(pino({ level: 'silent' }));
     const a = vi.fn();

@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { auditLog, tickets } from '../../../src/core/db/schema.ts';
 import type { ActionResult } from '../../../src/core/web/apiTypes.ts';
@@ -6,7 +6,7 @@ import type { PortalChannelsList } from '../../../src/modules/admin/api/types.ts
 import { bridgeStrings } from '../../../src/modules/bridge/strings.ts';
 import { portalPerson } from '../../helpers/people.ts';
 import { openTestDb, truncateAll } from '../helpers/db.ts';
-import { adminEnv } from '../helpers/adminEnv.ts';
+import { adminEnv, PERSONAS } from '../helpers/adminEnv.ts';
 import { PermissionFlagsBits as P } from 'discord.js';
 
 const handle = openTestDb();
@@ -44,11 +44,18 @@ describe('Portal channels', () => {
     const all = list.groups.flatMap((g) => g.channels);
     const names = new Set(all.map((c) => c.name));
     expect(names.has('elm-chat')).toBe(true);
-    expect(names.has('suggestions')).toBe(false);
+    // #suggestions is listed, switched off: its own page shows it in the portal.
+    expect(all.find((c) => c.name === 'suggestions')).toMatchObject({
+      kind: 'forum',
+      suggestions: true,
+      linked: false,
+      loading: null,
+    });
     for (const c of e.view.channels.values()) {
       if (c.type === 'voice' || c.type === 'category') expect(names.has(c.name)).toBe(false);
     }
-    expect(all.every((c) => !c.linked && c.linkedAt === null && c.botCanLink)).toBe(true);
+    expect(all.every((c) => !c.linked && c.linkedAt === null)).toBe(true);
+    expect(all.filter((c) => !c.suggestions).every((c) => c.botCanLink)).toBe(true);
     expect(all.find((c) => c.name === 'elm-announcements')?.kind).toBe('announcement');
     expect(all.find((c) => c.name === 'elm-chat')?.kind).toBe('text');
     const categories = [...e.view.channels.values()]
@@ -132,7 +139,7 @@ describe('Portal channels', () => {
     if (!voice) throw new Error('no voice channel');
     const v = await e.put(voice.id, root, true);
     expect(v.status).toBe(422);
-    expect((await e.error(v)).message).toBe('Only text and announcement channels can be in the portal.');
+    expect((await e.error(v)).message).toBe(bridgeStrings.notTextChannel);
     const missing = await e.put('999999999999999999', root, true);
     expect(missing.status).toBe(404);
     expect((await e.error(missing)).message).toBe('Channel not found.');
@@ -229,5 +236,62 @@ describe('Portal channels', () => {
       modules: { chat: boolean };
     };
     expect(me.modules.chat).toBe(true);
+  });
+
+  it('lists the forums and the media channels with their kind, and refuses #suggestions', async () => {
+    const e = await seeded();
+    const community = (await e.setup.categoryId('community', null)) ?? '';
+    const guides = await e.gw.createChannel({ name: 'guides', type: 'forum', parentId: community });
+    const shots = await e.gw.createChannel({ name: 'screenshots', type: 'forum', parentId: community });
+    e.gw.media.add(shots);
+    const root = await e.signIn('root');
+    const all = (await e.list(root)).list.groups.flatMap((g) => g.channels);
+    expect(all.find((c) => c.id === guides)).toMatchObject({
+      kind: 'forum',
+      suggestions: false,
+      linked: false,
+    });
+    expect(all.find((c) => c.id === shots)).toMatchObject({
+      kind: 'media',
+      suggestions: false,
+      linked: false,
+    });
+    const suggestions = (await e.setup.channelId('suggestions', null)) ?? '';
+    const refused = await e.put(suggestions, root, true);
+    expect(refused.status).toBe(422);
+    expect((await e.error(refused)).message).toBe(bridgeStrings.suggestionsForum);
+  });
+
+  it('links a forum at once, shows how far its posts are, and unlinks it', async () => {
+    const e = await seeded();
+    if (!e.bridge) throw new Error('no bridge');
+    const bridge = e.bridge;
+    const community = (await e.setup.categoryId('community', null)) ?? '';
+    const guides = await e.gw.createChannel({ name: 'guides', type: 'forum', parentId: community });
+    e.gw.addForumPost(guides, { ownerId: PERSONAS.vik.id, title: 'Bear Trap' });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const join = e.gw.joinThread.bind(e.gw);
+    vi.spyOn(e.gw, 'joinThread').mockImplementation(async (id) => {
+      await gate;
+      return join(id);
+    });
+    const root = await e.signIn('root');
+    const on = await e.put(guides, root, true);
+    expect(on.status).toBe(200);
+    expect(((await on.json()) as ActionResult).message).toBe(
+      'Linked to the portal: #guides, 1 post. They load in the background.',
+    );
+    const find = async () =>
+      (await e.list(root)).list.groups.flatMap((g) => g.channels).find((c) => c.id === guides);
+    expect(await find()).toMatchObject({ linked: true, loading: { done: 0, total: 1 } });
+    release();
+    await bridge.links.idle();
+    expect(await find()).toMatchObject({ linked: true, loading: null });
+    const off = await e.put(guides, root, false);
+    expect(((await off.json()) as ActionResult).message).toBe(
+      'Unlinked from the portal: #guides. The messages saved for the portal are deleted; on Discord nothing changes.',
+    );
+    expect(await find()).toMatchObject({ linked: false });
   });
 });

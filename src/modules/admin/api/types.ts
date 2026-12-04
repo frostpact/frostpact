@@ -212,11 +212,15 @@ export interface MemberPortal {
 export interface PortalChannelOption {
   id: Id;
   name: string;
-  kind: 'text' | 'announcement';
+  kind: 'text' | 'announcement' | 'forum' | 'media';
   linked: boolean;
   linkedAt: ISO | null;
   /** The bot has View Channel, Manage Webhooks and Read Message History here. */
   botCanLink: boolean;
+  /** The forum of #suggestions: in the portal through the Suggestions page, never linked here. */
+  suggestions: boolean;
+  /** The posts of a forum loading in the background after its link; null otherwise. */
+  loading: { done: number; total: number } | null;
 }
 export interface PortalChannelGroup {
   category: { id: Id; name: string } | null;
