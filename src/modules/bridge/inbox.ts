@@ -9,6 +9,7 @@ import type { LiveBus } from '../../core/live.ts';
 import type { Logger } from '../../core/logger.ts';
 import { expectedRoleIds } from '../members/roles.ts';
 import type { ChannelAccess } from './access.ts';
+import { isForumRow, isThread } from './kinds.ts';
 import type { LinkedChannels } from './linked.ts';
 import { chatEvent } from './live.ts';
 import { KeyedQueue } from './queue.ts';
@@ -96,7 +97,7 @@ export class BridgeInbox {
     if (!link) return 'ignored';
     // The first message of a post is the card of the suggestion (votes, status): the page shows it, the thread does not.
     // The row of the forum has no messages of its own.
-    if (link.kind === 'suggestion' && (link.parentId === null || m.id === m.channelId)) {
+    if (isForumRow(link) || (link.kind === 'suggestion' && m.id === m.channelId)) {
       await this.deps.repo.advance(m.channelId, m.id);
       return 'ignored';
     }
@@ -214,17 +215,17 @@ export class BridgeInbox {
       for (const link of await this.deps.repo.allChannels()) {
         if (link.lastMessageId === null) continue;
         // The row of a forum only holds the webhook of its threads: Discord has no messages of a forum to read.
-        if (link.kind === 'suggestion' && link.parentId === null) continue;
-        const isThread = link.kind === 'suggestion';
+        if (isForumRow(link)) continue;
+        const thread = isThread(link);
         // The post of a closed suggestion (Rejected, Done) is locked: only who manages threads writes there, and the
         // portal keeps its history as it is. The row stays (the page shows it), the read is saved.
-        if (isThread && (await this.deps.repo.threadClosed(link.channelId))) continue;
+        if (link.kind === 'suggestion' && (await this.deps.repo.threadClosed(link.channelId))) continue;
         const after = link.lastMessageId;
         recoveries.push(
           this.enqueue(link.channelId, () => this.recover(link.channelId, after), true).catch(
             async (err: unknown) => {
               // A post deleted while the bot was off sends no event: its row leaves the portal now.
-              if (isThread && (await this.postIsGone(link.channelId))) return;
+              if (thread && (await this.postIsGone(link.channelId))) return;
               this.deps.logger.warn({ err, channelId: link.channelId }, 'portal chat: catch-up failed');
               // A channel the bot can no longer read: the Admin learns it in #bot-log, not only in the log.
               if (err instanceof MissingPermissionsError) {

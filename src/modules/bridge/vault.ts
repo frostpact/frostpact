@@ -1,5 +1,6 @@
 import { openSecret, sealSecret } from '../../core/secretBox.ts';
 import type { WebhookRef } from '../../core/gateway/types.ts';
+import { isThread } from './kinds.ts';
 import type { PortalChannelRow } from './repo.ts';
 
 /** The tokens of the webhooks: sealed for their channel, opened only to call Discord. */
@@ -19,8 +20,8 @@ export class WebhookVault {
     link: Pick<PortalChannelRow, 'channelId' | 'webhookId' | 'webhookTokenEnc' | 'kind' | 'parentId'>,
   ): WebhookRef {
     const token = openSecret(link.webhookTokenEnc, this.key, `portal-channel:${link.channelId}`);
-    // A thread of #suggestions writes with the webhook of its forum, into the thread.
-    return link.kind === 'suggestion' && link.parentId !== null
+    // A thread writes with the webhook of its forum, into the thread.
+    return isThread(link)
       ? { id: link.webhookId, token, threadId: link.channelId }
       : { id: link.webhookId, token };
   }

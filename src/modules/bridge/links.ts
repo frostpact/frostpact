@@ -13,6 +13,7 @@ import { SecretBoxError } from '../../core/secretBox.ts';
 import { coreStrings } from '../../core/strings.ts';
 import type { BridgeDeps } from './deps.ts';
 import type { BridgeInbox } from './inbox.ts';
+import { isForumRow, isThread } from './kinds.ts';
 import type { LinkedChannels } from './linked.ts';
 import type { BridgeRepo, PortalChannelRow } from './repo.ts';
 import { bridgeStrings, webhookName } from './strings.ts';
@@ -436,7 +437,7 @@ export class ChannelLinks {
    */
   async recreateWebhook(channelId: string, failedId?: string): Promise<WebhookRef> {
     const place = this.linked.place(channelId);
-    const ownerId = place?.kind === 'suggestion' && place.parentId !== null ? place.parentId : channelId;
+    const ownerId = place !== null && isThread(place) ? place.parentId : channelId;
     const hook = await this.once(this.recreating, ownerId, () => this.recreate(ownerId, failedId));
     if (ownerId === channelId) return hook;
     // A thread linked while the forum got a new webhook kept the copy of the old one (setWebhookFamily moves only the
@@ -507,9 +508,7 @@ export class ChannelLinks {
       await this.deps.audit.notify(bridgeStrings.dropMissingNoCache);
       return [];
     }
-    const places = (await this.repo.allChannels()).filter(
-      (c) => !(c.kind === 'suggestion' && c.parentId !== null),
-    );
+    const places = (await this.repo.allChannels()).filter((c) => !isThread(c));
     const gone = places.filter((c) => !view.channels.has(c.channelId));
     // The share counts the channels of the chat only: the tickets come and go (those deleted while the bot was off
     // would stop the drop at every start), and many open tickets would hide a partial cache.
@@ -535,14 +534,12 @@ export class ChannelLinks {
       this.linked.delete(channelId);
       return;
     }
-    // A forum takes its threads with it.
-    if (link.kind === 'suggestion' && link.parentId === null) {
-      for (const id of await this.repo.threadsOf(channelId)) {
-        await this.repo.deleteChannel(id);
-        this.linked.delete(id);
-      }
+    // A forum takes its posts with it, in one transaction.
+    if (isForumRow(link)) {
+      for (const id of await this.repo.deleteForum(channelId)) this.linked.delete(id);
+    } else {
+      await this.repo.deleteChannel(channelId);
     }
-    await this.repo.deleteChannel(channelId);
     this.linked.delete(channelId);
     // A ticket closes every day and a post can go: no note, no audit.
     if (link.kind !== 'linked') return;

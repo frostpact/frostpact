@@ -3,6 +3,7 @@ import type { Db } from '../../../core/db/client.ts';
 import { suggestions, ticketParticipants, tickets } from '../../../core/db/schema.ts';
 import type { PermissionView } from '../../../core/gateway/types.ts';
 import type { IdentityId } from '../../../core/identity/types.ts';
+import { isForumRow } from '../../bridge/kinds.ts';
 import type { PortalChannelRow } from '../../bridge/repo.ts';
 import { ticketNumber } from '../../tickets/render.ts';
 import type { PortalLanguage } from '../api/types.ts';
@@ -49,13 +50,16 @@ export async function pushPlace(
       };
     }
     case 'suggestion': {
-      if (link.parentId === null) return null;
+      if (isForumRow(link)) return null;
       const [s] = await db
         .select({ id: suggestions.id })
         .from(suggestions)
         .where(eq(suggestions.threadId, link.channelId));
       return s ? { kind: 'suggestion', suggestion: `#${s.id}`, url: `/portal/suggestions/${s.id}` } : null;
     }
+    // The push of the posts of a linked forum comes with the portal pages of the forums.
+    case 'forum':
+      return null;
   }
 }
 

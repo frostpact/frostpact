@@ -159,7 +159,7 @@ export interface PortalChannel {
   id: Id;
   name: string;
   category: { id: Id; name: string } | null;
-  kind: 'linked' | 'ticket' | 'suggestion';
+  kind: 'linked' | 'ticket' | 'suggestion' | 'forum';
   can: ChannelAbilities;
   unread: number;
   /** Unread messages that mention or answer the person. */
