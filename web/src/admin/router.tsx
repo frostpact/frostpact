@@ -22,6 +22,7 @@ const OccurrencePage = lazy(() => import('@admin/pages/events/OccurrencePage'));
 const AttendancePage = lazy(() => import('@admin/pages/attendance/AttendancePage'));
 const GiftCodesPage = lazy(() => import('@admin/pages/giftcodes/GiftCodesPage'));
 const GiftCodePage = lazy(() => import('@admin/pages/giftcodes/GiftCodePage'));
+const AiSettingsPage = lazy(() => import('@admin/pages/settings/AiSettingsPage'));
 const PortalChannelsPage = lazy(() => import('@admin/pages/portalChannels/PortalChannelsPage'));
 const DonationsPage = lazy(() => import('@admin/pages/donations/DonationsPage'));
 const DonationSettingsPage = lazy(() => import('@admin/pages/donations/DonationSettingsPage'));
@@ -100,6 +101,9 @@ export default function AppRouter() {
                 <Route path="alliances" element={<AlliancesPage />} />
                 <Route element={<RouteGate module="chat" />}>
                   <Route path="portal-channels" element={<PortalChannelsPage />} />
+                </Route>
+                <Route element={<RouteGate module="ai" />}>
+                  <Route path="settings/ai" element={<AiSettingsPage />} />
                 </Route>
               </Route>
               <Route path="activity" element={<ActivityPage />} />

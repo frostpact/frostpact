@@ -2,6 +2,8 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import type { ActionResult } from '@api/core';
 import type {
   AddBody,
+  AiSettingsBody,
+  AiSettingsInfo,
   AddCodeResult,
   AddDetailsBody,
   AddPreview,
@@ -87,6 +89,7 @@ export const INVALIDATES = {
   linkDiscord: ['members', 'member', 'activity'],
   setPortalChannel: ['portal-channels', 'activity'],
   silenceMember: ['member', 'activity'],
+  saveAiSettings: ['ai-settings', 'ai-usage', 'activity'],
 } as const satisfies Record<string, readonly QueryGroup[]>;
 
 const member = (id: string, action: string) => `/api/admin/members/${encodeURIComponent(id)}/${action}`;
@@ -235,6 +238,9 @@ export const saveDonationSettings = (body: DonationSettingsBody) =>
   apiFetch<DonationSettings>('/api/admin/donations/settings', { method: 'PUT', body });
 export const addAlliance = (body: AllianceBody) =>
   apiFetch<AllianceResult>('/api/admin/alliances', { method: 'POST', body });
+export const saveAiSettings = (body: AiSettingsBody) =>
+  apiFetch<AiSettingsInfo>('/api/admin/ai/settings', { method: 'PUT', body });
+
 export const archiveAlliance = ({ id }: { id: string }) =>
   apiFetch<AllianceResult>(`/api/admin/alliances/${encodeURIComponent(id)}/archive`, {
     method: 'POST',
@@ -320,6 +326,7 @@ export const useRevokePortalSessions = () =>
   useAction(revokePortalSessions, INVALIDATES.revokePortalSessions);
 export const useLinkDiscord = () => useAction(linkDiscord, INVALIDATES.linkDiscord);
 export const useAddAlliance = () => useAction(addAlliance, INVALIDATES.addAlliance);
+export const useSaveAiSettings = () => useAction(saveAiSettings, INVALIDATES.saveAiSettings);
 export const useArchiveAlliance = () => useAction(archiveAlliance, INVALIDATES.archiveAlliance);
 /** The page takes the answer of the server as it is (the people, marked from their answers). */
 export function useMarkFromAnswers() {

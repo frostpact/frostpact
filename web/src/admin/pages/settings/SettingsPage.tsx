@@ -3,7 +3,8 @@
  * catalog of events, who can do what, and Sign out of this browser or of every one.
  */
 import { useState, type ReactNode } from 'react';
-import { CalendarDays, Clock, Gift, LogOut, Users } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarDays, Clock, Gift, LogOut, Sparkles, Users } from 'lucide-react';
 import { useSignOut } from '@admin/api/mutations';
 import { useSettings } from '@admin/api/queries';
 import { AllianceTag } from '@admin/domain';
@@ -100,6 +101,20 @@ export default function SettingsPage() {
               />
             </div>
           </Card>
+
+          {me.role === 'admin' && me.modules.ai && (
+            <Card
+              title="AI"
+              subtitle="The model, the effort, the budget and the hourly limit of the AI features."
+            >
+              <div className="flex flex-wrap gap-2">
+                <Link to="/settings/ai" className="btn-outline btn-sm">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                  AI settings
+                </Link>
+              </div>
+            </Card>
+          )}
 
           <Card title="Bot limits" subtitle="Set by the bot. You can read them here, not change them.">
             {settings.isPending ? (

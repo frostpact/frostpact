@@ -30,6 +30,11 @@ export function groupOf(action: string): ActivityGroup {
 
 const d = (e: ActivityEntry, k: string) => String(e.details[k] ?? '');
 
+const AI_FEATURE_TEXT: Record<string, string> = {
+  translate: 'the translations',
+  writing: 'the writing help',
+};
+
 /** The sentence of a row: who did it (null = the bot, no actor prefix) and what happened. */
 export function describe(e: ActivityEntry): { actor: string | null; text: string; system: boolean } {
   const t = e.targetText;
@@ -106,6 +111,10 @@ export function describe(e: ActivityEntry): { actor: string | null; text: string
       return mk(`exported the members (${d(e, 'alliance')}) to CSV`);
     case 'export.attendance':
       return mk(`exported the attendance (${d(e, 'alliance')}) to CSV`);
+    case 'ai.settings.update':
+      return mk(`changed the AI settings of ${AI_FEATURE_TEXT[t] ?? t}`);
+    case 'export.ai_usage':
+      return mk('exported the AI usage to CSV');
     default:
       return mk(`${e.action} ${t}`.trim());
   }

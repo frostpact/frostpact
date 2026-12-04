@@ -56,6 +56,11 @@ describe('the sentences of Activity', () => {
     expect(sentence({ ...sasha, action: 'chat.delete' }).text).toBe(
       'deleted a message of Sasha in the portal chat',
     );
+    const ai = { ...entry('ai.settings.update'), targetText: 'translate' };
+    expect(sentence(ai).text).toBe('changed the AI settings of the translations');
+    expect(sentence({ ...ai, action: 'export.ai_usage', targetText: 'ai-usage.csv' }).text).toBe(
+      'exported the AI usage to CSV',
+    );
     expect(['panel', 'portal', 'discord'].map((v) => viaText(v as ActivityEntry['via']))).toEqual([
       'via panel',
       'via portal',

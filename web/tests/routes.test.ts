@@ -90,13 +90,19 @@ describe('isOpen on the routes of the Admins only', () => {
     donations: true,
     portal: true,
     chat: true,
-    ai: false,
+    ai: true,
   };
   it('closes them to an R4 even with their module on, and opens them to an Admin', () => {
     for (const path of ['/donations', '/donations/settings', '/alliances', '/alliances?tag=ELM']) {
       expect(isOpen(path, { role: 'R4', modules: on }), path).toBe(false);
       expect(isOpen(path, { role: 'admin', modules: on }), path).toBe(true);
     }
+  });
+
+  it('opens Settings → AI to an Admin while an AI feature is on', () => {
+    expect(isOpen('/settings/ai', { role: 'admin', modules: { ...on, ai: true } })).toBe(true);
+    expect(isOpen('/settings/ai', { role: 'admin', modules: { ...on, ai: false } })).toBe(false);
+    expect(isOpen('/settings/ai', { role: 'R5', modules: { ...on, ai: true } })).toBe(false);
   });
 
   it('closes every route marked adminOnly to an R4 and opens the same pages to an Admin', () => {

@@ -30,6 +30,7 @@ export const keys = {
   activity: (params: Omit<ActivityQuery, 'before'>) => ['activity', params] as const,
   settings: () => ['settings'] as const,
   portalChannels: () => ['portal-channels'] as const,
+  aiSettings: () => ['ai-settings'] as const,
 } satisfies Record<string, (...args: never[]) => readonly [QueryGroup, ...unknown[]]>;
 
 /** Marks stale every query of the groups; the ones on screen are read again at once. */
