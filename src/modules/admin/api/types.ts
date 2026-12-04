@@ -596,6 +596,99 @@ export interface AiSettingsBody {
   monthlyBudgetUsd: number | null;
   userLimitPerHour: number | null;
 }
+/** The period of AI usage: the days from `from` to `to` (UTC, both included); the last 30 by default. */
+export interface AiUsageQuery {
+  from?: string;
+  to?: string;
+  feature?: AiFeature;
+}
+/** A feature in the current month (UTC), and the month before. */
+export interface AiUsageTile {
+  feature: AiFeature;
+  /** "2026-12". */
+  month: string;
+  spentUsd: number;
+  /** Null for a feature that is off now (its rows stay). */
+  budgetUsd: number | null;
+  requests: number;
+  answered: number;
+  avgCostUsd: number | null;
+  /** The share of the input tokens read from the prompt cache, 0–1; null without input. */
+  cacheReadShare: number | null;
+  previous: { spentUsd: number; requests: number };
+}
+/** A bar of the spending: a day, or a week from Monday. */
+export interface AiSpendPoint {
+  start: string;
+  translate: number;
+  writing: number;
+}
+/** A bar of the requests: answered (also from the cache), by a fallback model, stopped by budget or limit, failed. */
+export interface AiOutcomePoint {
+  start: string;
+  answered: number;
+  fallback: number;
+  limited: number;
+  failed: number;
+}
+export interface AiModelSpend {
+  model: string;
+  name: string;
+  costUsd: number;
+  calls: number;
+}
+export interface AiSpread {
+  avg: number | null;
+  median: number | null;
+  p90: number | null;
+}
+/** The requests that reached the model, by feature and by the model the settings asked for. */
+export interface AiStatRow {
+  feature: AiFeature;
+  model: string;
+  name: string;
+  calls: number;
+  answered: number;
+  costUsd: number;
+  tokens: number;
+  cost: AiSpread;
+  tokensPerCall: AiSpread;
+  durationMs: AiSpread;
+  refusedShare: number | null;
+  fallbackShare: number | null;
+  errorShare: number | null;
+}
+export interface AiTranslateStats {
+  /** The most asked pairs of languages, at most 10. */
+  pairs: { source: string; target: string; count: number }[];
+  /** The share of the answered translations served from the cache of the translations. */
+  cachedShare: number | null;
+}
+export interface AiWritingStats {
+  drafts: number;
+  published: number;
+  publishedShare: number | null;
+  avgQuestions: number | null;
+  /** Drafts asked from the portal and with /draft on Discord. */
+  portal: number;
+  discord: number;
+}
+export interface AiUsageReport {
+  from: string;
+  to: string;
+  feature: AiFeature | null;
+  bucket: 'day' | 'week';
+  tiles: AiUsageTile[];
+  spend: AiSpendPoint[];
+  outcomes: AiOutcomePoint[];
+  models: AiModelSpend[];
+  stats: AiStatRow[];
+  /** Null when the period is of another feature, or the translations are off and have no rows. */
+  translate: AiTranslateStats | null;
+  writing: AiWritingStats | null;
+  /** The 10 people who spent most in the period. */
+  people: { person: PersonRef; requests: number; costUsd: number }[];
+}
 
 // What the panel needs beyond the types above.
 

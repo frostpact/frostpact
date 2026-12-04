@@ -10,6 +10,7 @@ import type {
   AllianceBody,
   AddDetailsBody,
   AiSettingsBody,
+  AiUsageQuery,
   AttendanceQuery,
   DiplomatBody,
   DonationSettingsBody,
@@ -208,3 +209,15 @@ export const aiSettingsBody = z
     userLimitPerHour: z.number(s.aiLimit).int(s.aiLimit).min(1, s.aiLimit).max(1000, s.aiLimit).nullable(),
   })
   .strict() satisfies z.ZodType<AiSettingsBody>;
+
+/** A real day of the calendar as YYYY-MM-DD. */
+const isDay = (value: string) => {
+  const at = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
+};
+/** The period of AI usage; its length is checked with the defaults (usageFilter). */
+export const aiUsageQuery = z.object({
+  from: z.string().refine(isDay, s.notADay).optional(),
+  to: z.string().refine(isDay, s.notADay).optional(),
+  feature: z.enum(AI_FEATURES).optional(),
+}) satisfies z.ZodType<AiUsageQuery>;
