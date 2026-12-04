@@ -124,6 +124,14 @@ describe('migration ai_settings_usage, on the data of an installation that trans
       },
       { conname: 'ai_usage_month_feature_pk', def: 'PRIMARY KEY (month, feature)' },
     ]);
+    // The default 'translate' only served the rows of before: a writer must name its feature.
+    expect(
+      await rows(
+        h,
+        sql`select column_default from information_schema.columns
+          where table_name = 'ai_usage' and column_name = 'feature'`,
+      ),
+    ).toEqual([{ column_default: null }]);
     await h.db.execute(
       sql`insert into ai_usage (month, feature, cost_usd) values ('2026-12-01', 'writing', 0.01)`,
     );
@@ -155,7 +163,20 @@ describe('migration ai_settings_usage, on the data of an installation that trans
       (
         await rows(h, sql`select indexname from pg_indexes where tablename = 'ai_calls' order by indexname`)
       ).map((r) => r.indexname),
-    ).toEqual(['ai_calls_at', 'ai_calls_feature_at', 'ai_calls_pkey']);
+    ).toEqual(['ai_calls_at', 'ai_calls_feature_at', 'ai_calls_identity', 'ai_calls_pkey']);
+  });
+
+  it('lets an identity with calls be deleted: its calls stay, without it', async () => {
+    const id = (await h.db.execute<{ id: string }>(sql`insert into identities default values returning id`))
+      .rows[0]!.id;
+    await h.db.execute(
+      sql`insert into ai_calls (at, feature, model, effort, outcome, identity_id, details)
+        values (now(), 'translate', 'claude-haiku-5-5', 'low', 'ok', ${id}, '{"marker": true}')`,
+    );
+    await h.db.execute(sql`delete from identities where id = ${id}`);
+    expect(await rows(h, sql`select identity_id from ai_calls where details @> '{"marker": true}'`)).toEqual([
+      { identity_id: null },
+    ]);
   });
 
   it('leaves the translations and their requests as they were', async () => {

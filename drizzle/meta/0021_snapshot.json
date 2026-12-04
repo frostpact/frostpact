@@ -1,5 +1,5 @@
 {
-  "id": "2070fecd-beb9-4042-a108-52e21f741657",
+  "id": "074abc5d-4933-4c2b-8fdf-4e7f129b53bd",
   "prevId": "96d80b7d-2ed2-4f9d-ad91-553660621da6",
   "version": "7",
   "dialect": "postgresql",
@@ -141,6 +141,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "ai_calls_identity": {
+          "name": "ai_calls_identity",
+          "columns": [
+            {
+              "expression": "identity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -154,7 +169,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -262,8 +277,7 @@
           "name": "feature",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'translate'"
+          "notNull": true
         },
         "input_tokens": {
           "name": "input_tokens",
