@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  aiCalls,
   auditLog,
   bridgeMessages,
   identities,
@@ -13,6 +14,7 @@ import {
   pushSubscriptions,
   webSessions,
 } from '../../../src/core/db/schema.ts';
+import type { AiCallRecord } from '../../../src/core/ai/ledger.ts';
 import { PORTAL_SESSION_COOKIE } from '../../../src/core/web/cookies.ts';
 import { lookedUp } from '../../fakes/accountData.ts';
 import { allowedMentionsFor } from '../../../src/modules/bridge/payload.ts';
@@ -75,6 +77,19 @@ const erasedAt = async (id: string) =>
       .from(identities)
       .where(eq(identities.id, id as never))
   )[0]?.erasedAt;
+
+/** A translation of the person, in the log of the AI calls. */
+const translationOf = (identityId: AiCallRecord['identityId'], at: Date): AiCallRecord => ({
+  at,
+  feature: 'translate',
+  model: 'claude-haiku-5-5',
+  effort: 'low',
+  identityId,
+  outcome: 'ok',
+  usage: null,
+  durationMs: 400,
+  details: { mode: 'portal', source: 'Spanish', target: 'English', cached: false },
+});
 
 describe('Delete my data', () => {
   it('erases the messages a member without Discord wrote from the portal, in the database and on Discord', async () => {
@@ -278,5 +293,28 @@ describe('Delete my data', () => {
     expect((await del(e, cookie)).status).toBe(204);
     await expectGone(id);
     expect(await erasedAt(id)).toBeNull();
+  });
+
+  it('takes the person out of the log of the AI calls, and leaves the others there', async () => {
+    const e = await portalEnv(db);
+    const sasha = await portalPerson(db, 'sasha');
+    await e.members.submitRequest(sasha.id, e.elm.id, lookedUp(FID, { nickname: 'Sasha' }), e.clock.now);
+    await e.members.approve(sasha.id, 'R2', testIdentity('seed'), e.clock.now);
+    await e.ai.ledger.record(translationOf(sasha.id, e.clock.now));
+    await e.ai.ledger.record(translationOf(testIdentity('seed'), e.clock.now));
+    expect((await del(e, await e.portalCookie(sasha.id))).status).toBe(204);
+    expect((await db.select().from(aiCalls).orderBy(aiCalls.id)).map((r) => r.identityId)).toEqual([
+      null,
+      testIdentity('seed'),
+    ]);
+  });
+
+  it('takes a person with Discord and no registration out of the log of the AI calls too', async () => {
+    const e = await portalEnv(db);
+    e.gw.addMember('300000000000000088', { displayName: 'Ana' });
+    const id = await e.identities.forDiscord('300000000000000088');
+    await e.ai.ledger.record(translationOf(id, e.clock.now));
+    expect((await del(e, await e.portalCookie(id))).status).toBe(204);
+    expect((await db.select().from(aiCalls)).map((r) => r.identityId)).toEqual([null]);
   });
 });
