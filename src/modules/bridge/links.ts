@@ -419,7 +419,8 @@ export class ChannelLinks {
       }
       load.done++;
     }
-    if (load.failed === 0) return;
+    // A cancelled load (an unlink, the stop of the bot) did not try every post: its count says nothing.
+    if (load.failed === 0 || load.cancelled || this.stopping) return;
     try {
       await this.deps.audit.notify(bridgeStrings.postsNotLoaded(forumId, load.total, load.failed));
     } catch (err) {
@@ -439,7 +440,8 @@ export class ChannelLinks {
       if (await this.repo.channel(info.id)) return 'already';
       const forum = await this.repo.channel(forumId);
       if (forum?.kind !== 'forum' || forum.parentId !== null) return 'failed';
-      const hook = await this.forumHook(forumId);
+      // The forum may be unlinked right now: its row is never made again here, or it would stay as #suggestions would.
+      const hook = await this.forumHook(forumId, false);
       if (hook === null) return 'failed';
       if (!info.archived) await this.deps.gateway().joinThread(info.id);
       const owner = info.ownerId === null ? null : await this.deps.identities.byDiscord(info.ownerId);
@@ -518,10 +520,12 @@ export class ChannelLinks {
    * The webhook of a forum from its row, or made now (one per forum): with the row, or in place of one whose
    * token no longer opens. Null when Discord refused it or its row could not be written, and then for LINK_RETRY_MS: a
    * page opened again and again asks nothing. The outbox calls recreateWebhook itself and never waits here.
+   * `create: false` (a forum an Admin linked): a forum whose row is gone is not made again, it answers null.
    */
-  private forumHook(forumId: string): Promise<WebhookRef | null> {
-    return this.once(this.forumHooks, forumId, async () => {
+  private forumHook(forumId: string, create = true): Promise<WebhookRef | null> {
+    return this.once(this.forumHooks, create ? forumId : `existing:${forumId}`, async () => {
       const row = await this.repo.channel(forumId);
+      if (row === null && !create) return null;
       if (row) {
         try {
           return this.vault.open(row);

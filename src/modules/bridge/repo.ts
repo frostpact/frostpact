@@ -266,7 +266,8 @@ export class BridgeRepo {
     previousWebhookId: string,
   ): Promise<boolean> {
     return this.db.transaction(async (tx) => {
-      // The owner first, in its own statement, as deleteForum does: the order is always the forum, then its posts.
+      // The owner first, in its own statement, as deleteForum does: the intent is to take the forum row before the rows of
+      // its posts, so the two never wait for each other in opposite orders (not covered by a test).
       const owner = await tx
         .select({ id: portalChannels.channelId })
         .from(portalChannels)
