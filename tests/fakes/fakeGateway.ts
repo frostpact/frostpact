@@ -22,6 +22,7 @@ import type {
   CreateChannelInput,
   DiscordChatMessage,
   FetchedMessages,
+  ForumInfo,
   ForumPostInput,
   ForumTag,
   ForumTagSpec,
@@ -42,7 +43,24 @@ import type {
 } from '../../src/core/gateway/types.ts';
 
 /** A forum post: a thread, so not one of `channels` (Discord lists threads apart from channels too). */
-export type FakePost = PostInfo & { name: string };
+export interface FakePost {
+  id: string;
+  forumId: string;
+  /** The title. */
+  name: string;
+  tagIds: string[];
+  locked: boolean;
+  archived: boolean;
+  pinned: boolean;
+  ownerId: string | null;
+  createdAt: Date;
+  archivedAt: Date | null;
+}
+
+/** What a test sets of a forum beyond its tags; `emojis`: the emoji of each tag, by tag id. */
+export type FakeForumSettings = Partial<Omit<ForumInfo, 'type' | 'tags'>> & {
+  emojis?: Record<string, string>;
+};
 
 export interface FakeMember {
   id: string;
@@ -108,6 +126,14 @@ export class FakeGateway implements GuildGateway {
   readonly webhooks = new Map<string, { channelId: string; token: string; name: string; avatar: boolean }>();
   /** The channels that are announcement channels (they are `text` in `channels`). */
   readonly announcements = new Set<string>();
+  /** The channels that are media channels (they are `forum` in `channels`). */
+  readonly media = new Set<string>();
+  /** The settings of the forums beyond their tags (forumInfo). */
+  readonly forumSettings = new Map<string, FakeForumSettings>();
+  /** The posts the bot joined. */
+  readonly joined = new Set<string>();
+  /** The archived posts a page of listArchivedPosts holds at most (Discord: 100; a test makes it smaller). */
+  archivedPage = 100;
   /** The bytes of the files a webhook sent, by message id. */
   readonly webhookFiles = new Map<string, WebhookFile[]>();
   /** The next executions of a webhook fail with this many simulated errors. */
@@ -415,6 +441,9 @@ export class FakeGateway implements GuildGateway {
       locked: false,
       archived: false,
       pinned: false,
+      ownerId: this.botUserId,
+      createdAt: this.now(),
+      archivedAt: null,
     });
     const attachments = (message.files ?? []).map((f) => f.name ?? 'file');
     // The first message of a forum post has the id of the post.
@@ -430,14 +459,21 @@ export class FakeGateway implements GuildGateway {
 
   async getPost(postId: string): Promise<PostInfo | null> {
     const p = this.posts.get(postId);
-    if (!p) return null;
+    return p ? this.postInfo(p) : null;
+  }
+
+  private postInfo(p: FakePost): PostInfo {
     return {
       id: p.id,
       forumId: p.forumId,
+      title: p.name,
+      ownerId: p.ownerId,
+      createdAt: p.createdAt,
       tagIds: [...p.tagIds],
       locked: p.locked,
       archived: p.archived,
       pinned: p.pinned,
+      archivedAt: p.archivedAt,
     };
   }
 
@@ -445,7 +481,11 @@ export class FakeGateway implements GuildGateway {
     this.maybeFail('updatePost');
     const p = this.posts.get(postId);
     if (!p) return false;
-    p.archived = false;
+    // Like Discord: the edit opens the post unless it closes it; the date follows every change of the archive.
+    const archived = changes.archived ?? false;
+    if (archived !== p.archived) p.archivedAt = archived ? this.now() : null;
+    p.archived = archived;
+    if (changes.name !== undefined) p.name = neutralizeIdentityTokens(changes.name);
     if (changes.tagIds !== undefined) p.tagIds = [...changes.tagIds];
     if (changes.locked !== undefined) p.locked = changes.locked;
     if (changes.pinned !== undefined) p.pinned = changes.pinned;
@@ -457,6 +497,51 @@ export class FakeGateway implements GuildGateway {
     if (!this.posts.delete(postId)) return false;
     for (const [id, m] of this.messages) if (m.channelId === postId) this.messages.delete(id);
     return true;
+  }
+
+  async listActiveThreads(): Promise<PostInfo[]> {
+    this.maybeFail('listActiveThreads');
+    return [...this.posts.values()].filter((p) => !p.archived).map((p) => this.postInfo(p));
+  }
+
+  async listArchivedPosts(
+    forumId: string,
+    opts: { before?: Date; limit: number },
+  ): Promise<{ posts: PostInfo[]; hasMore: boolean }> {
+    this.maybeFail('listArchivedPosts');
+    if (this.channels.get(forumId)?.type !== 'forum') throw new ChannelGoneError(forumId);
+    const time = (p: FakePost) => p.archivedAt?.getTime() ?? 0;
+    const all = [...this.posts.values()]
+      .filter((p) => p.forumId === forumId && p.archived)
+      .filter((p) => opts.before === undefined || time(p) < opts.before.getTime())
+      .sort((a, b) => time(b) - time(a) || (BigInt(a.id) < BigInt(b.id) ? 1 : -1));
+    const limit = Math.min(opts.limit, this.archivedPage);
+    return { posts: all.slice(0, limit).map((p) => this.postInfo(p)), hasMore: all.length > limit };
+  }
+
+  async joinThread(threadId: string): Promise<void> {
+    this.maybeFail('joinThread');
+    const p = this.posts.get(threadId);
+    if (!p) throw new ChannelGoneError(threadId);
+    if (p.archived) throw new ThreadArchivedError(threadId);
+    this.joined.add(threadId);
+  }
+
+  forumInfo(forumId: string): ForumInfo | null {
+    const c = this.channels.get(forumId);
+    if (c?.type !== 'forum') return null;
+    const s = this.forumSettings.get(forumId) ?? {};
+    const media = this.media.has(forumId);
+    return {
+      type: media ? 'media' : 'forum',
+      guidelines: s.guidelines ?? null,
+      tags: (c.tags ?? []).map((t) => ({ ...t, emoji: s.emojis?.[t.id] ?? null })),
+      requireTag: s.requireTag ?? false,
+      postSlowmode: s.postSlowmode ?? 0,
+      replySlowmode: s.replySlowmode ?? 0,
+      sortOrder: s.sortOrder ?? null,
+      layout: media ? null : (s.layout ?? null),
+    };
   }
 
   async permissionView(): Promise<PermissionView> {
@@ -474,7 +559,11 @@ export class FakeGateway implements GuildGateway {
           {
             id: c.id,
             name: c.name,
-            type: this.announcements.has(c.id) ? ('announcement' as const) : c.type,
+            type: this.announcements.has(c.id)
+              ? ('announcement' as const)
+              : this.media.has(c.id)
+                ? ('media' as const)
+                : c.type,
             parentId: c.parentId,
             position: siblings.get(c.parentId)?.indexOf(c.id) ?? 0,
             overwrites: copy(c.overwrites),
@@ -658,6 +747,59 @@ export class FakeGateway implements GuildGateway {
     return id;
   }
 
+  /**
+   * Test helper: a post a user makes on Discord, its first message with the id of the post (as Discord does), at
+   * `now`. Archived, pinned or locked as asked; an archived one at `archivedAt`, else at `now`.
+   */
+  addForumPost(
+    forumId: string,
+    opts: {
+      ownerId: string;
+      title: string;
+      content?: string;
+      tagIds?: string[];
+      pinned?: boolean;
+      locked?: boolean;
+      archived?: boolean;
+      archivedAt?: Date;
+      chat?: FakeMessage['chat'];
+    },
+  ): string {
+    this.mustForum(forumId);
+    const id = this.nextMessageId();
+    const at = this.now();
+    const archived = opts.archived ?? false;
+    this.posts.set(id, {
+      id,
+      forumId,
+      name: neutralizeIdentityTokens(opts.title),
+      tagIds: [...(opts.tagIds ?? [])],
+      locked: opts.locked ?? false,
+      archived,
+      pinned: opts.pinned ?? false,
+      ownerId: opts.ownerId,
+      createdAt: at,
+      archivedAt: archived ? (opts.archivedAt ?? at) : null,
+    });
+    this.messages.set(id, {
+      channelId: id,
+      payload: { content: opts.content ?? '', allowedMentions: { parse: [] } },
+      authorId: opts.ownerId,
+      at,
+      attachments: (opts.chat?.attachments ?? []).map((a) => a.name),
+      ...(opts.chat ? { chat: opts.chat } : {}),
+    });
+    return id;
+  }
+
+  /** Test helper: Discord archives a post (after days without messages, or closed by hand). */
+  archivePost(postId: string, at: Date = this.now()): void {
+    const p = this.posts.get(postId);
+    if (!p) throw new Error(`Unknown post ${postId}`);
+    p.archived = true;
+    p.archivedAt = at;
+  }
+
   /** A message as `chatMessage` reads it. */
   chatOf(id: string): DiscordChatMessage {
     const m = this.messages.get(id);
@@ -749,6 +891,7 @@ export class FakeGateway implements GuildGateway {
       throw new ThreadArchivedError(post.id);
     }
     post.archived = false;
+    post.archivedAt = null;
     return post.id;
   }
 
@@ -826,6 +969,7 @@ export class FakeGateway implements GuildGateway {
     const post = this.posts.get(id);
     if (post) {
       post.archived = false;
+      post.archivedAt = null;
       return;
     }
     this.must(id);

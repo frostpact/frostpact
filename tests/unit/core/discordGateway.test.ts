@@ -7,13 +7,23 @@ import {
   MessageReferenceType,
   MessageType,
   type APIMessage,
+  ChannelFlags,
+  ChannelFlagsBitField,
   ChannelType,
+  ForumLayoutType,
   OverwriteType,
+  SnowflakeUtil,
+  SortOrderType,
   type Guild,
   type Message,
 } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
-import { chatMessageFromApi, DiscordGuildGateway, toChatMessage } from '../../../src/core/gateway/discord.ts';
+import {
+  chatMessageFromApi,
+  DiscordGuildGateway,
+  toChatMessage,
+  toPostInfo,
+} from '../../../src/core/gateway/discord.ts';
 import {
   ChannelGoneError,
   MembersBusyError,
@@ -1023,5 +1033,187 @@ describe('DiscordGuildGateway guards what reaches Discord', () => {
         message: expect.objectContaining({ content: 'see <@…> please' }),
       }),
     );
+  });
+});
+
+describe('DiscordGuildGateway forums', () => {
+  const POST = '1300000000000000001';
+  const FORUM = '1200000000000000001';
+  /** A thread of discord.js with only what the gateway reads. */
+  const thread = (over: Record<string, unknown> = {}) => ({
+    id: POST,
+    parentId: FORUM,
+    name: 'Bear Trap',
+    ownerId: '200000000000000002',
+    createdTimestamp: BASE,
+    flags: new ChannelFlagsBitField(),
+    archived: false,
+    locked: false,
+    appliedTags: ['t1'],
+    archiveTimestamp: BASE + 1000,
+    isThread: () => true,
+    ...over,
+  });
+
+  it('reads a post from a thread, the archive date only for an archived one', () => {
+    expect(toPostInfo(thread() as never)).toEqual({
+      id: POST,
+      forumId: FORUM,
+      title: 'Bear Trap',
+      ownerId: '200000000000000002',
+      createdAt: new Date(BASE),
+      tagIds: ['t1'],
+      locked: false,
+      archived: false,
+      pinned: false,
+      archivedAt: null,
+    });
+    const old = thread({
+      archived: true,
+      flags: new ChannelFlagsBitField(ChannelFlags.Pinned),
+      createdTimestamp: null,
+    });
+    expect(toPostInfo(old as never)).toMatchObject({
+      archived: true,
+      archivedAt: new Date(BASE + 1000),
+      pinned: true,
+      createdAt: new Date(SnowflakeUtil.timestampFrom(POST)),
+    });
+  });
+
+  it('lists the active threads of the server in one request', async () => {
+    const fetchActiveThreads = vi.fn(async () => ({ threads: new Collection([[POST, thread()]]) }));
+    const gateway = new DiscordGuildGateway({ channels: { fetchActiveThreads } } as unknown as Guild);
+    expect((await gateway.listActiveThreads()).map((p) => p.title)).toEqual(['Bear Trap']);
+    expect(fetchActiveThreads).toHaveBeenCalledOnce();
+  });
+
+  it('lists the public archived posts of a forum by page, before a date, without caching them', async () => {
+    const fetchArchived = vi.fn(async () => ({
+      threads: new Collection([[POST, thread({ archived: true })]]),
+      hasMore: true,
+    }));
+    const forum = { type: ChannelType.GuildForum, threads: { fetchArchived } };
+    const gateway = new DiscordGuildGateway({ channels: { fetch: async () => forum } } as unknown as Guild);
+    const before = new Date(BASE);
+    expect(await gateway.listArchivedPosts(FORUM, { before, limit: 100 })).toMatchObject({
+      hasMore: true,
+      posts: [{ id: POST, archived: true }],
+    });
+    expect(fetchArchived).toHaveBeenCalledWith(
+      { type: 'public', fetchAll: false, limit: 100, before },
+      false,
+    );
+    await gateway.listArchivedPosts(FORUM, { limit: 250 });
+    expect(fetchArchived).toHaveBeenLastCalledWith({ type: 'public', fetchAll: false, limit: 100 }, false);
+  });
+
+  it('says that a channel that is not a forum or a media channel is gone', async () => {
+    const text = { type: ChannelType.GuildText };
+    const gateway = new DiscordGuildGateway({ channels: { fetch: async () => text } } as unknown as Guild);
+    await expect(gateway.listArchivedPosts(FORUM, { limit: 100 })).rejects.toBeInstanceOf(ChannelGoneError);
+  });
+
+  it('joins a thread, and says that a missing one is gone', async () => {
+    const join = vi.fn(async () => undefined);
+    const fetch = async (id: string) => (id === POST ? thread({ join }) : null);
+    const gateway = new DiscordGuildGateway({ channels: { fetch } } as unknown as Guild);
+    await gateway.joinThread(POST);
+    expect(join).toHaveBeenCalledOnce();
+    await expect(gateway.joinThread('1300000000000000009')).rejects.toBeInstanceOf(ChannelGoneError);
+  });
+
+  it('opens a post unless told to close it, and renames it without an identity token', async () => {
+    const edit = vi.fn(async () => undefined);
+    const post = thread({ edit });
+    const gateway = new DiscordGuildGateway({ channels: { fetch: async () => post } } as unknown as Guild);
+    expect(await gateway.updatePost(POST, {})).toBe(true);
+    expect(edit).toHaveBeenLastCalledWith({ archived: false });
+    await gateway.updatePost(POST, { archived: true, name: `Idea of <portal:${testIdentity('ana')}>` });
+    expect(edit).toHaveBeenLastCalledWith({ archived: true, name: 'Idea of <portal:…>' });
+  });
+
+  it('reads the settings of a forum and of a media channel from the cache, without a request', () => {
+    const forum = {
+      type: ChannelType.GuildForum,
+      topic: 'Read the **rules**',
+      availableTags: [
+        { id: 't1', name: 'Events', moderated: false, emoji: { id: null, name: '🐻' } },
+        { id: 't2', name: 'Staff', moderated: true, emoji: { id: '99', name: 'custom' } },
+        { id: 't3', name: 'Heroes', moderated: false, emoji: null },
+      ],
+      flags: new ChannelFlagsBitField(ChannelFlags.RequireTag),
+      rateLimitPerUser: 600,
+      defaultThreadRateLimitPerUser: 30,
+      defaultSortOrder: SortOrderType.CreationDate,
+      defaultForumLayout: ForumLayoutType.GalleryView,
+    };
+    const media = {
+      type: ChannelType.GuildMedia,
+      topic: '',
+      availableTags: [],
+      flags: new ChannelFlagsBitField(),
+      rateLimitPerUser: null,
+      defaultThreadRateLimitPerUser: null,
+      defaultSortOrder: null,
+    };
+    const cache = new Collection<string, unknown>([
+      ['f1', forum],
+      ['m1', media],
+      ['c1', { type: ChannelType.GuildText }],
+    ]);
+    const fetch = vi.fn();
+    const gateway = new DiscordGuildGateway({ channels: { cache, fetch } } as unknown as Guild);
+    expect(gateway.forumInfo('f1')).toEqual({
+      type: 'forum',
+      guidelines: 'Read the **rules**',
+      tags: [
+        { id: 't1', name: 'Events', moderated: false, emoji: '🐻' },
+        { id: 't2', name: 'Staff', moderated: true, emoji: null },
+        { id: 't3', name: 'Heroes', moderated: false, emoji: null },
+      ],
+      requireTag: true,
+      postSlowmode: 600,
+      replySlowmode: 30,
+      sortOrder: 'created',
+      layout: 'gallery',
+    });
+    expect(gateway.forumInfo('m1')).toEqual({
+      type: 'media',
+      guidelines: null,
+      tags: [],
+      requireTag: false,
+      postSlowmode: 0,
+      replySlowmode: 0,
+      sortOrder: null,
+      layout: null,
+    });
+    expect(gateway.forumInfo('c1')).toBeNull();
+    expect(gateway.forumInfo('nope')).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('shows a media channel as media in the view of the permissions, and makes a webhook there', async () => {
+    const media = {
+      id: 'm1',
+      name: 'screenshots',
+      type: ChannelType.GuildMedia,
+      parentId: null,
+      position: 0,
+      isThread: () => false,
+      permissionOverwrites: { cache: new Collection() },
+    };
+    const me = { id: 'bot', roles: { cache: new Collection() }, permissions: { has: () => false } };
+    const guild = {
+      roles: { everyone: { id: 'e' }, cache: new Collection() },
+      channels: { cache: new Collection([['m1', media]]) },
+      members: { me },
+    };
+    const view = await new DiscordGuildGateway(guild as unknown as Guild).permissionView();
+    expect(view.channels.get('m1')?.type).toBe('media');
+    const createWebhook = vi.fn(async () => ({ id: 'wh1', token: 'tok' }));
+    const channel = { type: ChannelType.GuildMedia, createWebhook };
+    const gateway = new DiscordGuildGateway({ channels: { fetch: async () => channel } } as unknown as Guild);
+    expect(await gateway.createWebhook('m1', 'Test portal', null)).toEqual({ id: 'wh1', token: 'tok' });
   });
 });

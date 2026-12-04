@@ -169,7 +169,7 @@ export interface WebhookPayload {
   allowedMentions: MessageMentionOptions;
 }
 
-export type ViewChannelType = 'category' | 'text' | 'announcement' | 'voice' | 'forum' | 'other';
+export type ViewChannelType = 'category' | 'text' | 'announcement' | 'voice' | 'forum' | 'media' | 'other';
 
 export interface ViewChannel {
   id: string;
@@ -215,21 +215,60 @@ export interface ForumPostInput {
   tagIds: string[];
 }
 
-/** A post (thread) of a forum channel. */
+/** A post (thread) of a forum or of a media channel. */
 export interface PostInfo {
   id: string;
   forumId: string;
+  /** The name of the thread. */
+  title: string;
+  /** Who made it on Discord; null when Discord does not say. */
+  ownerId: string | null;
+  createdAt: Date;
   tagIds: string[];
   locked: boolean;
   archived: boolean;
   pinned: boolean;
+  /** When Discord archived it; null while it is active. */
+  archivedAt: Date | null;
 }
 
-/** What updatePost changes; a field left out stays as it is. */
+/** What updatePost changes; a field left out stays as it is, but `archived` left out is false (the edit opens the post). */
 export interface PostChanges {
   tagIds?: string[];
   locked?: boolean;
   pinned?: boolean;
+  archived?: boolean;
+  /** A new title. */
+  name?: string;
+}
+
+export interface ForumTagInfo {
+  id: string;
+  name: string;
+  moderated: boolean;
+  /** The Unicode emoji of the tag; null without one, and for a custom emoji of the server. */
+  emoji: string | null;
+}
+
+export type ForumSortOrder = 'activity' | 'created';
+export type ForumLayout = 'list' | 'gallery';
+
+/** The settings of a forum or of a media channel, as discord.js keeps them in its cache. */
+export interface ForumInfo {
+  type: 'forum' | 'media';
+  /** The guidelines (the topic of the channel); null without. */
+  guidelines: string | null;
+  tags: ForumTagInfo[];
+  /** A new post needs a tag. */
+  requireTag: boolean;
+  /** Seconds a person waits between two posts; 0: none. */
+  postSlowmode: number;
+  /** Seconds a person waits between two messages of a post (the default of new posts); 0: none. */
+  replySlowmode: number;
+  /** The default order of the posts; null: not set. */
+  sortOrder: ForumSortOrder | null;
+  /** The default view of a forum; null: not set, and always null for a media channel. */
+  layout: ForumLayout | null;
 }
 
 export interface MemberInfo {
@@ -306,10 +345,24 @@ export interface GuildGateway {
   createPost(forumId: string, input: ForumPostInput): Promise<string>;
   /** Null when the post no longer exists. */
   getPost(postId: string): Promise<PostInfo | null>;
-  /** Unarchives the post and applies the changes. Returns false when the post no longer exists. */
+  /** Applies the changes, opening the post unless `archived: true`. Returns false when the post no longer exists. */
   updatePost(postId: string, changes: PostChanges): Promise<boolean>;
   /** Returns false when the post no longer exists. */
   deletePost(postId: string): Promise<boolean>;
+  /** Every active thread of the server, of any channel: one request. */
+  listActiveThreads(): Promise<PostInfo[]>;
+  /**
+   * The public archived posts of a forum or a media channel, the most recently archived first; `before`: archived before
+   * then; at most 100 a page. ChannelGoneError when it is not (any more) a forum or a media channel.
+   */
+  listArchivedPosts(
+    forumId: string,
+    opts: { before?: Date; limit: number },
+  ): Promise<{ posts: PostInfo[]; hasMore: boolean }>;
+  /** The bot joins a post that is not archived, so that Discord sends it the events of its messages. */
+  joinThread(threadId: string): Promise<void>;
+  /** The settings of a forum or a media channel from the cache of discord.js, never a request; null: not one. */
+  forumInfo(forumId: string): ForumInfo | null;
   /** Roles, channels and the bot from the cache of the client, kept current by the Guilds intent: no request. */
   permissionView(): Promise<PermissionView>;
   /** The newest `count` (≤ 100) messages of a channel, oldest first (the link of a channel). */
