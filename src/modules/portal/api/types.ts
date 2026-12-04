@@ -160,6 +160,8 @@ export interface PortalChannel {
   name: string;
   category: { id: Id; name: string } | null;
   kind: 'linked' | 'ticket' | 'suggestion' | 'forum';
+  /** A forum of the Chat: 'forum' or 'media' (its icon and its page); null for any other place. */
+  forumType: 'forum' | 'media' | null;
   can: ChannelAbilities;
   unread: number;
   /** Unread messages that mention or answer the person. */

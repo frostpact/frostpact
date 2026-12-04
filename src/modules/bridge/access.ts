@@ -116,8 +116,9 @@ export class ChannelAccess {
     const place = this.deps.linked.place(channelId);
     if (place !== null && isThread(place)) {
       const forum = view.channels.get(place.parentId);
-      // Only the permissions of a forum: a parent that is a channel of the chat or a ticket would lend its own.
-      if (forum?.type !== 'forum') return null;
+      // Only the permissions of a forum or a media channel: a parent that is a channel of the chat or a ticket would
+      // lend its own.
+      if (forum?.type !== 'forum' && forum?.type !== 'media') return null;
       return { bits: this.permissions(view, holder, forum), thread: true };
     }
     const channel = view.channels.get(channelId);
@@ -140,7 +141,10 @@ export class ChannelAccess {
     return got !== null && portalAbilities(got.bits, got.thread).view;
   }
 
-  /** The linked channels the person sees, in the order of Discord: the tickets and the threads are not listed. */
+  /**
+   * The places an Admin linked that the person sees, in the order of Discord: the channels of the chat and the forums. A
+   * forum is read as its posts (Send Messages in Threads is its writing). The tickets and the threads are not listed.
+   */
   async visible(viewer: Viewer): Promise<VisibleChannel[]> {
     const [view, links] = await Promise.all([
       this.deps.gateway().permissionView(),
@@ -151,7 +155,7 @@ export class ChannelAccess {
       const channel = view.channels.get(link.channelId);
       // Deleted on Discord: the bridge unlinks it (channelDelete).
       if (!channel) continue;
-      const can = portalAbilities(this.permissions(view, viewer, channel));
+      const can = portalAbilities(this.permissions(view, viewer, channel), link.kind === 'forum');
       if (!can.view) continue;
       const category = channel.parentId === null ? null : (view.channels.get(channel.parentId) ?? null);
       out.push({ link, channel, category, can });
@@ -176,6 +180,19 @@ export class ChannelAccess {
     return ids;
   }
 
+  /** A forum an Admin linked that the person sees, read as its posts; null otherwise (#suggestions too). */
+  async inForum(viewer: Viewer, forumId: string): Promise<VisibleChannel | null> {
+    const link = await this.deps.repo.channel(forumId);
+    if (link?.kind !== 'forum' || link.parentId !== null) return null;
+    const view = await this.deps.gateway().permissionView();
+    const channel = view.channels.get(forumId);
+    if (channel?.type !== 'forum' && channel?.type !== 'media') return null;
+    const can = portalAbilities(this.permissions(view, viewer, channel), true);
+    if (!can.view) return null;
+    const category = channel.parentId === null ? null : (view.channels.get(channel.parentId) ?? null);
+    return { link, channel, category, can };
+  }
+
   /** One place of any kind the person sees, or null (not in the portal, gone, hidden, or the row of a forum). */
   async inChannel(viewer: Viewer, channelId: string): Promise<PortalPlace | null> {
     const link = await this.deps.repo.channel(channelId);
@@ -185,9 +202,13 @@ export class ChannelAccess {
     if (got === null) return null;
     const can = portalAbilities(got.bits, got.thread);
     if (!can.view) return null;
-    // A closed suggestion is a locked post: reading yes, writing no.
-    if (got.thread && link.kind === 'suggestion' && (await this.deps.repo.threadClosed(channelId))) {
-      return { link, can: { ...can, write: false, attach: false, mentionEveryone: false } };
+    // A closed suggestion, or a post of a forum locked on Discord: reading yes, writing no.
+    if (got.thread) {
+      const closed =
+        link.kind === 'suggestion'
+          ? await this.deps.repo.threadClosed(channelId)
+          : await this.deps.repo.forumPosts.locked(channelId);
+      if (closed) return { link, can: { ...can, write: false, attach: false, mentionEveryone: false } };
     }
     return { link, can };
   }

@@ -50,7 +50,13 @@ export function mountChannelStateRoutes(app: Hono<PortalEnv>, s: PortalServices)
       const { who } = requireApproved(c);
       const chat = requireChat(s);
       const channelId = c.req.valid('param').id;
-      if (!(await chat.bridge.access.inChannel(viewerOf(who), channelId))) throw forbidden();
+      const viewer = viewerOf(who);
+      // A place, or a forum: the silence of a forum leaves it out of the badge of the Chat and takes the pushes of its
+      // posts away.
+      const place =
+        (await chat.bridge.access.inChannel(viewer, channelId)) ??
+        (await chat.bridge.access.inForum(viewer, channelId));
+      if (!place) throw forbidden();
       await chat.bridge.repo.setMuted(who.person.id, channelId, c.req.valid('json').muted);
       return c.body(null, 204);
     },

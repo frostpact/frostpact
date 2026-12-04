@@ -110,12 +110,20 @@ export class BridgeRepo {
 
   // Channels
 
-  /** The channels of the chat (kind `linked`); the tickets and the suggestions are read apart. */
+  /**
+   * The places an Admin linked: the channels of the chat and the forums (not their posts). The tickets and the
+   * suggestions are read apart.
+   */
   async channels(): Promise<PortalChannelRow[]> {
     return this.db
       .select()
       .from(portalChannels)
-      .where(eq(portalChannels.kind, 'linked'))
+      .where(
+        or(
+          eq(portalChannels.kind, 'linked'),
+          and(eq(portalChannels.kind, 'forum'), isNull(portalChannels.parentId)),
+        ),
+      )
       .orderBy(asc(portalChannels.linkedAt), asc(portalChannels.channelId));
   }
 

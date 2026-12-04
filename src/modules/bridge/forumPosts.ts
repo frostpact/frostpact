@@ -71,6 +71,20 @@ export class ForumPostRepo {
     await this.db.update(forumPosts).set({ historyLoaded: true }).where(eq(forumPosts.threadId, threadId));
   }
 
+  /** A post locked on Discord: nobody writes there from the portal. False for a post that is not in the portal. */
+  async locked(threadId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ locked: forumPosts.locked })
+      .from(forumPosts)
+      .where(eq(forumPosts.threadId, threadId));
+    return row?.locked ?? false;
+  }
+
+  /** Discord refused a message because the post is locked: the portal knows it before the event of Discord comes. */
+  async setLocked(threadId: string): Promise<void> {
+    await this.db.update(forumPosts).set({ locked: true }).where(eq(forumPosts.threadId, threadId));
+  }
+
   /** The search text again, from the title and the first message as saved (none: the title alone). */
   async refreshSearch(threadId: string): Promise<void> {
     const [row] = await this.db

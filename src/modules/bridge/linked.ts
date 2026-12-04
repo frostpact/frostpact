@@ -33,6 +33,13 @@ export class LinkedChannels {
     return [...this.places.keys()];
   }
 
+  /** The posts of a forum in the portal, from memory: the counts of the Chat read them for every forum at every list. */
+  threadsOf(forumId: string): string[] {
+    const out: string[] = [];
+    for (const [id, place] of this.places) if (place.parentId === forumId) out.push(id);
+    return out;
+  }
+
   add(channelId: string, place: LinkedPlace = { kind: 'linked', parentId: null }): void {
     this.places.set(channelId, place);
   }
