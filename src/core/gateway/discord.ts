@@ -539,7 +539,15 @@ export class DiscordGuildGateway implements GuildGateway {
   async joinThread(threadId: string): Promise<void> {
     const thread = await this.tryGet(threadId);
     if (!thread?.isThread()) throw new ChannelGoneError(threadId);
-    await thread.join();
+    try {
+      await thread.join();
+    } catch (err) {
+      if (isDiscordError(err, RESTJSONErrorCodes.UnknownChannel)) throw new ChannelGoneError(threadId);
+      if (isDiscordError(err, RESTJSONErrorCodes.InvalidActionOnArchivedThread)) {
+        throw new ThreadArchivedError(threadId);
+      }
+      throw err;
+    }
   }
 
   forumInfo(forumId: string): ForumInfo | null {

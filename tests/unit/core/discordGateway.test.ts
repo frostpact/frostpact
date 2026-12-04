@@ -1123,6 +1123,37 @@ describe('DiscordGuildGateway forums', () => {
     await expect(gateway.joinThread('1300000000000000009')).rejects.toBeInstanceOf(ChannelGoneError);
   });
 
+  it('maps the errors of joining a thread like the other post calls', async () => {
+    const refuse = (code: number) => {
+      const err = new DiscordAPIError(
+        { code, message: 'no' },
+        code,
+        400,
+        'PUT',
+        'https://discord.com/api/x',
+        {},
+      );
+      const join = vi.fn(async () => {
+        throw err;
+      });
+      return { join, err };
+    };
+    const gatewayOf = (post: unknown) =>
+      new DiscordGuildGateway({ channels: { fetch: async () => post } } as unknown as Guild);
+    const gone = refuse(10003);
+    await expect(gatewayOf(thread({ join: gone.join })).joinThread(POST)).rejects.toBeInstanceOf(
+      ChannelGoneError,
+    );
+    const archived = refuse(50083);
+    const err = await gatewayOf(thread({ join: archived.join }))
+      .joinThread(POST)
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ThreadArchivedError);
+    expect((err as ThreadArchivedError).threadId).toBe(POST);
+    const other = refuse(50013);
+    await expect(gatewayOf(thread({ join: other.join })).joinThread(POST)).rejects.toBe(other.err);
+  });
+
   it('opens a post unless told to close it, and renames it without an identity token', async () => {
     const edit = vi.fn(async () => undefined);
     const post = thread({ edit });
