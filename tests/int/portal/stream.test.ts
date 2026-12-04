@@ -9,6 +9,7 @@ import { portalPerson, testIdentity } from '../../helpers/people.ts';
 import { PERSONAS } from '../helpers/adminEnv.ts';
 import { chatEnv } from '../helpers/chatEnv.ts';
 import { openTestDb, truncateAll } from '../helpers/db.ts';
+import { forumEnv } from '../helpers/forumEnv.ts';
 
 const handle = openTestDb();
 const { db } = handle;
@@ -753,5 +754,50 @@ describe('stream of the tickets', () => {
       );
     }
     await e.closeStreams();
+  });
+});
+
+describe('the event of a forum', () => {
+  it('reaches who sees the forum, with its id only, and nobody else', async () => {
+    const e = await forumEnv(db, { sse: { batchMs: 10 } });
+    const guides = await e.makeForum('guides');
+    await e.linkForum(guides.id);
+    const sasha = await e.approved('sasha', 'R2', '411111120');
+    const olga = await e.approved('olga', 'R2', '411111121', e.oak);
+    const open = async (id: typeof sasha.id) => {
+      const res = await e.portalGet('/api/portal/stream', await e.portalCookie(id));
+      expect(res.status).toBe(200);
+      await read(res, /retry: 5000\n\n/);
+      return res;
+    };
+    const seeing = await open(sasha.id);
+    const blind = await open(olga.id);
+    e.live.publish({ kind: 'forum', forumId: guides.id });
+    await tick(50);
+    await e.closeStreams();
+    expect(events(await read(seeing, /never/)).filter((x) => x.event === 'forum')).toEqual([
+      { event: 'forum', id: undefined, data: { forumId: guides.id } },
+    ]);
+    expect(events(await read(blind, /never/)).some((x) => x.event === 'forum')).toBe(false);
+  });
+
+  it('coalesces a burst of events of one forum, so the stream stays open', async () => {
+    const e = await forumEnv(db, { sse: { batchMs: 10 } });
+    const guides = await e.makeForum('guides');
+    await e.linkForum(guides.id);
+    const sasha = await e.approved('sasha', 'R2', '411111120');
+    const res = await e.portalGet('/api/portal/stream', await e.portalCookie(sasha.id));
+    await read(res, /retry: 5000\n\n/);
+    // Read all along, as a tab does: a stream nobody reads holds its writes back.
+    const tail = read(res, /never/);
+    for (let i = 0; i < 500; i++) e.live.publish({ kind: 'forum', forumId: guides.id });
+    await tick(500);
+    e.live.publish({ kind: 'forum', forumId: guides.id });
+    await tick(200);
+    await e.closeStreams();
+    const got = events(await tail).filter((x) => x.event === 'forum');
+    // Far fewer than 501, at least the first and the one after the burst; the stream was never closed on the way.
+    expect(got.length).toBeGreaterThanOrEqual(2);
+    expect(got.length).toBeLessThan(10);
   });
 });

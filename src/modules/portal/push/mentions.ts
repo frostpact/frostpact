@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, inArray } from 'drizzle-orm';
 import type { AllianceRoleRef } from '../../../core/actor.ts';
 import type { Db } from '../../../core/db/client.ts';
 import { portalChannelMutes } from '../../../core/db/schema.ts';
@@ -7,6 +7,7 @@ import type { IdentityRepo } from '../../../core/identity/identityRepo.ts';
 import type { IdentityId } from '../../../core/identity/types.ts';
 import type { LiveBus } from '../../../core/live.ts';
 import { cutText } from '../../../core/text.ts';
+import { isForumPost } from '../../bridge/kinds.ts';
 import type { BridgeMessageRow, PortalChannelRow } from '../../bridge/repo.ts';
 import type { MemberRepo } from '../../members/memberRepo.ts';
 import { expectedRoleIds } from '../../members/roles.ts';
@@ -36,12 +37,20 @@ export interface MentionDeps {
   now: () => Date;
 }
 
-async function mutedIn(db: Db, channelId: string, ids: readonly IdentityId[]): Promise<Set<IdentityId>> {
+/** Who of `ids` muted one of these places (a post and its forum). */
+async function mutedIn(
+  db: Db,
+  channelIds: readonly string[],
+  ids: readonly IdentityId[],
+): Promise<Set<IdentityId>> {
   const rows = await db
     .select({ id: portalChannelMutes.identityId })
     .from(portalChannelMutes)
     .where(
-      and(eq(portalChannelMutes.channelId, channelId), inArray(portalChannelMutes.identityId, [...ids])),
+      and(
+        inArray(portalChannelMutes.channelId, [...channelIds]),
+        inArray(portalChannelMutes.identityId, [...ids]),
+      ),
     );
   return new Set(rows.map((r) => r.id));
 }
@@ -110,9 +119,14 @@ export class MentionPushes {
       ...new Set([...ticketed, ...row.mentionedIdentityIds.filter((id) => !members.includes(id))]),
     ].filter((id) => id !== row.authorIdentityId);
     if (candidates.length === 0) return;
+    // The silence of a forum covers its posts.
     const [refs, muted] = await Promise.all([
       this.d.allianceRoles(),
-      mutedIn(bridge.deps.db, row.channelId, candidates),
+      mutedIn(
+        bridge.deps.db,
+        isForumPost(link) ? [row.channelId, link.parentId] : [row.channelId],
+        candidates,
+      ),
     ]);
     // Who sees the place now, with the permissions of Discord or as a person of the ticket.
     const people = new Set<IdentityId>();
