@@ -85,6 +85,7 @@ describe('GET /api/admin/events', () => {
         donations: false,
         portal: true,
         chat: true,
+        ai: false,
       },
     });
     const dax = await e.signIn('dax');

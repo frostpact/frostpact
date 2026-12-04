@@ -182,6 +182,7 @@ describe('GET /api/admin/giftcodes and /giftcodes/:code', () => {
         donations: false,
         portal: true,
         chat: true,
+        ai: false,
       },
     });
     expect(await off.json(await off.get('/api/admin/giftcodes', await off.signIn('root')), 404)).toEqual({
@@ -200,6 +201,7 @@ describe('the giftcodes module off, on the changes', () => {
         donations: false,
         portal: true,
         chat: true,
+        ai: false,
       },
     });
     const root = await off.signIn('root');

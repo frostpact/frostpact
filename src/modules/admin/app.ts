@@ -38,6 +38,7 @@ import { mountPortalRoutes } from './routes/portal.ts';
 import { mountPortalChannelsRoutes } from './routes/portalChannels.ts';
 import { mountOverviewRoutes } from './routes/overview.ts';
 import { mountRequestsRoutes } from './routes/requests.ts';
+import { mountAiRoutes } from './routes/ai.ts';
 import { mountSettingsRoutes } from './routes/settings.ts';
 import type { AdminServices } from './routes/services.ts';
 import { mountStaffRoutes } from './routes/staff.ts';
@@ -144,6 +145,7 @@ export function createAdminApp(deps: AdminDeps): AdminApp {
   mountDonationsRoutes(app, s);
   mountAlliancesRoutes(app, s);
   mountSettingsRoutes(app, s);
+  mountAiRoutes(app, s);
   mountExportsRoutes(app, s);
 
   // The web build: / goes to the staff area, every /admin/* path gets admin.html.

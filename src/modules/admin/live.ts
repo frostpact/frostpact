@@ -23,6 +23,8 @@ export function groupsFor(event: LiveEvent): QueryGroup[] {
       if (event.action.startsWith('portal.channel.')) return ['portal-channels', 'activity'];
       if (event.action.startsWith('portal.silence')) return ['member', 'activity'];
       return ['activity'];
+    case 'ai':
+      return ['ai-settings', 'ai-usage', 'activity'];
     default:
       return ['activity'];
   }

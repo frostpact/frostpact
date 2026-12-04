@@ -53,6 +53,15 @@ export const adminStrings = {
   // The zod messages of a code in a path and of a month.
   notAGiftCode: 'Not a gift code.',
   notAMonth: 'Use a month as YYYY-MM.',
+  // Settings → AI and AI usage.
+  aiFeatureOff: 'This AI feature is turned off.',
+  aiModel: 'Choose a model of the list.',
+  aiEffort: 'Choose an effort of the list.',
+  aiBudget: 'Use an amount above 0 and up to 1000.',
+  aiLimit: 'Use a whole number from 1 to 1000.',
+  notADay: 'Use a day as YYYY-MM-DD.',
+  aiRangeOrder: 'The first day must not be after the last.',
+  aiRangeLong: 'Choose at most 366 days.',
   presetScope: (scope: 'alliance' | 'state') =>
     scope === 'state'
       ? 'This event of the catalog is for the whole state: choose Whole state.'

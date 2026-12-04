@@ -250,6 +250,7 @@ describe('Add member', () => {
           donations: false,
           portal: true,
           chat: true,
+          ai: false,
         },
       });
       const p = await preview(await e.send('POST', ADD, await e.signIn('dax'), e.body()));

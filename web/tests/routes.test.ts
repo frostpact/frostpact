@@ -32,7 +32,15 @@ describe('isReleased', () => {
 describe('isOpen', () => {
   const me = (role: 'admin' | 'R4', events = true) => ({
     role,
-    modules: { events, giftcodes: true, giftcodeRedeem: true, donations: true, portal: true, chat: true },
+    modules: {
+      events,
+      giftcodes: true,
+      giftcodeRedeem: true,
+      donations: true,
+      portal: true,
+      chat: true,
+      ai: false,
+    },
   });
   it('hides the pages of a part of the bot that is off, and those not released', () => {
     expect(isOpen('/events', me('R4'))).toBe(true);
@@ -53,6 +61,7 @@ describe('isOpen', () => {
           donations: false,
           portal: true,
           chat: true,
+          ai: false,
         },
       }),
     ).toBe(false);
@@ -66,6 +75,7 @@ describe('isOpen', () => {
           donations: true,
           portal: true,
           chat: true,
+          ai: false,
         },
       }),
     ).toBe(false);
@@ -80,6 +90,7 @@ describe('isOpen on the routes of the Admins only', () => {
     donations: true,
     portal: true,
     chat: true,
+    ai: false,
   };
   it('closes them to an R4 even with their module on, and opens them to an Admin', () => {
     for (const path of ['/donations', '/donations/settings', '/alliances', '/alliances?tag=ELM']) {
@@ -118,6 +129,7 @@ describe('signInUrl', () => {
         donations: true,
         portal: true,
         chat: on,
+        ai: false,
       },
     });
     expect(isOpen('/portal-channels', chat('admin', true))).toBe(true);

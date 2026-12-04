@@ -351,6 +351,7 @@ describe('GET /api/admin/members/:id', () => {
         donations: false,
         portal: true,
         chat: true,
+        ai: false,
       },
     });
     const d = await detail(await e.get(`/api/admin/members/${testIdentity(ID.bo)}`, await e.signIn('dax')));
@@ -368,6 +369,7 @@ describe('GET /api/admin/members/:id', () => {
         donations: false,
         portal: true,
         chat: true,
+        ai: false,
       },
     });
     const d = await detail(await e.get(`/api/admin/members/${testIdentity(ID.bo)}`, await e.signIn('dax')));

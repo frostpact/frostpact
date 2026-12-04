@@ -46,6 +46,8 @@ export interface Me {
     donations: boolean;
     portal: boolean;
     chat: boolean;
+    /** An AI feature is on (translate): Settings → AI and AI usage, for the Admins. */
+    ai: boolean;
   };
   /** The chat of the portal, for the link in the panel; null when the portal or the chat (the bridge module) is off. */
   portalChatUrl: string | null;
@@ -544,6 +546,57 @@ export interface LeaderItem {
   dots: AttendanceDot[];
 }
 
+// AI settings and AI usage (Admins only).
+
+export type AiFeature = 'translate' | 'writing';
+export type AiEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+/** How a request to the model ended: answered (also from the cache of the translations), by a fallback model, refused, cut, not the expected answer, stopped by the budget or the hourly limit, failed. */
+export type AiOutcome =
+  'ok' | 'refused' | 'fallback' | 'truncated' | 'invalid' | 'budget' | 'rate_limited' | 'error';
+export interface AiModelView {
+  id: string;
+  name: string;
+  /** US dollars per million tokens. */
+  prices: { input: number; output: number; cacheWrite: number; cacheRead: number };
+  efforts: AiEffort[];
+  /** The effort the API uses when a request sends none. */
+  defaultEffort: AiEffort;
+  /** Asks Anthropic for another model when it refuses (Sonnet and Opus). */
+  serverFallback: boolean;
+}
+/** A setting: what the feature uses, the value of the environment and the one saved in the panel (null: none). */
+export interface AiSettingValue<T> {
+  value: T;
+  env: T;
+  saved: T | null;
+}
+export interface AiFeatureSettingsView {
+  feature: AiFeature;
+  model: AiSettingValue<string>;
+  effort: AiSettingValue<AiEffort>;
+  monthlyBudgetUsd: AiSettingValue<number>;
+  userLimitPerHour: AiSettingValue<number>;
+  /** The tokens of a typical request: the estimate from the prices. */
+  typicalTokens: { input: number; output: number };
+  /** This month (UTC): the spending, the requests the model answered and their average cost (null without any). */
+  month: { spentUsd: number; answered: number; avgCostUsd: number | null };
+  updatedBy: PersonRef | null;
+  updatedAt: ISO | null;
+}
+export interface AiSettingsInfo {
+  models: AiModelView[];
+  /** The AI features turned on. */
+  features: AiFeatureSettingsView[];
+}
+/** A save of Settings → AI: every field, null for the value of the environment. */
+export interface AiSettingsBody {
+  feature: AiFeature;
+  model: string | null;
+  effort: AiEffort | null;
+  monthlyBudgetUsd: number | null;
+  userLimitPerHour: number | null;
+}
+
 // What the panel needs beyond the types above.
 
 /** The first element of every query key on the web: what a stream event or a change invalidates. */
@@ -567,7 +620,9 @@ export type QueryGroup =
   | 'alliances'
   | 'settings'
   | 'discord-users'
-  | 'portal-channels';
+  | 'portal-channels'
+  | 'ai-settings'
+  | 'ai-usage';
 /** The codes of /admin/login?error=. */
 export type SignInError =
   | 'denied'

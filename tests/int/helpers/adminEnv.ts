@@ -155,6 +155,7 @@ export async function adminEnv<P extends PlayerDataProvider = FakePlayerData>(
     donations: false,
     portal: portalOpts !== null,
     chat: opts.chat ?? true,
+    ai: true,
   };
   // The members services as the module builds them: their audit rows reach the live bus, #bot-log is `posted`.
   const audit = new AuditLog(db, async (text) => void e.posted.push(text), e.logger, live, e.identities);
@@ -327,6 +328,7 @@ export async function adminEnv<P extends PlayerDataProvider = FakePlayerData>(
       managed: e.managed,
     }),
     donations,
+    aiSettings: ai.settings,
     limits: { backfillDays: giftDeps.backfillDays, maxFarmAccounts: membersDeps.maxFarmAccounts },
     audit,
     setup: e.setup,

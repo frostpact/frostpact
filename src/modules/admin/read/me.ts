@@ -21,6 +21,8 @@ export interface AdminModules {
   portal: boolean;
   /** The chat of the portal (the bridge module): its channels page is only there when it is on. */
   chat: boolean;
+  /** An AI feature is on (translate): Settings → AI and AI usage. */
+  ai: boolean;
 }
 
 const verdict = (ok: boolean, reason: string): Verdict => (ok ? { ok: true } : { ok: false, reason });
