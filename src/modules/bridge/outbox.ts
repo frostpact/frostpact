@@ -21,7 +21,8 @@ import type { IdentityId } from '../../core/identity/types.ts';
 import { SecretBoxError } from '../../core/secretBox.ts';
 import type { BridgeDeps } from './deps.ts';
 import { DiscordUnavailableError } from './errors.ts';
-import { chatEvent } from './live.ts';
+import { isForumPost } from './kinds.ts';
+import { chatEvent, forumEvent } from './live.ts';
 import type { ChannelLinks } from './links.ts';
 import { KeyedQueue } from './queue.ts';
 import type { BridgeMessageRow, BridgeRepo, NewPortalMessage, PortalChannelRow } from './repo.ts';
@@ -171,6 +172,9 @@ export class BridgeOutbox {
       if (this.stopped) return;
       const link = await this.repo.channel(row.channelId);
       if (!link) return; // unlinked: the cascade took the row
+      // A closed post of a forum opens before the first attempt; Discord opening it with the message is the fallback
+      // (inThread).
+      if (attempt === 1) await this.openClosedPost(link);
       let sent;
       // Where the search for a lost answer starts: before this attempt, with the margin of the clock.
       const since = SnowflakeUtil.generate({
@@ -209,6 +213,7 @@ export class BridgeOutbox {
           );
           if (found) return void (await this.saveSent(row, found));
         }
+        if (err instanceof ThreadLockedError && isForumPost(link)) await this.lockedMeanwhile(link);
         if (attempt >= SEND_ATTEMPTS || permanent(err)) {
           this.deps.logger.warn({ err, rowId, channelId: row.channelId, attempt }, 'portal message not sent');
           const failed = await this.repo.markFailed(row.id);
@@ -225,6 +230,30 @@ export class BridgeOutbox {
   }
 
   /** A wait that `stop()` cuts short. */
+  /** A closed post of a linked forum that is not locked opens before the message goes: a refusal is only a warning. */
+  private async openClosedPost(link: PortalChannelRow): Promise<void> {
+    if (!isForumPost(link)) return;
+    const post = await this.repo.forumPosts.get(link.channelId);
+    if (!post?.archived || post.locked) return;
+    try {
+      await this.deps.gateway().updatePost(link.channelId, { archived: false });
+    } catch (err) {
+      this.deps.logger.warn(
+        { err, channelId: link.channelId },
+        'portal forums: could not open a closed post',
+      );
+    }
+  }
+
+  /**
+   * Discord refused the message because the post was locked meanwhile: the portal marks it at once and its page reads it
+   * again ("This post is locked"), before the event of Discord comes.
+   */
+  private async lockedMeanwhile(link: PortalChannelRow & { parentId: string }): Promise<void> {
+    await this.repo.forumPosts.setLocked(link.channelId);
+    this.deps.live.publish(forumEvent(link.parentId));
+  }
+
   private async pause(ms: number): Promise<void> {
     await Promise.race([this.deps.sleep(ms), this.woken]);
   }

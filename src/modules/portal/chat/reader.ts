@@ -1,3 +1,4 @@
+import { sumCounts } from './forumList.ts';
 import { ApiError } from '../../../core/web/errors.ts';
 import type { ChannelAbilities } from '../../../core/discordPermissions.ts';
 import type { PermissionView } from '../../../core/gateway/types.ts';
@@ -99,12 +100,14 @@ export class ChatReader {
     count: UnreadCount | undefined,
     muted: boolean,
     timedOut: boolean,
+    forumType: PortalChannel['forumType'],
   ): PortalChannel {
     return {
       id: p.link.channelId,
       name,
       category,
       kind: p.link.kind,
+      forumType,
       can: timedOut
         ? { ...p.can, write: false, attach: false, mentionEveryone: false, manageMessages: false }
         : p.can,
@@ -115,26 +118,39 @@ export class ChatReader {
     };
   }
 
-  /** The channels the person sees, in the order of Discord; a timeout of Discord takes the writing away. */
+  /**
+   * The channels and forums the person sees, in the order of Discord; a forum counts the messages of its posts. A
+   * timeout of Discord takes the writing away.
+   */
   async channels(viewer: Viewer): Promise<PortalChannel[]> {
-    const { repo, access } = this.deps.bridge;
+    const { repo, access, linked } = this.deps.bridge;
     const visible = await access.visible(viewer);
-    const ids = visible.map((v) => v.link.channelId);
+    const postsOf = new Map(
+      visible
+        .filter((v) => v.link.kind === 'forum')
+        .map((v) => [v.link.channelId, linked.threadsOf(v.link.channelId)]),
+    );
+    const ids = [
+      ...visible.filter((v) => v.link.kind !== 'forum').map((v) => v.link.channelId),
+      ...[...postsOf.values()].flat(),
+    ];
     const [counts, muted] = await Promise.all([
       repo.unread(viewer.identityId, ids),
       repo.muted(viewer.identityId),
     ]);
     const timedOut = activeTimeout(viewer, this.deps.now()) !== null;
-    return visible.map((v) =>
-      this.toChannel(
+    return visible.map((v) => {
+      const posts = postsOf.get(v.link.channelId);
+      return this.toChannel(
         v,
         v.channel.name,
         v.category ? { id: v.category.id, name: v.category.name } : null,
-        counts.get(v.link.channelId),
+        posts === undefined ? counts.get(v.link.channelId) : sumCounts(posts.map((id) => counts.get(id))),
         muted.has(v.link.channelId),
         timedOut,
-      ),
-    );
+        v.link.kind !== 'forum' ? null : v.channel.type === 'media' ? 'media' : 'forum',
+      );
+    });
   }
 
   /**
@@ -153,7 +169,7 @@ export class ChatReader {
     const timedOut = activeTimeout(viewer, this.deps.now()) !== null;
     // A thread is not in the view: the page names it (the title of the suggestion).
     const name = names.channels.get(channelId)?.name ?? '';
-    return this.toChannel(place, name, null, counts.get(channelId), muted.has(channelId), timedOut);
+    return this.toChannel(place, name, null, counts.get(channelId), muted.has(channelId), timedOut, null);
   }
 
   /** The channels that are not muted and have unread messages. */
