@@ -568,14 +568,14 @@ const textIn = (column: AnyPgColumn, values: readonly string[]) =>
 
 /**
  * What the model cost in a month (UTC) for one feature, from the `usage` of each answer: the monthly budget of the
- * feature. The rows written before the feature column are the translations' (its default).
+ * feature. The rows written before the feature column are the translations' (the migration sets them).
  */
 export const aiUsage = pgTable(
   'ai_usage',
   {
     /** The first day of the month, e.g. 2026-12-01. */
     month: date('month', { mode: 'string' }).notNull(),
-    feature: text('feature', { enum: AI_FEATURES }).notNull().default('translate'),
+    feature: text('feature', { enum: AI_FEATURES }).notNull(),
     /** Every input token, the cached ones included. */
     inputTokens: bigint('input_tokens', { mode: 'number' }).notNull().default(0),
     outputTokens: bigint('output_tokens', { mode: 'number' }).notNull().default(0),
@@ -635,7 +635,7 @@ export const aiCalls = pgTable(
     effort: text('effort').notNull(),
     /** Who asked; null after Delete my data. */
     identityId: uuid('identity_id')
-      .references(() => identities.id)
+      .references(() => identities.id, { onDelete: 'set null' })
       .$type<IdentityId>(),
     outcome: text('outcome', { enum: AI_OUTCOMES }).notNull(),
     /** The input neither read from nor written to the prompt cache, as the API counts it. */
@@ -652,6 +652,7 @@ export const aiCalls = pgTable(
   (t) => [
     index('ai_calls_at').on(t.at),
     index('ai_calls_feature_at').on(t.feature, t.at),
+    index('ai_calls_identity').on(t.identityId),
     check('ai_calls_feature', textIn(t.feature, AI_FEATURES)),
     check('ai_calls_outcome', textIn(t.outcome, AI_OUTCOMES)),
   ],

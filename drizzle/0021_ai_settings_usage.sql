@@ -29,13 +29,16 @@ CREATE TABLE "ai_settings" (
 	CONSTRAINT "ai_settings_feature" CHECK ("ai_settings"."feature" in ('translate', 'writing'))
 );
 --> statement-breakpoint
--- By hand: drizzle-kit cannot name the primary key of a column (the 0006 made "month" one) and adds the new key
--- before the column. The rows of before get the feature 'translate' from the default, then the key changes.
+-- By hand, two edits. drizzle-kit cannot name the primary key of a column (the 0006 made "month" one) and adds the
+-- new key before the column. The column is also added with a default, which drizzle-kit leaves out, because the rows of
+-- before need the feature 'translate': the default goes at once, so a writer must name its feature.
 ALTER TABLE "ai_usage" ADD COLUMN "feature" text DEFAULT 'translate' NOT NULL;--> statement-breakpoint
+ALTER TABLE "ai_usage" ALTER COLUMN "feature" DROP DEFAULT;--> statement-breakpoint
 ALTER TABLE "ai_usage" DROP CONSTRAINT "ai_usage_pkey";--> statement-breakpoint
 ALTER TABLE "ai_usage" ADD CONSTRAINT "ai_usage_month_feature_pk" PRIMARY KEY("month","feature");--> statement-breakpoint
-ALTER TABLE "ai_calls" ADD CONSTRAINT "ai_calls_identity_id_identities_id_fk" FOREIGN KEY ("identity_id") REFERENCES "public"."identities"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ai_calls" ADD CONSTRAINT "ai_calls_identity_id_identities_id_fk" FOREIGN KEY ("identity_id") REFERENCES "public"."identities"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ai_settings" ADD CONSTRAINT "ai_settings_updated_by_identities_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."identities"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "ai_calls_at" ON "ai_calls" USING btree ("at");--> statement-breakpoint
 CREATE INDEX "ai_calls_feature_at" ON "ai_calls" USING btree ("feature","at");--> statement-breakpoint
+CREATE INDEX "ai_calls_identity" ON "ai_calls" USING btree ("identity_id");--> statement-breakpoint
 ALTER TABLE "ai_usage" ADD CONSTRAINT "ai_usage_feature" CHECK ("ai_usage"."feature" in ('translate', 'writing'));
