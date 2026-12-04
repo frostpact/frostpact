@@ -1,5 +1,8 @@
 import { eq } from 'drizzle-orm';
 import {
+  aiCalls,
+  aiSettings,
+  aiUsage,
   auditLog,
   eventOccurrences,
   eventRsvps,
@@ -308,6 +311,55 @@ export async function seedE2e(e: SeedEnv, now: Date): Promise<void> {
     announcedAt: thisMonth(ago(HOUR)),
     discordMessageId: 'e2e-announcement',
   });
+  // The AI: the spending of the translations this month (AI usage) and a few requests of the last hours.
+  const vikId = await who(PERSONAS.vik.id);
+  const daxId = await who(PERSONAS.dax.id);
+  await e.db.insert(aiUsage).values({
+    month: new Date(monthStart).toISOString().slice(0, 10),
+    feature: 'translate',
+    inputTokens: 1_200_000,
+    outputTokens: 300_000,
+    costUsd: 0.42,
+  });
+  const translation = (
+    at: Date,
+    identityId: IdentityId,
+    over: Partial<typeof aiCalls.$inferInsert> = {},
+  ): typeof aiCalls.$inferInsert => ({
+    at,
+    feature: 'translate',
+    model: 'claude-haiku-5-5',
+    effort: 'low',
+    identityId,
+    outcome: 'ok',
+    inputTokens: 900,
+    outputTokens: 120,
+    costUsd: 0.00015,
+    durationMs: 650,
+    details: { mode: 'portal', source: 'Spanish', target: 'English', cached: false },
+    ...over,
+  });
+  await e.db.insert(aiCalls).values([
+    translation(thisMonth(ago(2 * HOUR)), vikId),
+    translation(thisMonth(ago(3 * HOUR)), daxId, {
+      details: { mode: 'menu', source: 'Russian', target: 'English', cached: false },
+    }),
+    translation(thisMonth(ago(4 * HOUR)), daxId, {
+      inputTokens: 0,
+      outputTokens: 0,
+      costUsd: 0,
+      durationMs: null,
+      details: { mode: 'menu', source: 'Spanish', target: 'English', cached: true },
+    }),
+    translation(thisMonth(ago(5 * HOUR)), vikId, {
+      outcome: 'refused',
+      inputTokens: 600,
+      outputTokens: 0,
+      costUsd: 0.00006,
+      durationMs: 900,
+      details: { mode: 'menu', source: null, target: 'English', cached: false },
+    }),
+  ]);
   await seedChat(e);
 }
 
@@ -433,6 +485,10 @@ export async function resetE2e(e: SeedEnv, now: Date): Promise<void> {
   await e.db.delete(translationRequests);
   await e.db.delete(tempChannels);
   // The people go last, every row that points at them is gone; the seed makes them again.
+  // The AI: its rows point at the people without cascade; the settings a story saved go too.
+  await e.db.delete(aiCalls);
+  await e.db.delete(aiUsage);
+  await e.db.delete(aiSettings);
   await e.db.delete(identities);
   await seedPeople(e.db);
   await seedE2e(e, now);
