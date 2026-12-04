@@ -199,7 +199,7 @@ describe('linking a forum from the panel', () => {
     const { e, guides, forumRows, holdJoins } = await setup();
     e.post(guides.id, 'A');
     e.post(guides.id, 'B');
-    const { release } = holdJoins();
+    const { release, joined } = holdJoins();
     await e.bridge.links.link(await e.root(), guides.id);
     const unlinking = e.bridge.links.unlink(await e.root(), guides.id);
     release();
@@ -207,6 +207,47 @@ describe('linking a forum from the panel', () => {
     await e.bridge.links.idle();
     expect(await forumRows(guides.id)).toEqual([]);
     expect(await db.select().from(forumPosts)).toEqual([]);
+    // Cancelling is what stops the second post: only the one on its way was joined.
+    expect(joined).toHaveLength(1);
+    expect(e.posted.filter((p) => p.includes('not loaded'))).toEqual([]);
+  });
+
+  it('leaves no forum and no webhook behind when the forum is unlinked while a post of it is being linked', async () => {
+    const { e, guides, forumRows, hooksIn } = await setup();
+    await e.linkForum(guides.id);
+    const bear = e.post(guides.id, 'Bear Trap');
+    const info = await e.gw.getPost(bear);
+    if (!info) throw new Error('no post');
+    // The unlink lands right after the post has seen its forum, before it asks for the webhook of the forum.
+    const channel = e.bridge.repo.channel.bind(e.bridge.repo);
+    let unlinked = false;
+    vi.spyOn(e.bridge.repo, 'channel').mockImplementation(async (id) => {
+      const row = await channel(id);
+      if (id === guides.id && row && !unlinked) {
+        unlinked = true;
+        await e.bridge.links.unlink(await e.root(), guides.id);
+      }
+      return row;
+    });
+    expect(await e.bridge.links.linkPost(guides.id, info)).toBe('failed');
+    expect(unlinked).toBe(true);
+    expect(await forumRows(guides.id)).toEqual([]);
+    expect(hooksIn(guides.id)).toEqual([]);
+    expect(e.bridge.linked.has(guides.id)).toBe(false);
+    expect(e.bridge.linked.has(bear)).toBe(false);
+  });
+
+  it('says nothing in #bot-log of the posts it did not load when the load was cancelled', async () => {
+    const { e, guides, holdJoins } = await setup();
+    e.post(guides.id, 'A');
+    const { release } = holdJoins();
+    await e.bridge.links.link(await e.root(), guides.id);
+    // The only post fails, and the load was cancelled meanwhile.
+    vi.spyOn(e.bridge.repo.forumPosts, 'setHistoryLoaded').mockRejectedValue(new Error('db down'));
+    const unlinking = e.bridge.links.unlink(await e.root(), guides.id);
+    release();
+    await unlinking;
+    await e.bridge.links.idle();
     expect(e.posted.filter((p) => p.includes('not loaded'))).toEqual([]);
   });
 
