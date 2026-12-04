@@ -14,6 +14,7 @@ const { order, state, services } = vi.hoisted(() => {
         state.loaded = true;
       },
       has: (channelId: string) => state.loaded && channelId === 'ch1',
+      place: (_channelId: string) => null,
     },
     outbox: {
       stop: () => void order.push('stop'),
@@ -25,6 +26,14 @@ const { order, state, services } = vi.hoisted(() => {
       linkOpenTickets: async (): Promise<number> => (order.push('linkOpenTickets'), 0),
       stop: async () => void order.push('linksStop'),
       dropDeleted: async () => undefined,
+    },
+    forumSync: {
+      sync: async () => void order.push('syncForums'),
+      stop: () => void order.push('forumsStop'),
+      idle: async () => void order.push('forumsIdle'),
+      created: async () => undefined,
+      updated: async () => undefined,
+      settingsChanged: () => undefined,
     },
     inbox: {
       catchUp: async () => void order.push('catchUp'),
@@ -60,9 +69,9 @@ describe('bridge module listen', () => {
 });
 
 describe('bridge module onStop', () => {
-  it('stops the waits between attempts, then waits for the delivery and the link of the open tickets on their way', async () => {
+  it('stops the waits between attempts and the readings of the forums, then waits for what is on its way', async () => {
     await createBridgeModule().onStop?.({} as ModuleContext);
-    expect(order).toEqual(['stop', 'idle', 'linksStop']);
+    expect(order).toEqual(['stop', 'forumsStop', 'idle', 'linksStop', 'forumsIdle']);
   });
 });
 
@@ -71,13 +80,13 @@ describe('bridge module onReady', () => {
     const ctx = ctxWith(vi.fn());
     await createBridgeModule().onReady?.(ctx);
     await vi.waitFor(() => expect(order).toContain('catchUp'));
-    expect(order).toEqual(['failStuck', 'dropMissing', 'catchUp']);
+    expect(order).toEqual(['failStuck', 'dropMissing', 'syncForums', 'catchUp']);
   });
 
   it('links the open tickets after the drop, only with the portal and the tickets on', async () => {
     await createBridgeModule().onReady?.(ctxWith(vi.fn(), ['portal', 'tickets']));
     await vi.waitFor(() => expect(order).toContain('catchUp'));
-    expect(order).toEqual(['failStuck', 'dropMissing', 'linkOpenTickets', 'catchUp']);
+    expect(order).toEqual(['failStuck', 'dropMissing', 'syncForums', 'linkOpenTickets', 'catchUp']);
 
     for (const enabled of [['portal'], ['tickets']]) {
       order.length = 0;

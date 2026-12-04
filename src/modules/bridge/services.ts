@@ -8,6 +8,7 @@ import { deriveKey } from '../../core/web/cookies.ts';
 import { MemberRepo } from '../members/memberRepo.ts';
 import { ChannelAccess } from './access.ts';
 import { WEBHOOK_KEY_INFO, type BridgeDeps } from './deps.ts';
+import { ForumSync } from './forumSync.ts';
 import { BridgeInbox } from './inbox.ts';
 import { LinkedChannels } from './linked.ts';
 import { MediaCache } from './media.ts';
@@ -26,6 +27,7 @@ export interface BridgeServices {
   inbox: BridgeInbox;
   vault: WebhookVault;
   links: ChannelLinks;
+  forumSync: ForumSync;
   outbox: BridgeOutbox;
   media: MediaCache;
   uploads: UploadStore;
@@ -59,6 +61,7 @@ export function createBridgeServices(deps: BridgeDeps): BridgeServices {
     inbox,
     vault,
     links,
+    forumSync: new ForumSync({ deps, repo, links, inbox, linked }),
     outbox: new BridgeOutbox({ deps, repo, vault, links, files: uploads }),
     media: new MediaCache(deps, repo),
     uploads,

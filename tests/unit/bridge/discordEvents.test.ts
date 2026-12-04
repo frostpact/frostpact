@@ -3,6 +3,7 @@ import type { Client } from 'discord.js';
 import { Events } from 'discord.js';
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
+import type { LinkedPlace } from '../../../src/modules/bridge/linked.ts';
 import { catchUpInBackground } from '../../../src/modules/bridge/inbox.ts';
 import { listenForChat } from '../../../src/modules/bridge/discordEvents.ts';
 
@@ -10,6 +11,16 @@ const GUILD = 'guild-1';
 const LINKED = 'chan-linked';
 /** A thread of #suggestions in the portal. */
 const THREAD = 'thread-linked';
+
+/** A forum an Admin linked, and one of its posts in the portal. */
+const FORUM = 'forum-linked';
+const POST = 'post-linked';
+const PLACES = new Map<string, LinkedPlace>([
+  [LINKED, { kind: 'linked', parentId: null }],
+  [THREAD, { kind: 'suggestion', parentId: 'suggestions' }],
+  [FORUM, { kind: 'forum', parentId: null }],
+  [POST, { kind: 'forum', parentId: FORUM }],
+]);
 
 /** Just enough of a discord.js Message for toChatMessage. */
 const message = (over: Record<string, unknown> = {}) => ({
@@ -41,14 +52,20 @@ function setup(logger = pino({ level: 'silent' })) {
     reacted: vi.fn().mockResolvedValue(undefined),
   };
   const links = { dropDeleted: vi.fn().mockResolvedValue(undefined) };
+  const forums = {
+    created: vi.fn().mockResolvedValue(undefined),
+    updated: vi.fn().mockResolvedValue(undefined),
+    settingsChanged: vi.fn(),
+  };
   listenForChat(client as unknown as Client, {
     guildId: GUILD,
-    linked: { has: (id) => id === LINKED || id === THREAD },
+    linked: { has: (id) => PLACES.has(id), place: (id) => PLACES.get(id) ?? null },
     inbox,
     links,
+    forums,
     logger,
   });
-  return { client, inbox, links };
+  return { client, inbox, links, forums };
 }
 
 const settle = () => new Promise((r) => setImmediate(r));
@@ -222,5 +239,59 @@ describe('catchUpInBackground', () => {
       expect.objectContaining({ err: expect.any(Error) }),
       expect.any(String),
     );
+  });
+});
+
+/** Just enough of a thread of discord.js for toPostInfo. */
+const thread = (over: Record<string, unknown> = {}) => ({
+  id: 'post-new',
+  guildId: GUILD,
+  parentId: FORUM,
+  name: 'Bear Trap',
+  ownerId: 'u1',
+  createdTimestamp: Date.parse('2026-12-01T10:00:00Z'),
+  flags: { has: () => false },
+  archived: false,
+  locked: false,
+  appliedTags: [],
+  archiveTimestamp: null,
+  ...over,
+});
+
+describe('listenForChat: the posts of the linked forums', () => {
+  it('links a post made in a linked forum, not a thread the bot was only added to', async () => {
+    const { client, forums } = setup();
+    client.emit(Events.ThreadCreate, thread(), true);
+    client.emit(Events.ThreadCreate, thread({ id: 'post-joined' }), false);
+    client.emit(Events.ThreadCreate, thread({ id: 'post-other', parentId: 'chan-other' }), true);
+    client.emit(Events.ThreadCreate, thread({ id: 'post-suggestion', parentId: 'suggestions' }), true);
+    client.emit(Events.ThreadCreate, thread({ guildId: 'other-guild' }), true);
+    await settle();
+    expect(forums.created).toHaveBeenCalledOnce();
+    expect(forums.created).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'post-new', forumId: FORUM, title: 'Bear Trap', ownerId: 'u1' }),
+    );
+  });
+
+  it('passes on the changes of a linked post, and of a post of a linked forum not in the portal yet', async () => {
+    const { client, forums } = setup();
+    const closedAt = Date.parse('2026-12-02T10:00:00Z');
+    client.emit(Events.ThreadUpdate, {}, thread({ id: POST, archived: true, archiveTimestamp: closedAt }));
+    client.emit(Events.ThreadUpdate, {}, thread({ id: 'post-missing' }));
+    client.emit(Events.ThreadUpdate, {}, thread({ id: THREAD, parentId: 'suggestions' }));
+    client.emit(Events.ThreadUpdate, {}, thread({ id: 'elsewhere', parentId: 'chan-other' }));
+    await settle();
+    expect(forums.updated.mock.calls.map(([p]) => [p.id, p.archived, p.archivedAt])).toEqual([
+      [POST, true, new Date(closedAt)],
+      ['post-missing', false, null],
+    ]);
+  });
+
+  it('tells the page of a linked forum that its settings changed', () => {
+    const { client, forums } = setup();
+    client.emit(Events.ChannelUpdate, {}, { id: FORUM, guildId: GUILD });
+    client.emit(Events.ChannelUpdate, {}, { id: LINKED, guildId: GUILD });
+    client.emit(Events.ChannelUpdate, {}, { id: FORUM, guildId: 'other-guild' });
+    expect(forums.settingsChanged.mock.calls).toEqual([[FORUM]]);
   });
 });
