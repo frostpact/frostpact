@@ -42,6 +42,8 @@ const ADMIN_PAGES = [
   { path: '/admin/donations', heading: 'Donations' },
   { path: '/admin/donations/settings', heading: 'Donation settings' },
   { path: '/admin/alliances', heading: 'Alliances' },
+  { path: '/admin/settings/ai', heading: 'AI settings' },
+  { path: '/admin/ai-usage', heading: 'AI usage' },
 ];
 
 // Each page load opens the stream again: 10 a minute per session, so each group of pages has its own.

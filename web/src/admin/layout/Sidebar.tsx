@@ -36,7 +36,7 @@ interface NavEntry {
 }
 
 const linkBase =
-  'group relative flex items-center gap-3 h-10 rounded-xl text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60';
+  'group relative flex shrink-0 items-center gap-3 h-10 rounded-xl text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60';
 const linkIdle = 'text-ink-muted hover:bg-surface-muted hover:text-ink';
 const linkActive =
   'bg-primary-50 text-primary font-semibold before:absolute before:-left-3 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r-full before:bg-accent';

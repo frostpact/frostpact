@@ -41,6 +41,7 @@ async function panelPages(page: Page): Promise<string[][]> {
       '/admin/alliances',
       '/admin/portal-channels',
     ],
+    ['/admin/settings/ai', '/admin/ai-usage'],
   ];
 }
 
@@ -54,7 +55,7 @@ for (const theme of THEMES) {
       expect(consoleErrors).toEqual([]);
     });
 
-    for (const group of [0, 1, 2]) {
+    for (const group of [0, 1, 2, 3]) {
       test(`on the pages of group ${group + 1}`, async ({ page, consoleErrors }) => {
         test.setTimeout(60_000);
         await signIn(page, 'root');
