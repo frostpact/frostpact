@@ -31,6 +31,10 @@ export function createBridgeModule(): BotModule {
         await s.media.trim();
         await s.media.sweep();
       });
+      // The posts of the linked forums: the active ones and those archived since the last reading (D14).
+      ctx.scheduler.registerRecurring('bridge.sync_forums', 10 * 60_000, async () => {
+        await s.forumSync.sync('recent');
+      });
       // Delete my data and /unregister: the portal messages leave the database now and Discord in a job.
       ctx.scheduler.register(ERASE_JOB, deleteOnDiscordJob(s));
       ctx.userData.onErase('bridge', (id) => eraseBridgeData(s, id));
@@ -47,6 +51,7 @@ export function createBridgeModule(): BotModule {
         linked: s.linked,
         inbox: s.inbox,
         links: s.links,
+        forums: s.forumSync,
         logger: ctx.logger,
       });
     },
@@ -55,7 +60,8 @@ export function createBridgeModule(): BotModule {
       // The waits between attempts end here: what is still `sending` is failed at the next start (failStuck). The link
       // of the open tickets ends after the one on its way.
       s.outbox.stop();
-      await Promise.all([s.outbox.idle(), s.links.stop()]);
+      s.forumSync.stop();
+      await Promise.all([s.outbox.idle(), s.links.stop(), s.forumSync.idle()]);
     },
     async onReady(ctx) {
       const s = bridgeServices(ctx);
@@ -71,6 +77,10 @@ export function createBridgeModule(): BotModule {
         } catch (err) {
           ctx.logger.warn({ err }, 'portal chat: could not look for deleted channels');
         }
+        // The forums: every post again, in the background (a link a stop cut short ends here, D14).
+        s.forumSync
+          .sync('full')
+          .catch((err: unknown) => ctx.logger.warn({ err }, 'portal forums: could not read the forums'));
         // The channels of the open tickets, in the background (one webhook each): only with the portal and the tickets on.
         const enabled = ctx.config.enabledModules;
         if (enabled.includes('portal') && enabled.includes('tickets')) {

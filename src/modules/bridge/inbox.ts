@@ -9,9 +9,9 @@ import type { LiveBus } from '../../core/live.ts';
 import type { Logger } from '../../core/logger.ts';
 import { expectedRoleIds } from '../members/roles.ts';
 import type { ChannelAccess } from './access.ts';
-import { isForumRow, isThread } from './kinds.ts';
+import { isForumPost, isForumRow, isThread } from './kinds.ts';
 import type { LinkedChannels } from './linked.ts';
-import { chatEvent } from './live.ts';
+import { chatEvent, forumEvent } from './live.ts';
 import { KeyedQueue } from './queue.ts';
 import type { BridgeRepo, ReactionChange } from './repo.ts';
 import { bridgeStrings } from './strings.ts';
@@ -138,6 +138,7 @@ export class BridgeInbox {
     await this.deps.repo.advance(m.channelId, m.id);
     if (row === null) return 'ignored';
     this.deps.live.publish(chatEvent('message', row));
+    await this.firstMessageChanged(m.channelId, m.id);
     return 'saved';
   }
 
@@ -155,16 +156,32 @@ export class BridgeInbox {
             editedAt: m.editedAt,
             mentionedIdentityIds: await this.mentioned(m),
           });
-      if (changed) this.deps.live.publish(chatEvent('edit', changed));
+      if (changed) {
+        this.deps.live.publish(chatEvent('edit', changed));
+        await this.firstMessageChanged(changed.channelId, changed.discordMessageId);
+      }
     });
   }
 
   deleted(channelId: string, discordIds: readonly string[]): Promise<void> {
     return this.enqueue(channelId, async () => {
-      for (const row of await this.deps.repo.deleteByDiscordIds(channelId, discordIds)) {
-        this.deps.live.publish(chatEvent('delete', row));
-      }
+      const rows = await this.deps.repo.deleteByDiscordIds(channelId, discordIds);
+      for (const row of rows) this.deps.live.publish(chatEvent('delete', row));
+      if (rows.some((r) => r.discordMessageId === channelId))
+        await this.firstMessageChanged(channelId, channelId);
     });
+  }
+
+  /**
+   * The first message of a post of a linked forum (it has the id of the post) changed: the search text follows it and
+   * the list of the forum is read again (its excerpt and its image).
+   */
+  private async firstMessageChanged(channelId: string, discordMessageId: string | null): Promise<void> {
+    if (discordMessageId !== channelId) return;
+    const place = this.deps.linked.place(channelId);
+    if (place === null || !isForumPost(place)) return;
+    await this.deps.repo.forumPosts.refreshSearch(channelId);
+    this.deps.live.publish(forumEvent(place.parentId));
   }
 
   /** `channelId`: the channel of the message, when the event knows it (it keeps the order with the other events). */
@@ -212,10 +229,14 @@ export class BridgeInbox {
     this.hold();
     const recoveries: Promise<void>[] = [];
     try {
+      // The posts of the linked forums that are archived or have their first message only: nothing to read now (an
+      // archived post gets nothing without being opened again, and the reading of the forums sees it come back).
+      const idle = await this.deps.repo.forumPosts.idleIds();
       for (const link of await this.deps.repo.allChannels()) {
         if (link.lastMessageId === null) continue;
         // The row of a forum only holds the webhook of its threads: Discord has no messages of a forum to read.
         if (isForumRow(link)) continue;
+        if (idle.has(link.channelId)) continue;
         const thread = isThread(link);
         // The post of a closed suggestion (Rejected, Done) is locked: only who manages threads writes there, and the
         // portal keeps its history as it is. The row stays (the page shows it), the read is saved.
@@ -247,6 +268,17 @@ export class BridgeInbox {
       this.letGo();
     }
     await Promise.all(recoveries);
+  }
+
+  /**
+   * What a place got after the last message saved, first in its queue: a post back from archived, whose history the
+   * portal already has.
+   */
+  async catchUpPlace(channelId: string): Promise<void> {
+    const link = await this.deps.repo.channel(channelId);
+    if (link?.lastMessageId == null) return;
+    const after = link.lastMessageId;
+    await this.enqueue(channelId, () => this.recover(channelId, after), true);
   }
 
   /** True (and the row dropped, as dropDeleted does for a thread) when Discord no longer has the post. */
