@@ -78,6 +78,8 @@ describe('schema', () => {
       sql`select tablename from pg_tables where schemaname = 'public' order by tablename`,
     );
     expect(res.rows.map((r) => r.tablename)).toEqual([
+      'ai_calls',
+      'ai_settings',
       'ai_usage',
       'alliances',
       'audit_log',
@@ -494,6 +496,7 @@ describe('schema', () => {
     expect(await db.select().from(aiUsage)).toEqual([
       {
         month: '2026-12-01',
+        feature: 'translate',
         inputTokens: 900,
         outputTokens: 60,
         costUsd: 0.00012,

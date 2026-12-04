@@ -550,22 +550,112 @@ export const translations = pgTable(
   ],
 );
 
-/** What the model cost in a month (UTC), from the `usage` of each answer: the monthly budget. */
-export const aiUsage = pgTable('ai_usage', {
-  /** The first day of the month, e.g. 2026-12-01. */
-  month: date('month', { mode: 'string' }).primaryKey(),
-  inputTokens: bigint('input_tokens', { mode: 'number' }).notNull().default(0),
-  outputTokens: bigint('output_tokens', { mode: 'number' }).notNull().default(0),
-  /**
-   * Six decimals: a translation is estimated (from the token prices, not measured) at about $0.0001, which
-   * numeric(10,4) would round away.
-   */
-  costUsd: numeric('cost_usd', { precision: 12, scale: 6, mode: 'number' }).notNull().default(0),
-  /** When #bot-log was told that 80% of the budget is spent. */
-  warnedAt: tz('warned_at'),
-  /** When #bot-log was told that the budget is spent and translation stopped. */
-  exhaustedAt: tz('exhausted_at'),
-});
+/** The features of the bot that call the model: the key of their settings, of their calls and of their spending. */
+export const AI_FEATURES = ['translate', 'writing'] as const;
+/** How a request to the model ended (`ai_calls.outcome`). */
+export const AI_OUTCOMES = [
+  'ok',
+  'refused',
+  'fallback',
+  'truncated',
+  'invalid',
+  'budget',
+  'rate_limited',
+  'error',
+] as const;
+const textIn = (column: AnyPgColumn, values: readonly string[]) =>
+  sql`${column} in (${sql.raw(values.map((v) => `'${v}'`).join(', '))})`;
+
+/**
+ * What the model cost in a month (UTC) for one feature, from the `usage` of each answer: the monthly budget of the
+ * feature. The rows written before the feature column are the translations' (its default).
+ */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    /** The first day of the month, e.g. 2026-12-01. */
+    month: date('month', { mode: 'string' }).notNull(),
+    feature: text('feature', { enum: AI_FEATURES }).notNull().default('translate'),
+    /** Every input token, the cached ones included. */
+    inputTokens: bigint('input_tokens', { mode: 'number' }).notNull().default(0),
+    outputTokens: bigint('output_tokens', { mode: 'number' }).notNull().default(0),
+    /**
+     * Six decimals: a translation is estimated (from the token prices, not measured) at about $0.0001, which
+     * numeric(10,4) would round away.
+     */
+    costUsd: numeric('cost_usd', { precision: 12, scale: 6, mode: 'number' }).notNull().default(0),
+    /** When #bot-log was told that 80% of the budget is spent. */
+    warnedAt: tz('warned_at'),
+    /** When #bot-log was told that the budget is spent and the feature stopped. */
+    exhaustedAt: tz('exhausted_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.month, t.feature] }),
+    check('ai_usage_feature', textIn(t.feature, AI_FEATURES)),
+  ],
+);
+
+/**
+ * The settings of a feature saved in the panel (Settings → AI). A null field is the value of the environment
+ * (TRANSLATE_MODEL, TRANSLATE_EFFORT, TRANSLATE_MONTHLY_BUDGET_USD and TRANSLATE_USER_LIMIT_PER_HOUR for `translate`).
+ */
+export const aiSettings = pgTable(
+  'ai_settings',
+  {
+    feature: text('feature', { enum: AI_FEATURES }).primaryKey(),
+    /** An id of src/core/ai/models.ts; a model this version no longer lists falls back to the environment. */
+    model: text('model'),
+    effort: text('effort'),
+    monthlyBudgetUsd: numeric('monthly_budget_usd', { precision: 12, scale: 6, mode: 'number' }),
+    userLimitPerHour: integer('user_limit_per_hour'),
+    /** The Admin who saved them last. */
+    updatedBy: uuid('updated_by')
+      .references(() => identities.id)
+      .$type<IdentityId>(),
+    updatedAt: tz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [check('ai_settings_feature', textIn(t.feature, AI_FEATURES))],
+);
+
+/**
+ * One row per request of a feature to the model, per translation served from the cache of the translations and per
+ * request stopped by the budget or the hourly limit; kept 13 months (the daily job ai.purge_calls). The cost is
+ * estimated from the token prices of src/core/ai/models.ts.
+ */
+export const aiCalls = pgTable(
+  'ai_calls',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    at: tz('at').notNull(),
+    feature: text('feature', { enum: AI_FEATURES }).notNull(),
+    /** The model the settings asked for. */
+    model: text('model').notNull(),
+    /** The model that answered when another one did (a server-side fallback); null otherwise. */
+    servedModel: text('served_model'),
+    effort: text('effort').notNull(),
+    /** Who asked; null after Delete my data. */
+    identityId: uuid('identity_id')
+      .references(() => identities.id)
+      .$type<IdentityId>(),
+    outcome: text('outcome', { enum: AI_OUTCOMES }).notNull(),
+    /** The input neither read from nor written to the prompt cache, as the API counts it. */
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
+    cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+    costUsd: numeric('cost_usd', { precision: 12, scale: 6, mode: 'number' }).notNull().default(0),
+    /** From the request to the answer or the failure; null when no request was made. */
+    durationMs: integer('duration_ms'),
+    /** What the feature adds: the languages and the cache of a translation, the origin and the draft of the writing. */
+    details: jsonb('details').$type<Record<string, string | number | boolean | null>>().notNull().default({}),
+  },
+  (t) => [
+    index('ai_calls_at').on(t.at),
+    index('ai_calls_feature_at').on(t.feature, t.at),
+    check('ai_calls_feature', textIn(t.feature, AI_FEATURES)),
+    check('ai_calls_outcome', textIn(t.outcome, AI_OUTCOMES)),
+  ],
+);
 
 /** One row per call to the model, for the hourly limit of each user; the daily cleanup removes the old ones. */
 export const translationRequests = pgTable(

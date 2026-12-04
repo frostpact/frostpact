@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { AuditLog } from '../../../src/core/audit.ts';
-import { translations } from '../../../src/core/db/schema.ts';
+import { aiUsage, translations } from '../../../src/core/db/schema.ts';
 import { IdentityRepo } from '../../../src/core/identity/identityRepo.ts';
 import { createLogger } from '../../../src/core/logger.ts';
 import { TranslateRepo } from '../../../src/modules/translate/translateRepo.ts';
@@ -346,5 +346,12 @@ describe('TranslateService', () => {
     expect(await db.select().from(translations)).toHaveLength(1);
     await service.purge(plus(NOW, 31 * DAY));
     expect(await db.select().from(translations)).toEqual([]);
+  });
+
+  it('counts only the spending of the translations against their budget', async () => {
+    const { service, translator } = await translateEnv(db, { budgetUsd: 1 });
+    await db.insert(aiUsage).values({ month: '2026-12-01', feature: 'writing', costUsd: 5 });
+    expect(await service.translate(menu('Hola'))).toMatchObject({ kind: 'translated' });
+    expect(translator.requests).toHaveLength(1);
   });
 });

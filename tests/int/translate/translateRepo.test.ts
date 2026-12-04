@@ -79,6 +79,7 @@ describe('TranslateRepo', () => {
     const row = await repo.addUsage('2026-12-01', call);
     expect(row).toEqual({
       month: '2026-12-01',
+      feature: 'translate',
       inputTokens: 9900,
       outputTokens: 660,
       costUsd: 0.00132,

@@ -56,10 +56,13 @@ export class TranslateRepo {
     await this.db.insert(translationRequests).values({ identityId, at });
   }
 
-  // Monthly budget
+  // Monthly budget (the row of the translations in ai_usage)
 
   async usage(month: string): Promise<MonthUsage | null> {
-    const [row] = await this.db.select().from(aiUsage).where(eq(aiUsage.month, month));
+    const [row] = await this.db
+      .select()
+      .from(aiUsage)
+      .where(and(eq(aiUsage.month, month), eq(aiUsage.feature, 'translate')));
     return row ?? null;
   }
 
@@ -72,12 +75,13 @@ export class TranslateRepo {
       .insert(aiUsage)
       .values({
         month,
+        feature: 'translate',
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
         costUsd: usage.costUsd,
       })
       .onConflictDoUpdate({
-        target: aiUsage.month,
+        target: [aiUsage.month, aiUsage.feature],
         set: {
           inputTokens: sql`${aiUsage.inputTokens} + excluded.input_tokens`,
           outputTokens: sql`${aiUsage.outputTokens} + excluded.output_tokens`,
@@ -94,7 +98,7 @@ export class TranslateRepo {
     const rows = await this.db
       .update(aiUsage)
       .set({ warnedAt: at })
-      .where(and(eq(aiUsage.month, month), isNull(aiUsage.warnedAt)))
+      .where(and(eq(aiUsage.month, month), eq(aiUsage.feature, 'translate'), isNull(aiUsage.warnedAt)))
       .returning({ month: aiUsage.month });
     return rows.length > 0;
   }
@@ -104,7 +108,7 @@ export class TranslateRepo {
     const rows = await this.db
       .update(aiUsage)
       .set({ exhaustedAt: at })
-      .where(and(eq(aiUsage.month, month), isNull(aiUsage.exhaustedAt)))
+      .where(and(eq(aiUsage.month, month), eq(aiUsage.feature, 'translate'), isNull(aiUsage.exhaustedAt)))
       .returning({ month: aiUsage.month });
     return rows.length > 0;
   }
@@ -118,7 +122,7 @@ export class TranslateRepo {
     await this.db
       .update(aiUsage)
       .set(alert === 'warned' ? { warnedAt: null } : { exhaustedAt: null })
-      .where(and(eq(aiUsage.month, month), eq(column, at)));
+      .where(and(eq(aiUsage.month, month), eq(aiUsage.feature, 'translate'), eq(column, at)));
   }
 
   // Public replies
