@@ -54,7 +54,7 @@ export function registerTranslateHandlers(
       // A bot or webhook author gets an identity too: its id is a snowflake like any other.
       message: { id: message.id, authorId: await identities.forDiscord(message.author.id) },
     });
-    await respond(i, privateReply(outcome, targetLanguage, service.limitPerHour));
+    await respond(i, privateReply(outcome, targetLanguage));
   });
 
   router.command('translate', async (i) => {
@@ -68,6 +68,6 @@ export function registerTranslateHandlers(
       text: i.options.getString('text', true),
       targetLanguage,
     });
-    await respond(i, privateReply(outcome, targetLanguage, service.limitPerHour));
+    await respond(i, privateReply(outcome, targetLanguage));
   });
 }

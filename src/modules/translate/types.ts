@@ -32,7 +32,8 @@ export type TranslateOutcome =
   | { kind: 'refused' }
   | { kind: 'too_long' }
   | { kind: 'failed' }
-  | { kind: 'limited' }
+  /** The hourly limit of the person: `perHour` is the limit of the settings of the moment. */
+  | { kind: 'limited'; perHour: number }
   | { kind: 'budget' }
   | { kind: 'unavailable' };
 
@@ -49,14 +50,4 @@ export interface NewTranslation extends CachedTranslation {
   authorId: IdentityId;
   sourceHash: string;
   createdAt: Date;
-}
-
-/** The spending of one month (`ai_usage`). */
-export interface MonthUsage {
-  month: string;
-  inputTokens: number;
-  outputTokens: number;
-  costUsd: number;
-  warnedAt: Date | null;
-  exhaustedAt: Date | null;
 }

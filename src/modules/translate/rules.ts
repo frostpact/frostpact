@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+export { monthOf } from '../../core/ai/ledger.ts';
+
 export const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 /** Translations of messages are kept this long. */
@@ -22,11 +24,6 @@ export function hasWords(text: string): boolean {
 /** The fingerprint of a text: an edited message has another one, so its cached translation no longer counts. */
 export function sourceHash(text: string): string {
   return createHash('sha256').update(text).digest('hex');
-}
-
-/** The month of the budget: its first day, in UTC (the budget starts again on the 1st). */
-export function monthOf(at: Date): string {
-  return `${at.toISOString().slice(0, 7)}-01`;
 }
 
 export function cacheCutoff(now: Date): Date {

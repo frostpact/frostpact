@@ -34,7 +34,7 @@ function sourceName(language: string): string {
 }
 
 /** What the user sees for an outcome without a translation. */
-export function outcomeText(outcome: TranslateOutcome, targetLanguage: string, perHour: number): string {
+export function outcomeText(outcome: TranslateOutcome, targetLanguage: string): string {
   switch (outcome.kind) {
     case 'translated':
       return '';
@@ -48,7 +48,7 @@ export function outcomeText(outcome: TranslateOutcome, targetLanguage: string, p
     case 'too_long':
       return s.tooLong;
     case 'limited':
-      return s.limited(perHour);
+      return s.limited(outcome.perHour);
     case 'budget':
       return s.budget;
     case 'unavailable':
@@ -57,12 +57,8 @@ export function outcomeText(outcome: TranslateOutcome, targetLanguage: string, p
 }
 
 /** The private answer of the message menu and of /translate. */
-export function privateReply(
-  outcome: TranslateOutcome,
-  targetLanguage: string,
-  perHour: number,
-): EphemeralPayload {
-  if (outcome.kind !== 'translated') return { content: outcomeText(outcome, targetLanguage, perHour) };
+export function privateReply(outcome: TranslateOutcome, targetLanguage: string): EphemeralPayload {
+  if (outcome.kind !== 'translated') return { content: outcomeText(outcome, targetLanguage) };
   const footer = s.footer(sourceName(outcome.sourceLanguage), targetLanguage);
   return { embeds: [translationEmbed(outcome.text, footer)] };
 }

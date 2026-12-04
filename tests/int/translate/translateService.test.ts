@@ -1,6 +1,7 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AiLedger } from '../../../src/core/ai/ledger.ts';
 import { AuditLog } from '../../../src/core/audit.ts';
-import { aiUsage, translations } from '../../../src/core/db/schema.ts';
+import { aiCalls, aiUsage, translations } from '../../../src/core/db/schema.ts';
 import { IdentityRepo } from '../../../src/core/identity/identityRepo.ts';
 import { createLogger } from '../../../src/core/logger.ts';
 import { TranslateRepo } from '../../../src/modules/translate/translateRepo.ts';
@@ -16,6 +17,9 @@ const { db } = handle;
 afterAll(() => handle.close());
 beforeEach(() => truncateAll(db));
 
+const U1 = testIdentity('u1');
+const U2 = testIdentity('u2');
+
 /** "Translate to my language" on message m1 of `author`, by `who`. */
 const menu = (text: string, who = 'reader', messageId = 'm1'): TranslateRequest => ({
   identityId: testIdentity(who),
@@ -27,11 +31,14 @@ const menu = (text: string, who = 'reader', messageId = 'm1'): TranslateRequest 
 
 /** The database fails when the spending or the translation of a call is saved. */
 class NoSavesRepo extends TranslateRepo {
-  override async addUsage(): Promise<never> {
+  override async keep(): Promise<void> {
     throw new Error('database down');
   }
+}
 
-  override async keep(): Promise<void> {
+/** The database fails when the row of a request is saved. */
+class NoSavesLedger extends AiLedger {
+  override async record(): Promise<never> {
     throw new Error('database down');
   }
 }
@@ -45,7 +52,7 @@ const command = (text: string, who = 'diplomat'): TranslateRequest => ({
 
 describe('TranslateService', () => {
   it('translates a message once: asking again, by anyone, does not call the model', async () => {
-    const { service, translator, repo } = await translateEnv(db);
+    const { service, translator, ledger } = await translateEnv(db);
     expect(await service.translate(menu('¡Rally a las 20:00!'))).toEqual({
       kind: 'translated',
       text: '[Italian] ¡Rally a las 20:00!',
@@ -59,7 +66,7 @@ describe('TranslateService', () => {
       cached: true,
     });
     expect(translator.requests).toEqual([{ text: '¡Rally a las 20:00!', targetLanguage: 'Italian' }]);
-    expect(await repo.usage('2026-12-01')).toMatchObject({
+    expect(await ledger.usage('2026-12-01', 'translate')).toMatchObject({
       inputTokens: 900,
       outputTokens: 100,
       costUsd: 0.0002,
@@ -110,7 +117,7 @@ describe('TranslateService', () => {
   });
 
   it('shows no translation for a refusal, a cut answer or a wrong one, and still counts their cost', async () => {
-    const { service, translator, repo } = await translateEnv(db);
+    const { service, translator, ledger } = await translateEnv(db);
     translator.queue.push(
       { kind: 'refused', category: 'general_harms', usage: usage(0.0001) },
       { kind: 'truncated', usage: usage(0.004) },
@@ -119,7 +126,7 @@ describe('TranslateService', () => {
     expect(await service.translate(menu('one'))).toEqual({ kind: 'refused' });
     expect(await service.translate(menu('two'))).toEqual({ kind: 'too_long' });
     expect(await service.translate(menu('three'))).toEqual({ kind: 'failed' });
-    expect((await repo.usage('2026-12-01'))?.costUsd).toBe(0.0042);
+    expect((await ledger.usage('2026-12-01', 'translate'))?.costUsd).toBe(0.0042);
     expect(await db.select().from(translations)).toEqual([]);
   });
 
@@ -127,7 +134,7 @@ describe('TranslateService', () => {
     const { service, translator, clock } = await translateEnv(db, { limitPerHour: 2 });
     await service.translate(menu('uno', 'u1', 'm1'));
     await service.translate(menu('dos', 'u1', 'm2'));
-    expect(await service.translate(menu('tres', 'u1', 'm3'))).toEqual({ kind: 'limited' });
+    expect(await service.translate(menu('tres', 'u1', 'm3'))).toEqual({ kind: 'limited', perHour: 2 });
     expect(await service.translate(menu('uno', 'u1', 'm1'))).toMatchObject({
       kind: 'translated',
       cached: true,
@@ -164,8 +171,8 @@ describe('TranslateService', () => {
   });
 
   it('warns at 80% of the budget without the error of floating point', async () => {
-    const { service, repo, translator, posted } = await translateEnv(db, { budgetUsd: 3 });
-    await repo.addUsage('2026-12-01', { inputTokens: 0, outputTokens: 0, costUsd: 2.3 });
+    const { service, addSpending, translator, posted } = await translateEnv(db, { budgetUsd: 3 });
+    await addSpending('2026-12-01', 2.3);
     translator.queue.push(translated('uno', 'Spanish', 0.1));
     await service.translate(menu('uno'));
     // $2.40 of $3 is 80%, although 0.8 × 3 is 2.4000000000000004 in floating point.
@@ -232,17 +239,17 @@ describe('TranslateService', () => {
       null,
       new IdentityRepo(db),
     );
-    const { service, repo, clock } = await translateEnv(db, { budgetUsd: 20, audit });
-    await repo.addUsage('2026-12-01', { inputTokens: 0, outputTokens: 0, costUsd: 20 });
+    const { service, addSpending, clock } = await translateEnv(db, { budgetUsd: 20, audit });
+    await addSpending('2026-12-01', 20);
     let answered = false;
     const asked = service.translate(menu('uno')).then((outcome) => {
       answered = true;
       return outcome;
     });
     await atSink;
-    // The post to #bot-log is still pending: the answer is out already.
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(answered).toBe(true);
+    // The post to #bot-log is still pending (giveUp is not called yet): the answer is out all the same, once the row
+    // of the request is saved.
+    await vi.waitFor(() => expect(answered).toBe(true));
     expect(await asked).toEqual({ kind: 'budget' });
     giveUp();
     // #bot-log did not take it: the next refused asks do not try again.
@@ -251,15 +258,15 @@ describe('TranslateService', () => {
     expect(attempts).toBe(1);
     // Next month, spent again: one more alert.
     clock.now = new Date('2027-01-02T10:00:00Z');
-    await repo.addUsage('2027-01-01', { inputTokens: 0, outputTokens: 0, costUsd: 20 });
+    await addSpending('2027-01-01', 20);
     expect(await service.translate(menu('cuatro', 'u2', 'm4'))).toEqual({ kind: 'budget' });
     expect(await service.translate(menu('cinco', 'u3', 'm5'))).toEqual({ kind: 'budget' });
     expect(attempts).toBe(2);
   });
 
   it('tells #bot-log once when the budget was spent by calls already counted', async () => {
-    const { service, repo, posted, translator } = await translateEnv(db, { budgetUsd: 20 });
-    await repo.addUsage('2026-12-01', { inputTokens: 0, outputTokens: 0, costUsd: 20 });
+    const { service, addSpending, posted, translator } = await translateEnv(db, { budgetUsd: 20 });
+    await addSpending('2026-12-01', 20);
     expect(await service.translate(menu('uno'))).toEqual({ kind: 'budget' });
     expect(await service.translate(menu('dos', 'u2', 'm2'))).toEqual({ kind: 'budget' });
     expect(posted).toEqual([s.budgetReached('20.00')]);
@@ -319,7 +326,11 @@ describe('TranslateService', () => {
   it('gives the translation of a paid call even when its cost or the translation cannot be saved', async () => {
     const lines: string[] = [];
     const logger = createLogger('warn', { write: (line: string) => lines.push(line) });
-    const { service } = await translateEnv(db, { repo: new NoSavesRepo(db), logger });
+    const { service } = await translateEnv(db, {
+      repo: new NoSavesRepo(db),
+      ledger: new NoSavesLedger(db),
+      logger,
+    });
     expect(await service.translate(menu('Hola'))).toEqual({
       kind: 'translated',
       text: '[Italian] Hola',
@@ -353,5 +364,99 @@ describe('TranslateService', () => {
     await db.insert(aiUsage).values({ month: '2026-12-01', feature: 'writing', costUsd: 5 });
     expect(await service.translate(menu('Hola'))).toMatchObject({ kind: 'translated' });
     expect(translator.requests).toHaveLength(1);
+  });
+
+  it('calls the model with the model and the effort of the settings, read at every request', async () => {
+    const { service, translator, settings } = await translateEnv(db);
+    await service.translate(menu('uno', 'u1', 'm1'));
+    settings.model = 'claude-sonnet-5-5';
+    settings.effort = 'medium';
+    await service.translate(menu('dos', 'u1', 'm2'));
+    expect(translator.calls).toEqual([
+      { model: 'claude-haiku-5-5', effort: 'low' },
+      { model: 'claude-sonnet-5-5', effort: 'medium' },
+    ]);
+  });
+
+  it('stops at the hourly limit and the budget of the settings of the moment', async () => {
+    const { service, settings } = await translateEnv(db, { limitPerHour: 1 });
+    await service.translate(menu('uno', 'u1', 'm1'));
+    expect(await service.translate(menu('dos', 'u1', 'm2'))).toEqual({ kind: 'limited', perHour: 1 });
+    settings.userLimitPerHour = 5;
+    expect(await service.translate(menu('dos', 'u1', 'm2'))).toMatchObject({ kind: 'translated' });
+    // Two translations of $0.0002 are spent: a budget of $0.0004 is reached.
+    settings.monthlyBudgetUsd = 0.0004;
+    expect(await service.translate(menu('tres', 'u1', 'm3'))).toEqual({ kind: 'budget' });
+  });
+
+  it('writes one row of ai_calls for every outcome, and the spending of the answers', async () => {
+    const { service, translator, settings, ledger } = await translateEnv(db, { limitPerHour: 6 });
+    translator.queue.push(
+      translated('uno'),
+      { kind: 'refused', category: 'cyber', usage: usage(0.0001) },
+      { kind: 'truncated', usage: usage(0.004) },
+      { kind: 'invalid', detail: 'empty translation', usage: usage(0.0001) },
+      { kind: 'unavailable', reason: 'timeout' },
+      {
+        kind: 'translated',
+        text: 'cinco',
+        sourceLanguage: 'Spanish',
+        usage: { ...usage(0.0023, 'claude-sonnet-5'), fallback: true },
+      },
+    );
+    for (const [i, text] of ['uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis'].entries()) {
+      await service.translate(menu(text, 'u1', `m${i + 1}`));
+    }
+    // From the cache of the translations, for another person.
+    await service.translate(menu('uno', 'u2', 'm1'));
+    // The seventh request of u1 in the hour.
+    expect(await service.translate(menu('siete', 'u1', 'm7'))).toEqual({ kind: 'limited', perHour: 6 });
+    settings.monthlyBudgetUsd = 0.001;
+    expect(await service.translate(menu('ocho', 'u2', 'm8'))).toEqual({ kind: 'budget' });
+    const rows = await db.select().from(aiCalls).orderBy(aiCalls.id);
+    const asked = (source: string | null, cached = false) => ({
+      mode: 'menu',
+      source,
+      target: 'Italian',
+      cached,
+    });
+    expect(
+      rows.map((r) => [r.outcome, r.identityId, r.servedModel, r.costUsd, r.durationMs, r.details]),
+    ).toEqual([
+      ['ok', U1, null, 0.0002, 0, asked('Spanish')],
+      ['refused', U1, null, 0.0001, 0, asked(null)],
+      ['truncated', U1, null, 0.004, 0, asked(null)],
+      ['invalid', U1, null, 0.0001, 0, asked(null)],
+      ['error', U1, null, 0, 0, asked(null)],
+      ['fallback', U1, 'claude-sonnet-5', 0.0023, 0, asked('Spanish')],
+      ['ok', U2, null, 0, null, asked('Spanish', true)],
+      ['rate_limited', U1, null, 0, null, asked(null)],
+      ['budget', U2, null, 0, null, asked(null)],
+    ]);
+    expect(
+      rows.every((r) => r.model === 'claude-haiku-5-5' && r.effort === 'low' && r.feature === 'translate'),
+    ).toBe(true);
+    expect((await ledger.usage('2026-12-01', 'translate'))?.costUsd).toBeCloseTo(0.0067, 10);
+  });
+
+  it('measures the time of a call', async () => {
+    const times = [1000, 1450];
+    const { service } = await translateEnv(db, { stopwatch: () => times.shift() ?? 0 });
+    await service.translate(menu('Hola'));
+    expect((await db.select().from(aiCalls))[0]?.durationMs).toBe(450);
+  });
+
+  it('answers when the row of a request that never reached the model cannot be saved', async () => {
+    const lines: string[] = [];
+    const logger = createLogger('warn', { write: (line: string) => lines.push(line) });
+    const { service, addSpending } = await translateEnv(db, {
+      budgetUsd: 1,
+      ledger: new NoSavesLedger(db),
+      logger,
+    });
+    await addSpending('2026-12-01', 1);
+    expect(await service.translate(menu('Hola'))).toEqual({ kind: 'budget' });
+    const warnings = lines.map((l) => JSON.parse(l)).filter((l) => l.level === 40);
+    expect(warnings.map((w) => [w.msg, w.outcome])).toEqual([['could not save the AI call', 'budget']]);
   });
 });

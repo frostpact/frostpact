@@ -1,9 +1,8 @@
-import { and, count, eq, gte, isNull, lt, sql } from 'drizzle-orm';
-import type { TokenUsage } from '../../adapters/translation.ts';
+import { and, count, eq, gte, lt } from 'drizzle-orm';
 import type { Db } from '../../core/db/client.ts';
-import { aiUsage, translationReplies, translationRequests, translations } from '../../core/db/schema.ts';
+import { translationReplies, translationRequests, translations } from '../../core/db/schema.ts';
 import type { IdentityId } from '../../core/identity/types.ts';
-import type { CachedTranslation, MonthUsage, NewTranslation } from './types.ts';
+import type { CachedTranslation, NewTranslation } from './types.ts';
 
 export class TranslateRepo {
   private readonly db: Db;
@@ -54,75 +53,6 @@ export class TranslateRepo {
 
   async addRequest(identityId: IdentityId, at: Date): Promise<void> {
     await this.db.insert(translationRequests).values({ identityId, at });
-  }
-
-  // Monthly budget (the row of the translations in ai_usage)
-
-  async usage(month: string): Promise<MonthUsage | null> {
-    const [row] = await this.db
-      .select()
-      .from(aiUsage)
-      .where(and(eq(aiUsage.month, month), eq(aiUsage.feature, 'translate')));
-    return row ?? null;
-  }
-
-  /** Adds the usage of one call in a single statement, so calls that end together all count. */
-  async addUsage(
-    month: string,
-    usage: Pick<TokenUsage, 'inputTokens' | 'outputTokens' | 'costUsd'>,
-  ): Promise<MonthUsage> {
-    const [row] = await this.db
-      .insert(aiUsage)
-      .values({
-        month,
-        feature: 'translate',
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        costUsd: usage.costUsd,
-      })
-      .onConflictDoUpdate({
-        target: [aiUsage.month, aiUsage.feature],
-        set: {
-          inputTokens: sql`${aiUsage.inputTokens} + excluded.input_tokens`,
-          outputTokens: sql`${aiUsage.outputTokens} + excluded.output_tokens`,
-          costUsd: sql`${aiUsage.costUsd} + excluded.cost_usd`,
-        },
-      })
-      .returning();
-    if (!row) throw new Error(`ai_usage ${month} not written`);
-    return row;
-  }
-
-  /** True only for the first caller: the 80% alert goes out once a month. */
-  async markWarned(month: string, at: Date): Promise<boolean> {
-    const rows = await this.db
-      .update(aiUsage)
-      .set({ warnedAt: at })
-      .where(and(eq(aiUsage.month, month), eq(aiUsage.feature, 'translate'), isNull(aiUsage.warnedAt)))
-      .returning({ month: aiUsage.month });
-    return rows.length > 0;
-  }
-
-  /** True only for the first caller: the "budget spent" alert goes out once a month. */
-  async markExhausted(month: string, at: Date): Promise<boolean> {
-    const rows = await this.db
-      .update(aiUsage)
-      .set({ exhaustedAt: at })
-      .where(and(eq(aiUsage.month, month), eq(aiUsage.feature, 'translate'), isNull(aiUsage.exhaustedAt)))
-      .returning({ month: aiUsage.month });
-    return rows.length > 0;
-  }
-
-  /**
-   * The alert marked at `at` was not posted: the mark goes, so the next markWarned / markExhausted of the month gets
-   * true again. A mark of another time stays.
-   */
-  async releaseAlert(month: string, alert: 'warned' | 'exhausted', at: Date): Promise<void> {
-    const column = alert === 'warned' ? aiUsage.warnedAt : aiUsage.exhaustedAt;
-    await this.db
-      .update(aiUsage)
-      .set(alert === 'warned' ? { warnedAt: null } : { exhaustedAt: null })
-      .where(and(eq(aiUsage.month, month), eq(aiUsage.feature, 'translate'), eq(column, at)));
   }
 
   // Public replies

@@ -82,7 +82,7 @@ describe('shownText', () => {
 
 describe('replies', () => {
   it('answers privately with the translation and the two languages', () => {
-    const reply = privateReply(translated, 'Italian', 30);
+    const reply = privateReply(translated, 'Italian');
     expect(reply.content).toBeUndefined();
     expect(json(reply.embeds?.[0])).toMatchObject({
       description: translated.text,
@@ -102,7 +102,7 @@ describe('replies', () => {
 
   it('keeps the language the model named to one short line', () => {
     const long = { ...translated, sourceLanguage: `Spanish\n${'x'.repeat(80)}` };
-    const footer = json(privateReply(long, 'Italian', 30).embeds?.[0])?.footer?.text ?? '';
+    const footer = json(privateReply(long, 'Italian').embeds?.[0])?.footer?.text ?? '';
     expect(footer.startsWith('Spanish x')).toBe(true);
     expect(footer.length).toBeLessThan(60);
   });
@@ -114,13 +114,13 @@ describe('replies', () => {
       [{ kind: 'refused' }, "Couldn't translate this message."],
       [{ kind: 'failed' }, "Couldn't translate this message."],
       [{ kind: 'too_long' }, s.tooLong],
-      [{ kind: 'limited' }, 'You can translate up to 30 messages an hour. Try again later.'],
+      [{ kind: 'limited', perHour: 30 }, 'You can translate up to 30 messages an hour. Try again later.'],
       [{ kind: 'budget' }, s.budget],
       [{ kind: 'unavailable' }, 'Translation service unavailable, try again later.'],
     ];
     for (const [outcome, text] of cases) {
-      expect(outcomeText(outcome, 'Italian', 30)).toBe(text);
-      expect(privateReply(outcome, 'Italian', 30)).toEqual({ content: text });
+      expect(outcomeText(outcome, 'Italian')).toBe(text);
+      expect(privateReply(outcome, 'Italian')).toEqual({ content: text });
     }
     expect(s.budget.startsWith('Monthly translation budget reached')).toBe(true);
   });

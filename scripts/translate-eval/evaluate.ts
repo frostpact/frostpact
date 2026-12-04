@@ -139,7 +139,7 @@ export function caseFailures(
     sourceLanguage: result.sourceLanguage,
     cached: false,
   };
-  failures.push(...shownFailures(publicReply(outcome, c.target, 10), privateReply(outcome, c.target, 30)));
+  failures.push(...shownFailures(publicReply(outcome, c.target, 10), privateReply(outcome, c.target)));
   return failures;
 }
 
