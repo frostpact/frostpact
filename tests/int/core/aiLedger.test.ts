@@ -149,6 +149,42 @@ describe('AiLedger', () => {
     expect(await ledger.markWarned('2026-12-01', 'translate', AT)).toBe(true);
   });
 
+  it('marks the exhausted alert once, starts again in January, and has nothing to mark without a row', async () => {
+    const ledger = new AiLedger(db);
+    await ledger.record(call({ usage: usage(1) }));
+    expect(await ledger.markWarned('2027-01-01', 'translate', AT)).toBe(false);
+    expect(await ledger.markExhausted('2027-01-01', 'translate', AT)).toBe(false);
+    const marks = await Promise.all([1, 2, 3].map(() => ledger.markExhausted('2026-12-01', 'translate', AT)));
+    expect(marks.filter(Boolean)).toHaveLength(1);
+    expect(await ledger.usage('2026-12-01', 'translate')).toMatchObject({ warnedAt: null, exhaustedAt: AT });
+    const january = new Date('2027-01-01T00:00:00Z');
+    await ledger.record(call({ at: january, usage: usage(1) }));
+    expect(await ledger.markExhausted('2027-01-01', 'translate', january)).toBe(true);
+    expect(await ledger.usage('2026-12-01', 'translate')).toMatchObject({ exhaustedAt: AT });
+  });
+
+  it('frees the exhausted mark and takes a new one with another instant', async () => {
+    const ledger = new AiLedger(db);
+    await ledger.record(call({ usage: usage(1) }));
+    const later = new Date(AT.getTime() + 60_000);
+    expect(await ledger.markExhausted('2026-12-01', 'translate', AT)).toBe(true);
+    await ledger.releaseAlert('2026-12-01', 'translate', 'exhausted', AT);
+    expect(await ledger.markExhausted('2026-12-01', 'translate', later)).toBe(true);
+    expect(await ledger.usage('2026-12-01', 'translate')).toMatchObject({ exhaustedAt: later });
+  });
+
+  it('keeps the alert marks of each feature apart', async () => {
+    const ledger = new AiLedger(db);
+    await ledger.record(call({ feature: 'writing', usage: usage(1) }));
+    await ledger.record(call({ usage: usage(1) }));
+    expect(await ledger.markExhausted('2026-12-01', 'writing', AT)).toBe(true);
+    expect(await ledger.markExhausted('2026-12-01', 'translate', AT)).toBe(true);
+    expect(await ledger.markExhausted('2026-12-01', 'writing', AT)).toBe(false);
+    await ledger.releaseAlert('2026-12-01', 'writing', 'exhausted', AT);
+    expect(await ledger.usage('2026-12-01', 'translate')).toMatchObject({ exhaustedAt: AT });
+    expect(await ledger.usage('2026-12-01', 'writing')).toMatchObject({ exhaustedAt: null });
+  });
+
   it('purges the rows older than 13 months, to the second', async () => {
     const ledger = new AiLedger(db);
     await ledger.record(call({ at: new Date('2026-11-15T02:59:59Z'), usage: null }));
