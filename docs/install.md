@@ -278,6 +278,11 @@ shows how far; the bot joins every active post, and opens a closed post when a m
 Members write in the posts only where Discord gives them Send Messages in Threads. The forum of #suggestions is shown by
 the Suggestions page and cannot be linked.
 
+Members write in a linked forum as Discord lets them: Send Messages in the forum creates a post, Send Messages in
+Threads answers, Manage Threads moderates. The bot creates a post with the webhook of the forum (the name of the
+person, the avatar of the webhook) and applies the moderated tags itself; it needs Manage Threads in the forum, which
+the link already asks for. The portal counts the slow mode of the forum and of its posts, as Discord does for people.
+
 ## 10. Backups and restore
 
 The `backup` service keeps a daily dump for 7 days in `backups/`; the restore is in
