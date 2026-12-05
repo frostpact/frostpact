@@ -31,6 +31,7 @@ const choiceKey = (forumId: string) => `portal-forum:${forumId}`;
 export const forumPath = (forumId: string) => `/chat/forum/${encodeURIComponent(forumId)}`;
 export const postPath = (forumId: string, postId: string) =>
   `${forumPath(forumId)}/${encodeURIComponent(postId)}`;
+export const newPostPath = (forumId: string) => `${forumPath(forumId)}/new`;
 /** Where a row of the Chat leads: a forum to its page, any other place to its conversation. */
 export const channelPath = (c: Pick<PortalChannel, 'id' | 'kind'>) =>
   c.kind === 'forum' ? forumPath(c.id) : `/chat/${encodeURIComponent(c.id)}`;
