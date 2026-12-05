@@ -2,7 +2,13 @@ import { zValidator } from '@hono/zod-validator';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { invalidHook } from '../../../core/web/errors.ts';
 import { viewerOf } from '../../bridge/access.ts';
-import { createPostBody, forumParam, forumPostParam, forumPostsQuery } from '../api/schemas.ts';
+import {
+  changePostBody,
+  createPostBody,
+  forumParam,
+  forumPostParam,
+  forumPostsQuery,
+} from '../api/schemas.ts';
 import { requireApproved, type PortalEnv } from '../auth/session.ts';
 import { requireChat, type PortalServices } from './services.ts';
 
@@ -59,6 +65,29 @@ export function mountForumRoutes(app: Hono<PortalEnv>, s: PortalServices): void 
       const { who } = requireApproved(c);
       const { id, postId } = c.req.valid('param');
       return c.json(await requireChat(s).forums.post(viewerOf(who), id, postId));
+    },
+  );
+
+  app.patch(
+    '/api/portal/forums/:id/posts/:postId',
+    zValidator('param', forumPostParam, invalidHook),
+    zValidator('json', changePostBody, invalidHook),
+    async (c) => {
+      const { who } = requireApproved(c);
+      const { id, postId } = c.req.valid('param');
+      await requireChat(s).posts.change(who, id, postId, c.req.valid('json'));
+      return c.body(null, 204);
+    },
+  );
+
+  app.delete(
+    '/api/portal/forums/:id/posts/:postId',
+    zValidator('param', forumPostParam, invalidHook),
+    async (c) => {
+      const { who } = requireApproved(c);
+      const { id, postId } = c.req.valid('param');
+      await requireChat(s).posts.remove(who, id, postId);
+      return c.body(null, 204);
     },
   );
 }

@@ -77,6 +77,22 @@ export function describe(e: ActivityEntry): { actor: string | null; text: string
       return mk(`lifted the silence of ${t} in the portal`);
     case 'chat.delete':
       return mk(`deleted a message of ${t} in the portal chat`);
+    case 'portal.forum.post.pin':
+      return mk(`pinned the forum post ${d(e, 'title')}`);
+    case 'portal.forum.post.unpin':
+      return mk(`unpinned the forum post ${d(e, 'title')}`);
+    case 'portal.forum.post.lock':
+      return mk(`locked the forum post ${d(e, 'title')}`);
+    case 'portal.forum.post.unlock':
+      return mk(`unlocked the forum post ${d(e, 'title')}`);
+    case 'portal.forum.post.close':
+      return mk(`closed the forum post ${d(e, 'title')}`);
+    case 'portal.forum.post.reopen':
+      return mk(`reopened the forum post ${d(e, 'title')}`);
+    case 'portal.forum.post.edit':
+      return mk(`edited the forum post ${d(e, 'title')}`);
+    case 'portal.forum.post.delete':
+      return mk(`deleted the forum post ${d(e, 'title')}`);
     case 'event.create':
       return mk(`created ${t}`);
     case 'event.edit':

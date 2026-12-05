@@ -281,3 +281,17 @@ export const notificationsReadBody = z
 
 /** Where the panel opens; `home` is the overview. */
 export const staffHandoffBody = z.object({ to: z.enum(['home', 'requests']).optional() }).strict();
+
+/** The changes of a post: one at least. */
+export const changePostBody = z
+  .object({
+    title: z.string().trim().min(1).max(MAX_POST_TITLE).optional(),
+    tags: z.array(snowflake).max(MAX_POST_TAGS).optional(),
+    archived: z.boolean().optional(),
+    pinned: z.boolean().optional(),
+    locked: z.boolean().optional(),
+  })
+  .strict()
+  .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to change.' });
+/** A post or a forum followed or not. */
+export const followBody = z.object({ followed: z.boolean() }).strict();

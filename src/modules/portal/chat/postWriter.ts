@@ -1,18 +1,32 @@
 import { ERROR_KEYS } from '../../../core/errorKeys.ts';
 import { UserFacingError } from '../../../core/errors.ts';
-import type { ForumTagInfo } from '../../../core/gateway/types.ts';
+import type { ForumTagInfo, PostChanges } from '../../../core/gateway/types.ts';
 import { ApiError, webStrings } from '../../../core/web/errors.ts';
 import { RateLimiter } from '../../../core/web/security.ts';
-import { viewerOf } from '../../bridge/access.ts';
-import { MAX_POST_TEXT, MAX_TEXT, allowedMentionsFor, webhookUsername } from '../../bridge/payload.ts';
-import { PostNotCreatedError, type NewPostResult } from '../../bridge/posting.ts';
+import { viewerOf, type Viewer } from '../../bridge/access.ts';
+import type { ForumPostRow } from '../../bridge/forumPosts.ts';
+import { permanent } from '../../bridge/outbox.ts';
+import {
+  MAX_POST_TAGS,
+  MAX_POST_TEXT,
+  MAX_TEXT,
+  allowedMentionsFor,
+  webhookUsername,
+} from '../../bridge/payload.ts';
+import {
+  PinFailedError,
+  PostGoneError,
+  PostNotCreatedError,
+  type NewPostResult,
+} from '../../bridge/posting.ts';
 import { NotApprovedError } from '../../bridge/repo.ts';
 import type { BridgeServices } from '../../bridge/services.ts';
-import type { CreatePostBody, CreatedPost } from '../api/types.ts';
+import type { ChangePostBody, CreatePostBody, CreatedPost } from '../api/types.ts';
 import type { PortalPerson } from '../auth/portalAuth.ts';
 import type { PortalDeps } from '../deps.ts';
 import { activeTimeout, assertCanWrite } from '../silence.ts';
 import { portalStrings } from '../strings.ts';
+import { postAbilities } from './forumList.ts';
 import { resolveMentions } from './mentions.ts';
 import { slowmodeError, slowmodeWait } from './slowmode.ts';
 import { splitText } from './split.ts';
@@ -48,6 +62,38 @@ export function postTags(
     throw new UserFacingError(portalStrings.tagRequired, { key: ERROR_KEYS.forumTagRequired });
   }
   return { open, moderated };
+}
+
+/**
+ * The tags of a post after an edit. Who moderates sets any tag of the forum. The author sets the open ones and keeps the
+ * moderated ones the post has (they cannot add or remove one). A tag the forum does not have is refused, one the forum
+ * no longer has is forgotten; more than 5, or none in a forum that requires one, is refused.
+ */
+export function editedTags(
+  current: readonly string[],
+  asked: readonly string[],
+  tags: readonly ForumTagInfo[],
+  requireTag: boolean,
+  moderate: boolean,
+): string[] {
+  const known = new Map(tags.map((t) => [t.id, t]));
+  const unique = [...new Set(asked)];
+  const unknown = () => new UserFacingError(portalStrings.tagUnknown, { key: ERROR_KEYS.forumTagUnknown });
+  for (const id of unique) {
+    const tag = known.get(id);
+    if (tag === undefined || (tag.moderated && !moderate && !current.includes(id))) throw unknown();
+  }
+  const result = moderate
+    ? unique
+    : [
+        ...unique.filter((id) => known.get(id)?.moderated === false),
+        ...current.filter((id) => known.get(id)?.moderated === true),
+      ];
+  if (result.length > MAX_POST_TAGS) throw unknown();
+  if (requireTag && result.length === 0) {
+    throw new UserFacingError(portalStrings.tagRequired, { key: ERROR_KEYS.forumTagRequired });
+  }
+  return result;
 }
 
 export interface PostWriterDeps {
@@ -160,5 +206,109 @@ export class PostWriter {
       }
     }
     return { postId: created.postId, tagsApplied: created.tagsApplied };
+  }
+
+  /** The forum, the post (of that forum) and what the person may do to it; 404 alike for what is not there or not seen. */
+  private async target(viewer: Viewer, forumId: string, postId: string) {
+    const { bridge, deps } = this.d;
+    const place = bridge.linked.place(postId);
+    if (place?.kind !== 'forum' || place.parentId !== forumId) throw notFound();
+    const found = await bridge.access.inForum(viewer, forumId);
+    const row = found ? await bridge.repo.forumPosts.get(postId) : null;
+    if (!found || !row) throw notFound();
+    return {
+      found,
+      row,
+      can: postAbilities(row, viewer, found.forum, activeTimeout(viewer, deps.now()) !== null),
+    };
+  }
+
+  /**
+   * A change of a post on Discord, then in the portal. Pinning and locking need `moderate`; the rest `edit` (the author,
+   * or a moderator). Every change made as a moderator leaves a row in the audit.
+   */
+  async change(who: PortalPerson, forumId: string, postId: string, body: ChangePostBody): Promise<void> {
+    const { bridge, deps } = this.d;
+    const viewer = viewerOf(who);
+    const { row, can } = await this.target(viewer, forumId, postId);
+    const moderating = body.pinned !== undefined || body.locked !== undefined;
+    if (moderating ? !can.moderate : !can.edit) throw forbidden();
+    await assertCanWrite(deps.db, viewer, deps.now());
+    const changes: PostChanges = {};
+    if (body.title !== undefined) changes.name = body.title;
+    if (body.tags !== undefined) {
+      const info = deps.gateway().forumInfo(forumId);
+      changes.tagIds = editedTags(
+        row.tagIds,
+        body.tags,
+        info?.tags ?? [],
+        info?.requireTag ?? false,
+        can.moderate,
+      );
+    }
+    if (body.archived !== undefined) changes.archived = body.archived;
+    if (body.pinned !== undefined) changes.pinned = body.pinned;
+    if (body.locked !== undefined) changes.locked = body.locked;
+    try {
+      await bridge.posting.change(postId, changes);
+    } catch (err) {
+      throw this.refusal(err);
+    }
+    await this.audit(viewer, row, body, can.author);
+  }
+
+  /** A post deleted on Discord and in the portal: moderators only, always in the audit. */
+  async remove(who: PortalPerson, forumId: string, postId: string): Promise<void> {
+    const { bridge, deps } = this.d;
+    const viewer = viewerOf(who);
+    const { row, can } = await this.target(viewer, forumId, postId);
+    if (!can.moderate) throw forbidden();
+    await assertCanWrite(deps.db, viewer, deps.now());
+    try {
+      await bridge.posting.remove(postId);
+    } catch (err) {
+      throw this.refusal(err);
+    }
+    await this.record(viewer, row, 'delete');
+  }
+
+  /** What the person reads when Discord did not do it: gone (404), pinned halfway, refused, or no answer. */
+  private refusal(err: unknown): unknown {
+    if (err instanceof PostGoneError) return notFound();
+    if (err instanceof PinFailedError) {
+      return new UserFacingError(portalStrings.pinFailed, { key: ERROR_KEYS.forumPinFailed });
+    }
+    if (permanent(err))
+      return new UserFacingError(portalStrings.forumRefused, { key: ERROR_KEYS.forumRefused });
+    const status = (err as { status?: unknown }).status;
+    if (typeof status === 'number' && status >= 500) {
+      return new ApiError(503, 'discord_unavailable', portalStrings.discordUnavailable);
+    }
+    return err;
+  }
+
+  /** The rows of the audit of a change made as a moderator: on a post of someone else, or a pin or a lock. */
+  private async audit(
+    viewer: Viewer,
+    row: ForumPostRow,
+    body: ChangePostBody,
+    author: boolean,
+  ): Promise<void> {
+    const actions: string[] = [];
+    if (body.pinned !== undefined) actions.push(body.pinned ? 'pin' : 'unpin');
+    if (body.locked !== undefined) actions.push(body.locked ? 'lock' : 'unlock');
+    if (!author && body.archived !== undefined) actions.push(body.archived ? 'close' : 'reopen');
+    if (!author && (body.title !== undefined || body.tags !== undefined)) actions.push('edit');
+    for (const action of actions) await this.record(viewer, row, action);
+  }
+
+  private async record(viewer: Viewer, row: ForumPostRow, action: string): Promise<void> {
+    await this.d.deps.audit.record({
+      actorId: viewer.identityId,
+      action: `portal.forum.post.${action}`,
+      target: `<#${row.threadId}>`,
+      details: { forum: `<#${row.forumId}>`, title: row.title },
+      allianceId: null,
+    });
   }
 }
