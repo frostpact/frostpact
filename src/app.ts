@@ -1,8 +1,8 @@
-import { createAiServices, registerAiHousekeeping } from './core/ai/services.ts';
 import { Client, Events, Status, type Guild } from 'discord.js';
 import { AccountEvents } from './core/accountEvents.ts';
 import { Notices } from './core/notices.ts';
 import { ActorService } from './core/actor.ts';
+import { createAiServices, registerAiHousekeeping } from './core/ai/services.ts';
 import { AuditLog } from './core/audit.ts';
 import { BOT_GUILD_PERMISSIONS } from './core/botPermissions.ts';
 import type { Config } from './core/config.ts';
