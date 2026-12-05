@@ -33,4 +33,8 @@ export const serverDe = {
   'push.reply.ticketTitle': '{name} hat dir in Ticket {ticket} geantwortet',
   'push.mention.suggestionTitle': '{name} hat dich im Vorschlag {suggestion} erwähnt',
   'push.reply.suggestionTitle': '{name} hat dir im Vorschlag {suggestion} geantwortet',
+  'push.follow.title': '#{forum} · {post}',
+  'push.follow.body': '{name}: {text}',
+  'push.newPost.title': '#{forum} · Neuer Beitrag',
+  'push.newPost.body': '{post} · {name}',
 } satisfies Record<ServerKey, ServerEntry>;

@@ -1,4 +1,5 @@
 import type { PortalDeps } from './deps.ts';
+import { FollowPushes } from './push/follows.ts';
 import { MentionPushes } from './push/mentions.ts';
 import { PortalNoticeHandler } from './push/notices.ts';
 import type { PortalServices } from './routes/services.ts';
@@ -25,6 +26,20 @@ export function startPortalListeners(deps: PortalDeps, s: PortalServices): () =>
   if (s.chat !== null && deps.push.enabled) {
     stops.push(
       new MentionPushes({
+        live: deps.live,
+        chat: s.chat,
+        push: deps.push,
+        watching: s.watching,
+        identities: deps.identities,
+        members: deps.members,
+        allianceRoles: deps.allianceRoles,
+        gateway: deps.gateway,
+        now: deps.now,
+      }).start(),
+    );
+    // The pushes of who follows a post or a forum.
+    stops.push(
+      new FollowPushes({
         live: deps.live,
         chat: s.chat,
         push: deps.push,

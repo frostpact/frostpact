@@ -29,4 +29,8 @@ export const serverEn = {
   'push.reply.ticketTitle': '{name} replied to you in ticket {ticket}',
   'push.mention.suggestionTitle': '{name} mentioned you in suggestion {suggestion}',
   'push.reply.suggestionTitle': '{name} replied to you in suggestion {suggestion}',
+  'push.follow.title': '#{forum} · {post}',
+  'push.follow.body': '{name}: {text}',
+  'push.newPost.title': '#{forum} · New post',
+  'push.newPost.body': '{post} · {name}',
 } as const;

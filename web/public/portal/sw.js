@@ -23,8 +23,8 @@ self.strategyFor = strategyFor;
 
 /**
  * The notification of a push: the title and the text of the payload, the icon of the portal. One per
- * page (the tag is the url: an occurrence, a channel, a ticket); a new mention of the same channel and a new message of
- * the same ticket ring again.
+ * page (the tag is the url: an occurrence, a channel, a ticket); a new mention of the same channel, a new message of
+ * the same ticket and a new message of a followed post ring again.
  */
 function pushView(text) {
   let data = null;
@@ -37,7 +37,9 @@ function pushView(text) {
     data && typeof data.title === 'string' && data.title !== '' ? data.title.slice(0, 120) : BRAND;
   const body = data && typeof data.body === 'string' ? data.body.slice(0, 240) : '';
   const url = data && typeof data.url === 'string' && data.url !== '' ? data.url : '/portal/';
-  const renotify = Boolean(data && (data.type === 'mention' || data.type === 'ticket'));
+  const renotify = Boolean(
+    data && (data.type === 'mention' || data.type === 'ticket' || data.type === 'follow'),
+  );
   return {
     title,
     options: {

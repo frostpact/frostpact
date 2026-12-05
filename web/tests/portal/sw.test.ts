@@ -171,6 +171,8 @@ describe('pushView', () => {
     expect(v.options.renotify).toBe(true);
     const ticket = pushView('{"type":"ticket","title":"T","body":"B","url":"/portal/tickets/1"}');
     expect(ticket.options).toMatchObject({ tag: '/portal/tickets/1', renotify: true });
+    const follow = pushView('{"type":"follow","title":"T","body":"B","url":"/portal/chat/forum/1/2"}');
+    expect(follow.options.renotify).toBe(true);
     for (const type of ['event', 'request', 'staff']) {
       expect(pushView(JSON.stringify({ type, title: 'T', url: '/portal/' })).options.renotify).toBe(false);
     }

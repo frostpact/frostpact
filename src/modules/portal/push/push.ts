@@ -67,6 +67,8 @@ type Prefs = {
 export function wants(type: PushType, p: Prefs): boolean {
   switch (type) {
     case 'request':
+    case 'follow':
+      // Following a post or a forum is the choice itself.
       return true;
     case 'mention':
       return p.mention ?? DEFAULT_PUSH_PREFS.mention;
