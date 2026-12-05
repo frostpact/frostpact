@@ -11,9 +11,9 @@ import type { IdentityId } from '../../core/identity/types.ts';
 import type { PortalDeps } from './deps.ts';
 
 /**
- * What the portal keeps about a person, deleted by /unregister and by Delete my data: the
- * sessions (also the ones of the panel opened from the portal), the push subscriptions, the calendar token, the
- * notifications, the personal links, the preferences and the request to link a Discord account, and takes the person out of the log of the AI
+ * What the portal keeps about a person, deleted by /unregister and by Delete my data: the sessions (also the ones of
+ * the panel opened from the portal), the push subscriptions, the calendar token, the notifications, the personal
+ * links, the preferences and the request to link a Discord account. It also takes the person out of the log of the AI
  * calls (the rows stay, for the costs).
  */
 export async function erasePortalData(

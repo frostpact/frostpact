@@ -1,4 +1,3 @@
-import type { AiServices } from './ai/services.ts';
 import type {
   Client,
   GatewayIntentBits,
@@ -10,6 +9,7 @@ import type { AllianceRepo } from '../modules/structure/allianceRepo.ts';
 import type { SetupService } from '../modules/structure/setupService.ts';
 import type { AccountEvents } from './accountEvents.ts';
 import type { ActorService } from './actor.ts';
+import type { AiServices } from './ai/services.ts';
 import type { AuditLog } from './audit.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/client.ts';
