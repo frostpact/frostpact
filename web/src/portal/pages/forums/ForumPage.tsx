@@ -102,12 +102,16 @@ function ForumBody({ forum }: { forum: PortalForum }) {
   const known = tags.filter((id) => forum.tags.some((tag) => tag.id === id));
   const posts = useForumPosts(forum.id, { sort, tags: known, q });
   const items = forumItems(posts.data);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = posts;
+  const { isFetchingNextPage, fetchNextPage, isFetchNextPageError } = posts;
+  // The pages of a filter that is still loading are the previous filter's: no next page to ask for yet.
+  // After a failed next page the person retries with the button, the end of the list does not ask again.
+  const hasNextPage = posts.hasNextPage && !posts.isPlaceholderData;
+  const autoNext = hasNextPage && !isFetchNextPageError;
   // The next page comes when the end of the list is near; the button stays for who does not scroll.
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = end.current;
-    if (el === null || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
+    if (el === null || !autoNext || typeof IntersectionObserver === 'undefined') return;
     const watcher = new IntersectionObserver(
       (entries) => {
         if (entries.some((x) => x.isIntersecting) && !isFetchingNextPage) void fetchNextPage();
@@ -116,7 +120,7 @@ function ForumBody({ forum }: { forum: PortalForum }) {
     );
     watcher.observe(el);
     return () => watcher.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [autoNext, isFetchingNextPage, fetchNextPage]);
   const choose = (patch: Partial<ForumChoice>) => {
     const next = { ...choice, ...patch };
     setChoice(next);
@@ -191,6 +195,7 @@ function ForumBody({ forum }: { forum: PortalForum }) {
             </Button>
           </>
         )}
+        <Alert text={isFetchNextPageError ? portalErrorText(posts.error, t) : undefined} />
         <Alert text={mute.isError ? portalErrorText(mute.error, t) : undefined} />
       </main>
       {sheet === 'options' && (
@@ -212,7 +217,7 @@ function ForumBody({ forum }: { forum: PortalForum }) {
               setSheet(null);
             }}
           >
-            <BellOff size={20} aria-hidden="true" />
+            {forum.muted ? <Bell size={20} aria-hidden="true" /> : <BellOff size={20} aria-hidden="true" />}
             {forum.muted ? t('forums.unmute') : t('forums.mute')}
           </button>
         </BottomSheet>
