@@ -33,7 +33,7 @@ import {
   TooManyWebhooksError,
   WebhookGoneError,
 } from '../../../src/core/gateway/errors.ts';
-import { IdentityLeakError } from '../../../src/core/gateway/userIds.ts';
+import { IdentityLeakError, neutralizeIdentityTokens } from '../../../src/core/gateway/userIds.ts';
 import { testIdentity } from '../../helpers/people.ts';
 import { rateLimitedGuild } from '../../fakes/fakeMembersGuild.ts';
 
@@ -680,6 +680,32 @@ describe('DiscordGuildGateway webhooks', () => {
     expect(send.mock.calls.at(-1)?.[0]).not.toHaveProperty('threadId');
     expect(editMessage.mock.calls.at(-1)?.[1]).not.toHaveProperty('threadId');
     expect(deleteMessage).toHaveBeenLastCalledWith('900', undefined);
+  });
+
+  it('creates a post in a forum with thread_name and applied_tags, the title without identity tokens', async () => {
+    const send = vi.fn(async (_body: unknown) => ({
+      id: '901',
+      channel_id: '901',
+      type: 0,
+      webhook_id: 'wh1',
+      author: { id: 'wh1', username: 'Sasha · portal', bot: true },
+      content: 'hello',
+      timestamp: new Date(BASE).toISOString(),
+      edited_timestamp: null,
+      mentions: [],
+      attachments: [],
+      embeds: [],
+    }));
+    const sent = await withClient({ send }).executeWebhook(hook, {
+      ...payload,
+      post: { title: `Bear Trap <portal:${testIdentity('u1')}>`, tagIds: ['31', '32'] },
+    });
+    expect(sent).toMatchObject({ id: '901', channelId: '901' });
+    const body = send.mock.calls[0]?.[0] as { threadName: string; appliedTags: string[]; threadId?: string };
+    expect(body.threadName).toBe(neutralizeIdentityTokens(`Bear Trap <portal:${testIdentity('u1')}>`));
+    expect(body.threadName).not.toContain(testIdentity('u1'));
+    expect(body.appliedTags).toEqual(['31', '32']);
+    expect(body.threadId).toBeUndefined();
   });
 
   it('turns an archived (50083) and a locked (160005) thread into their errors, without the token', async () => {

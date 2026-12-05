@@ -167,6 +167,11 @@ export interface WebhookPayload {
   username: string;
   files: WebhookFile[];
   allowedMentions: MessageMentionOptions;
+  /**
+   * A new post of a forum: with the webhook of the forum and no `threadId`, the message is the first one of a new post
+   * with this title and these tags (`thread_name`, `applied_tags`). Its id is the id of the post.
+   */
+  post?: { title: string; tagIds: string[] };
 }
 
 export type ViewChannelType = 'category' | 'text' | 'announcement' | 'voice' | 'forum' | 'media' | 'other';
@@ -384,7 +389,8 @@ export interface GuildGateway {
   deleteWebhook(webhookId: string): Promise<boolean>;
   /**
    * wait=true: the message as Discord saved it. WebhookGoneError when the webhook no longer exists; with
-   * `hook.threadId`, ThreadArchivedError (50083) or ThreadLockedError (160005).
+   * `hook.threadId`, ThreadArchivedError (50083) or ThreadLockedError (160005). With `payload.post` and no
+   * `hook.threadId`, a webhook of a forum creates a post and the answer is its first message.
    */
   executeWebhook(hook: WebhookRef, payload: WebhookPayload): Promise<DiscordChatMessage>;
   /** Null when the message no longer exists; WebhookGoneError, ThreadArchivedError and ThreadLockedError as executeWebhook. */
