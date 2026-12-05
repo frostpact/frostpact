@@ -162,6 +162,13 @@
       "when": 1796469657233,
       "tag": "0022_portal_forums",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796489785794,
+      "tag": "0023_portal_follows",
+      "breakpoints": true
     }
   ]
 }

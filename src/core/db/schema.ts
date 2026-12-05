@@ -913,6 +913,28 @@ export const portalChannelMutes = pgTable(
   (t) => [primaryKey({ columns: [t.identityId, t.channelId] })],
 );
 
+/**
+ * Who follows a post of a linked forum (a push for every message) or a linked forum (a push for every new post). The
+ * rows go with the place and with the person.
+ */
+export const portalFollows = pgTable(
+  'portal_follows',
+  {
+    identityId: uuid('identity_id')
+      .notNull()
+      .references(() => identities.id, { onDelete: 'cascade' })
+      .$type<IdentityId>(),
+    channelId: text('channel_id')
+      .notNull()
+      .references(() => portalChannels.channelId, { onDelete: 'cascade' }),
+    createdAt: tz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.identityId, t.channelId] }),
+    index('portal_follows_channel').on(t.channelId),
+  ],
+);
+
 /** A person without Discord who cannot write until `until`. */
 export const portalSilences = pgTable('portal_silences', {
   identityId: uuid('identity_id')

@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzl
 import type { Db } from '../../core/db/client.ts';
 import {
   bridgeMessages,
+  forumPosts,
   identities,
   managedObjects,
   mediaCache,
@@ -9,6 +10,7 @@ import {
   playerAccounts,
   portalChannelMutes,
   portalChannels,
+  portalFollows,
   portalReads,
   portalSilences,
   suggestions,
@@ -18,6 +20,7 @@ import {
 import type { ChatAttachment, ChatEmbed, ChatReaction } from '../../core/gateway/types.ts';
 import type { IdentityId } from '../../core/identity/types.ts';
 import type { Rank } from '../../core/permissions.ts';
+import { FollowRepo } from './follows.ts';
 import { ForumPostRepo } from './forumPosts.ts';
 
 export interface PortalChannelRow {
@@ -102,10 +105,13 @@ export class BridgeRepo {
   private readonly db: Db;
   /** The posts of the linked forums (forum_posts). */
   readonly forumPosts: ForumPostRepo;
+  /** Who follows a post or a forum (portal_follows). */
+  readonly follows: FollowRepo;
 
   constructor(db: Db) {
     this.db = db;
     this.forumPosts = new ForumPostRepo(db);
+    this.follows = new FollowRepo(db);
   }
 
   // Channels
@@ -717,7 +723,7 @@ export class BridgeRepo {
   }
 
   /**
-   * Delete my data: the portal messages, reads, muted channels and silence of the person, and their mentions in other
+   * Delete my data: the portal messages, reads, muted channels, follows, authorship of forum posts and silence of the person, and their mentions in other
    * messages, in one transaction. Returns the messages it deleted (read by the same DELETE, so a row that went
    * `sent` a moment before is there with its Discord id) and the cache files they had. `queue` runs inside the
    * transaction: what it writes commits with the deletion or not at all.
@@ -744,6 +750,12 @@ export class BridgeRepo {
       await queue(tx, rows);
       await tx.delete(portalReads).where(eq(portalReads.identityId, identityId));
       await tx.delete(portalChannelMutes).where(eq(portalChannelMutes.identityId, identityId));
+      await tx.delete(portalFollows).where(eq(portalFollows.identityId, identityId));
+      // A post the person made stays on Discord and in the portal, without its author ("Former member").
+      await tx
+        .update(forumPosts)
+        .set({ ownerIdentityId: null })
+        .where(eq(forumPosts.ownerIdentityId, identityId));
       await tx.delete(portalSilences).where(eq(portalSilences.identityId, identityId));
       await tx.execute(
         sql`update bridge_messages set mentioned_identity_ids = array_remove(mentioned_identity_ids, ${identityId}) where ${identityId} = any(mentioned_identity_ids)`,
