@@ -23,6 +23,8 @@ export async function archivedPosts(
     const last = posts.at(-1);
     if (!hasMore || last?.archivedAt == null) return out;
     if (since !== null && last.archivedAt < since) return out;
+    // A page that does not go back in time would be asked for again and again.
+    if (before !== undefined && last.archivedAt >= before) return out;
     before = last.archivedAt;
   }
 }
