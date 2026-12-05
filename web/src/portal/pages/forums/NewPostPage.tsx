@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ImagePlus } from 'lucide-react';
 import type { PortalForum } from '@api/portal';
@@ -19,6 +19,7 @@ import {
   postTextLimit,
   readPostDraft,
   savePostDraft,
+  validTags,
 } from '@portal/lib/postDraft';
 import { homePath } from '@portal/lib/present';
 import { usePortal } from '@portal/lib/session';
@@ -77,7 +78,7 @@ function PostForm({ forum }: { forum: PortalForum }) {
   const create = useCreatePost(forum.id);
   const [saved] = useState(() => readPostDraft(forum.id));
   const [title, setTitle] = useState(saved.title);
-  const [tags, setTags] = useState<string[]>(saved.tags);
+  const [pressed, setTags] = useState<string[]>(saved.tags);
   const [error, setError] = useState<string | null>(null);
   const box = useMentionBox(forum.id, true, saved.text);
   const images = useImageUploads(forum.id, setError);
@@ -85,12 +86,15 @@ function PostForm({ forum }: { forum: PortalForum }) {
   const textId = useId();
   const limit = postTextLimit(forum);
   const count = messageCount(box.content);
-  const draft = { title, tags, text: box.text };
+  // A tag the forum no longer offers to this person is not shown, so it cannot count or be sent.
+  const tags = useMemo(() => validTags(forum, pressed), [forum, pressed]);
+  const draft = { title, tags, text: box.content };
   const ready = postReady(draft, forum, { ready: images.ready.length, uploading: images.uploading });
 
   // The draft stays in this browser, for this forum, until the post is made or discarded.
   useEffect(() => {
-    savePostDraft(forum.id, { title, tags, text: box.text });
+    if (title === '' && tags.length === 0 && box.text === '') clearPostDraft(forum.id);
+    else savePostDraft(forum.id, { title, tags, text: box.text });
   }, [forum.id, title, tags, box.text]);
 
   function discard() {
@@ -98,7 +102,7 @@ function PostForm({ forum }: { forum: PortalForum }) {
     setTitle('');
     setTags([]);
     box.load({ text: '', chosen: [] });
-    images.clear();
+    for (const image of images.images) images.remove(image);
     setError(null);
   }
 
