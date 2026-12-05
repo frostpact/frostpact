@@ -30,6 +30,24 @@ export function usageQuery(range: RangeKey, feature: 'all' | AiFeature, now: Dat
   return feature === 'all' ? { from, to } : { from, to, feature };
 }
 
+/** A tick of the dollar axis: the real value, with the decimals it needs (never the "<$0.0001" of the summaries). */
+export function fmtUsdTick(n: number): string {
+  if (n === 0) return '$0';
+  if (n >= 1) return `$${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const decimals = Math.min(10, Math.max(2, Math.ceil(-Math.log10(n)) + 2));
+  return `$${n.toFixed(decimals).replace(/(\.\d{2}\d*?)0+$/, '$1')}`;
+}
+
+/** The height in pixels of the chart of the models: a row for each, never a mostly empty card. */
+export function modelChartHeight(count: number): number {
+  return Math.min(320, Math.max(96, count * 44 + 24));
+}
+
+/** The room, in pixels, the value at the tip of the longest bar needs to its right (14 px text). */
+export function labelRoom(labels: string[]): number {
+  return Math.ceil(Math.max(0, ...labels.map((l) => l.length)) * 8.5) + 16;
+}
+
 export const fmtShare = (share: number | null) => (share === null ? '—' : `${Math.round(share * 100)}%`);
 export const fmtCount = (n: number | null) => (n === null ? '—' : Math.round(n).toLocaleString('en-GB'));
 export function fmtMs(ms: number | null): string {
