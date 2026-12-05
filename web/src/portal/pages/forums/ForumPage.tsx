@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import type { InfiniteData } from '@tanstack/react-query';
 import { Bell, BellOff, ChevronLeft, SlidersHorizontal } from 'lucide-react';
-import type { PortalForum, PortalForumPostPage } from '@api/portal';
+import type { PortalForum } from '@api/portal';
 import { useSetMuted } from '@portal/api/chat';
 import { useForum, useForumPosts } from '@portal/api/forums';
 import { useT } from '@portal/i18n';
@@ -102,8 +101,7 @@ function ForumBody({ forum }: { forum: PortalForum }) {
   // A tag deleted on Discord while the page is open leaves the filter.
   const known = tags.filter((id) => forum.tags.some((tag) => tag.id === id));
   const posts = useForumPosts(forum.id, { sort, tags: known, q });
-  // keepPreviousData types the page param as unknown; the pages are the ones the query asks for.
-  const items = forumItems(posts.data as InfiniteData<PortalForumPostPage, string | null> | undefined);
+  const items = forumItems(posts.data);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = posts;
   // The next page comes when the end of the list is near; the button stays for who does not scroll.
   const end = useRef<HTMLDivElement>(null);
