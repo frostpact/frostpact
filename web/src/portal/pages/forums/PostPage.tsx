@@ -38,7 +38,11 @@ function OnePost({ forumId, postId, me }: { forumId: string; postId: string; me:
   // Busy only while the Retry itself runs: the refetches that a read mark causes must not disable the button.
   const [retrying, setRetrying] = useState(false);
   const location = useLocation();
-  const tagsNotApplied = (location.state as { tagsNotApplied?: boolean } | null)?.tagsNotApplied === true;
+  const arrival = location.state as { tagsNotApplied?: boolean; incomplete?: boolean } | null;
+  const notes = [
+    arrival?.incomplete === true ? t('forums.incomplete') : null,
+    arrival?.tagsNotApplied === true ? t('forums.tagsNotApplied') : null,
+  ].filter((n): n is string => n !== null);
   const [menu, setMenu] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const back = forumPath(forumId);
@@ -82,7 +86,8 @@ function OnePost({ forumId, postId, me }: { forumId: string; postId: string; me:
             historyFailed={detail.historyFailed}
             retrying={retrying}
             onRetry={retry}
-            note={error ?? (tagsNotApplied ? t('forums.tagsNotApplied') : undefined)}
+            alert={error ?? undefined}
+            note={notes.length > 0 ? notes.join(' ') : undefined}
             actions={
               forum.data && (
                 <button

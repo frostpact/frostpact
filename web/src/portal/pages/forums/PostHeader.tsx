@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PortalForumPost } from '@api/portal';
 import { useT } from '@portal/i18n';
+import { Alert } from '@portal/layout/Alert';
 import { plainText } from '@portal/lib/tickets';
 import Button from '@shared/ui/Button';
 import { PostMarks } from './PostList';
@@ -16,6 +17,7 @@ export function PostHeader({
   retrying,
   onRetry,
   note,
+  alert,
   actions,
 }: {
   post: Pick<PortalForumPost, 'pinned' | 'locked' | 'archived' | 'tags' | 'followed' | 'muted'>;
@@ -24,6 +26,8 @@ export function PostHeader({
   retrying: boolean;
   onRetry: () => void;
   note?: string;
+  /** A refusal of an action, announced as an error. */
+  alert?: string;
   actions?: ReactNode;
 }) {
   const t = useT();
@@ -40,6 +44,7 @@ export function PostHeader({
         </div>
         {actions}
       </div>
+      <Alert text={alert} />
       {note !== undefined && (
         <p role="status" className="text-ink-muted">
           {note}

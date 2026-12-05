@@ -469,6 +469,8 @@ export const de = {
     other: 'Geht als {count} Nachrichten an Discord.',
   },
   'forums.tagsNotApplied': 'Der Beitrag ist online, aber einige Tags konnten nicht gesetzt werden.',
+  'forums.incomplete':
+    'Der Beitrag ist auf Discord, aber das Portal konnte ihn nicht fertigstellen. Prüf ihn, bevor du erneut postest.',
   'forums.moderatedTag': 'Nur Moderatoren',
   'forums.followPosts': 'Neuen Beiträgen folgen',
   'forums.unfollowPosts': 'Neuen Beiträgen nicht mehr folgen',

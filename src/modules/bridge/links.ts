@@ -452,7 +452,14 @@ export class ChannelLinks {
       // The forum may be unlinked right now: its row is never made again here, or it would stay as #suggestions would.
       const hook = await this.forumHook(forumId, false);
       if (hook === null) return 'failed';
-      if (!info.archived) await this.deps.gateway().joinThread(info.id);
+      if (!info.archived) {
+        try {
+          await this.deps.gateway().joinThread(info.id);
+        } catch (err) {
+          // The post is saved anyway; the bot joins it when it is read again or comes back from archived.
+          this.deps.logger.warn({ err, postId: info.id }, 'portal forums: could not join a post');
+        }
+      }
       const owner =
         opts.owner ?? (info.ownerId === null ? null : await this.deps.identities.byDiscord(info.ownerId));
       const { inserted, loadFailed } = await this.attach({

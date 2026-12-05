@@ -664,6 +664,8 @@ export interface CreatedPost {
   postId: Id;
   /** False: the moderated tags could not be applied (the post has the others). */
   tagsApplied: boolean;
+  /** The post is on Discord but the portal could not finish it: a message may be missing; never post it again. */
+  incomplete?: boolean;
 }
 
 /**

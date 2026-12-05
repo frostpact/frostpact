@@ -486,6 +486,8 @@ export const es = {
     other: 'Va a Discord como {count} mensajes.',
   },
   'forums.tagsNotApplied': 'La publicación está hecha, pero no se pudieron aplicar algunas etiquetas.',
+  'forums.incomplete':
+    'La publicación está en Discord, pero el portal no pudo terminarla. Revísala antes de publicar de nuevo.',
   'forums.moderatedTag': 'Solo moderadores',
   'forums.followPosts': 'Seguir publicaciones nuevas',
   'forums.unfollowPosts': 'Dejar de seguir publicaciones nuevas',

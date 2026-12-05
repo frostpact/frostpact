@@ -498,6 +498,8 @@ export const ru = {
     other: 'Уйдёт в Discord {count} сообщениями.',
   },
   'forums.tagsNotApplied': 'Пост опубликован, но некоторые теги применить не удалось.',
+  'forums.incomplete':
+    'Пост уже в Discord, но портал не смог его завершить. Проверь его, прежде чем публиковать снова.',
   'forums.moderatedTag': 'Только модераторы',
   'forums.followPosts': 'Следить за новыми постами',
   'forums.unfollowPosts': 'Не следить за новыми постами',

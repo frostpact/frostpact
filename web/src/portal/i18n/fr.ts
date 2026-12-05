@@ -494,6 +494,8 @@ export const fr = {
     other: 'Part sur Discord en {count}\u00a0messages.',
   },
   'forums.tagsNotApplied': "La publication est en ligne, mais certains tags n'ont pas pu être appliqués.",
+  'forums.incomplete':
+    "La publication est sur Discord, mais le portail n'a pas pu la terminer. Vérifie-la avant de publier à nouveau.",
   'forums.moderatedTag': 'Modérateurs uniquement',
   'forums.followPosts': 'Suivre les nouvelles publications',
   'forums.unfollowPosts': 'Ne plus suivre les nouvelles publications',

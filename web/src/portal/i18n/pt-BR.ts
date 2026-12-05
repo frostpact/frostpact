@@ -485,6 +485,8 @@ export const ptBR = {
     other: 'Vai para o Discord como {count} mensagens.',
   },
   'forums.tagsNotApplied': 'A publicação foi feita, mas algumas tags não puderam ser aplicadas.',
+  'forums.incomplete':
+    'A publicação está no Discord, mas o portal não conseguiu concluí-la. Confira antes de publicar de novo.',
   'forums.moderatedTag': 'Só moderadores',
   'forums.followPosts': 'Seguir novas publicações',
   'forums.unfollowPosts': 'Parar de seguir novas publicações',

@@ -453,6 +453,8 @@ export const en = {
     other: 'Goes to Discord as {count} messages.',
   },
   'forums.tagsNotApplied': 'The post is up, but some tags could not be applied.',
+  'forums.incomplete':
+    "The post is on Discord, but the portal couldn't finish it. Check it before posting again.",
   'forums.moderatedTag': 'Moderators only',
   'forums.followPosts': 'Follow new posts',
   'forums.unfollowPosts': 'Stop following new posts',
