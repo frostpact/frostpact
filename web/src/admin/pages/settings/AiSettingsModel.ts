@@ -39,20 +39,26 @@ export function bodyOf(feature: AiFeature, form: AiForm): AiSettingsBody {
 export const isDirty = (view: AiFeatureSettingsView, form: AiForm): boolean =>
   JSON.stringify(bodyOf(view.feature, form)) !== JSON.stringify(bodyOf(view.feature, formOf(view)));
 
-/** Another model: the effort stays when the model accepts it, else it becomes the default of the model. */
+/** The efforts to offer with a model: the ones it has that the feature accepts. */
+export const effortsFor = (view: AiFeatureSettingsView, model: AiModelView | undefined): AiEffort[] =>
+  (model?.efforts ?? []).filter((e) => view.efforts.includes(e));
+
+/** Another model: the effort stays when the model and the feature accept it, else the default of the model or the first one allowed. */
 export function withModel(
   form: AiForm,
   models: readonly AiModelView[],
   modelId: string,
   env: boolean,
+  feature?: AiFeatureSettingsView,
 ): AiForm {
   const model = models.find((m) => m.id === modelId);
-  const keep = model === undefined || (model.efforts as string[]).includes(form.effort.value);
-  return {
-    ...form,
-    model: { value: modelId, env },
-    effort: keep || model === undefined ? form.effort : { value: model.defaultEffort, env: false },
-  };
+  if (model === undefined) return { ...form, model: { value: modelId, env } };
+  const allowed = feature ? effortsFor(feature, model) : model.efforts;
+  if ((allowed as string[]).includes(form.effort.value)) return { ...form, model: { value: modelId, env } };
+  const next = allowed.includes(model.defaultEffort)
+    ? model.defaultEffort
+    : (allowed[0] ?? model.defaultEffort);
+  return { ...form, model: { value: modelId, env }, effort: { value: next, env: false } };
 }
 
 /** A typical request: the average of the month while the form keeps the model in use, else from the prices. */
