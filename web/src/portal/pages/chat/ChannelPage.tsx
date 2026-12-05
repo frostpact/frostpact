@@ -3,6 +3,7 @@ import type { PortalMe } from '@api/portal';
 import { useChannels } from '@portal/api/channels';
 import { useMessages } from '@portal/api/chat';
 import { useT } from '@portal/i18n';
+import { forumPath } from '@portal/lib/forums';
 import { homePath } from '@portal/lib/present';
 import { usePortal } from '@portal/lib/session';
 import Conversation, { ConversationSkeleton } from './Conversation';
@@ -27,6 +28,8 @@ function ChatChannel({ channelId, me }: { channelId: string; me: PortalMe }) {
   // The channel is gone for this person: no longer in the list.
   if (channels.isSuccess && channel === undefined)
     return <Navigate to="/chat" replace state={{ gone: true }} />;
+  // A forum has its own page: an address of the chat that names one leads there.
+  if (channel?.kind === 'forum') return <Navigate to={forumPath(channel.id)} replace />;
   if (!channel) return <ConversationSkeleton backTo="/chat" backLabel={t('chat.back')} />;
   return (
     <Conversation

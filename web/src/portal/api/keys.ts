@@ -1,3 +1,4 @@
+import type { ForumFilters } from '@portal/lib/forums';
 import type { SuggestionFilters } from '@portal/lib/suggestions';
 
 /** The query keys of the portal; the first element is the group a change invalidates. */
@@ -26,4 +27,12 @@ export const keys = {
   calendar: () => ['portal', 'calendar'] as const,
   pushKey: () => ['portal', 'push-key'] as const,
   mentions: (channelId: string, q: string) => ['portal', 'chat', 'mentions', channelId, q] as const,
+  /** The forums, under the chat: an invalidation of `chat` reads them again; `forum(id)` reads one with its posts. */
+  forums: () => ['portal', 'chat', 'forum'] as const,
+  forum: (forumId: string) => ['portal', 'chat', 'forum', forumId] as const,
+  forumInfo: (forumId: string) => ['portal', 'chat', 'forum', forumId, 'info'] as const,
+  forumPosts: (forumId: string, filters: ForumFilters) =>
+    ['portal', 'chat', 'forum', forumId, 'posts', filters] as const,
+  forumPost: (forumId: string, postId: string) =>
+    ['portal', 'chat', 'forum', forumId, 'post', postId] as const,
 };

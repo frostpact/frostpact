@@ -109,12 +109,13 @@ export type ChatChange = 'send' | 'retry' | 'edit' | 'delete' | 'markRead' | 'se
 
 /** What each change reads again: the conversation for a message, the channels and the badge for read and mute. */
 export function invalidateChatAfter(client: QueryClient, name: ChatChange, channelId: string) {
-  // A read also reads the tickets again (the dot on More and the count of the list): a no-op unless they were loaded.
+  // A read also reads the tickets again (the dot on More and the count of the list) and the forums (the counts of their
+  // posts): a no-op unless they were loaded.
   const targets =
     name === 'markRead'
-      ? [keys.channels(), keys.me(), keys.tickets()]
+      ? [keys.channels(), keys.me(), keys.tickets(), keys.forums()]
       : name === 'setMuted'
-        ? [keys.channels(), keys.me()]
+        ? [keys.channels(), keys.me(), keys.forums()]
         : [keys.messages(channelId)];
   return Promise.all(targets.map((queryKey) => client.invalidateQueries({ queryKey })));
 }

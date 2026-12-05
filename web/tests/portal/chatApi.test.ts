@@ -164,6 +164,7 @@ describe('what each change reads again', () => {
         ['portal', 'chat', 'channels'],
         ['portal', 'me'],
         ['portal', 'tickets'],
+        ['portal', 'chat', 'forum'],
       ],
     ],
     [
@@ -171,6 +172,7 @@ describe('what each change reads again', () => {
       [
         ['portal', 'chat', 'channels'],
         ['portal', 'me'],
+        ['portal', 'chat', 'forum'],
       ],
     ],
   ] as const)('%s', (name, expected) => {

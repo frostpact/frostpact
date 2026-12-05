@@ -100,6 +100,32 @@ describe('startChatLive', () => {
     ]);
   });
 
+  it('reads a forum and the channels again on the event of a forum, once per second', async () => {
+    vi.useFakeTimers();
+    const { sources, invalidate, stop } = setup();
+    sources[0]!.emit('forum', { forumId: '77' });
+    sources[0]!.emit('forum', { forumId: '77' });
+    await vi.advanceTimersByTimeAsync(1000);
+    const read = invalidate.mock.calls.map(([f]) => JSON.stringify((f as { queryKey: unknown }).queryKey));
+    expect(read.filter((k) => k === JSON.stringify(['portal', 'chat', 'forum', '77']))).toHaveLength(1);
+    expect(read).toContain(JSON.stringify(['portal', 'chat', 'channels']));
+    stop();
+  });
+
+  it('reads the forums again when a message comes in a place that is not in the list of the Chat', async () => {
+    vi.useFakeTimers();
+    const { client, sources, invalidate, stop } = setup();
+    client.setQueryData(keys.channels(), { channels: [] });
+    sources[0]!.emit('chat.message', { message: msg('5', { channelId: '88' }), names }, '5');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(invalidate.mock.calls.map(([f]) => (f as { queryKey: unknown }).queryKey)).toContainEqual([
+      'portal',
+      'chat',
+      'forum',
+    ]);
+    stop();
+  });
+
   it('reads the channels once per burst of messages, after a second', async () => {
     vi.useFakeTimers();
     const { sources, invalidate } = setup();

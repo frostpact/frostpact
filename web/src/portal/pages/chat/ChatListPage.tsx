@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { BellOff, MoreHorizontal } from 'lucide-react';
+import { BellOff, Images, MessagesSquare, MoreHorizontal } from 'lucide-react';
 import type { PortalChannel } from '@api/portal';
 import { useChannels } from '@portal/api/channels';
 import { useSetMuted } from '@portal/api/chat';
@@ -9,6 +9,7 @@ import { Alert } from '@portal/layout/Alert';
 import { PageError } from '@portal/layout/PageError';
 import { unreadLabel } from '@portal/lib/chatModel';
 import { portalErrorText } from '@portal/lib/errors';
+import { channelPath } from '@portal/lib/forums';
 import { homePath } from '@portal/lib/present';
 import { usePortal } from '@portal/lib/session';
 import { groupChannels } from '@portal/lib/chatView';
@@ -17,6 +18,30 @@ import { Skeleton } from '@shared/ui/Skeleton';
 import { BottomSheet } from './MessageMenu';
 
 const HOLD_MS = 500;
+
+/** The name of a row of the Chat: `#` for a channel, the icon of a forum or of a media channel (named for a screen reader). */
+export function ChannelName({
+  channel,
+}: {
+  channel: Pick<PortalChannel, 'name' | 'forumType' | 'unread' | 'muted'>;
+}) {
+  const t = useT();
+  const tone = channel.unread > 0 && !channel.muted ? 'font-semibold text-ink' : 'text-ink-muted';
+  if (channel.forumType === null)
+    return <span className={`min-w-0 flex-1 truncate ${tone}`}>{`# ${channel.name}`}</span>;
+  const Icon = channel.forumType === 'media' ? Images : MessagesSquare;
+  return (
+    <span className={`flex min-w-0 flex-1 items-center gap-1.5 ${tone}`}>
+      <Icon
+        size={16}
+        role="img"
+        aria-label={t(channel.forumType === 'media' ? 'forums.media' : 'forums.forum')}
+        className="shrink-0"
+      />
+      <span className="truncate">{channel.name}</span>
+    </span>
+  );
+}
 
 function ChannelRow({ channel }: { channel: PortalChannel }) {
   const t = useT();
@@ -31,7 +56,7 @@ function ChannelRow({ channel }: { channel: PortalChannel }) {
   return (
     <li className="flex flex-wrap items-center">
       <Link
-        to={`/chat/${encodeURIComponent(channel.id)}`}
+        to={channelPath(channel)}
         className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4"
         onPointerDown={(e) => {
           if (e.pointerType === 'mouse') return;
@@ -57,11 +82,7 @@ function ChannelRow({ channel }: { channel: PortalChannel }) {
           }
         }}
       >
-        <span
-          className={`min-w-0 flex-1 truncate ${channel.unread > 0 && !channel.muted ? 'font-semibold text-ink' : 'text-ink-muted'}`}
-        >
-          # {channel.name}
-        </span>
+        <ChannelName channel={channel} />
         {channel.mentions > 0 && (
           <span
             role="img"
@@ -90,7 +111,10 @@ function ChannelRow({ channel }: { channel: PortalChannel }) {
         <MoreHorizontal size={20} aria-hidden="true" />
       </button>
       {sheet && (
-        <BottomSheet title={`# ${channel.name}`} onClose={() => setSheet(false)}>
+        <BottomSheet
+          title={channel.forumType === null ? `# ${channel.name}` : channel.name}
+          onClose={() => setSheet(false)}
+        >
           <button
             type="button"
             className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-base hover:bg-surface-muted"
@@ -100,7 +124,13 @@ function ChannelRow({ channel }: { channel: PortalChannel }) {
             }}
           >
             <BellOff size={20} aria-hidden="true" />
-            {channel.muted ? t('chat.unmute') : t('chat.mute')}
+            {channel.kind === 'forum'
+              ? channel.muted
+                ? t('forums.unmute')
+                : t('forums.mute')
+              : channel.muted
+                ? t('chat.unmute')
+                : t('chat.mute')}
           </button>
         </BottomSheet>
       )}

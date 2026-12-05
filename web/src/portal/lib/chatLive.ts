@@ -1,5 +1,11 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
-import type { ChatDeleteEvent, ChatMessageEvent, ChatReactionEvent, PortalChannel } from '@api/portal';
+import type {
+  ChatDeleteEvent,
+  ChatMessageEvent,
+  ChatReactionEvent,
+  ForumEventData,
+  PortalChannel,
+} from '@api/portal';
 import { notifySignedOut } from '@shared/api/client';
 import { connectLive, type LiveOptions } from '@shared/api/live';
 import { keys } from '@portal/api/keys';
@@ -43,7 +49,7 @@ export function startChatLive(
       void client.invalidateQueries({ queryKey: keys.channels() });
     }, CHANNELS_DEBOUNCE_MS);
   };
-  // A ticket or a thread is not in the list of the Chat: its page and the dot of More follow.
+  // A ticket, a thread or a post is not in the list of the Chat: its page, the dot of More and the lists of the forums follow.
   let placesTimer: ReturnType<typeof setTimeout> | null = null;
   const refreshPlaces = (channelId: string) => {
     const channels = client.getQueryData<{ channels: PortalChannel[] }>(keys.channels());
@@ -53,8 +59,22 @@ export function startChatLive(
         placesTimer = null;
         void client.invalidateQueries({ queryKey: keys.tickets() });
         void client.invalidateQueries({ queryKey: keys.me() });
+        void client.invalidateQueries({ queryKey: keys.forums() });
       },
       channels ? CHANNELS_DEBOUNCE_MS : PLACES_UNKNOWN_DEBOUNCE_MS,
+    );
+  };
+  // A forum changed (a post came, changed or went, or its settings): its page and the counts of the Chat, once a second.
+  const forumTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const refreshForum = (forumId: string) => {
+    refreshChannels();
+    if (forumTimers.has(forumId)) return;
+    forumTimers.set(
+      forumId,
+      setTimeout(() => {
+        forumTimers.delete(forumId);
+        void client.invalidateQueries({ queryKey: keys.forum(forumId) });
+      }, CHANNELS_DEBOUNCE_MS),
     );
   };
   // What the stream changes while a read of a conversation is on its way is kept for that read (its promise in TanStack
@@ -103,6 +123,10 @@ export function startChatLive(
       void client.invalidateQueries({ queryKey: keys.suggestions() });
     },
     events: {
+      forum: (data) => {
+        const event = JSON.parse(data) as ForumEventData;
+        if (typeof event.forumId === 'string') refreshForum(event.forumId);
+      },
       notification: () => {
         void client.invalidateQueries({ queryKey: keys.notifications() });
         void client.invalidateQueries({ queryKey: keys.me() });
@@ -137,6 +161,8 @@ export function startChatLive(
     channelsTimer = null;
     if (placesTimer !== null) clearTimeout(placesTimer);
     placesTimer = null;
+    for (const timer of forumTimers.values()) clearTimeout(timer);
+    forumTimers.clear();
     unsubscribe();
     stop();
   };
