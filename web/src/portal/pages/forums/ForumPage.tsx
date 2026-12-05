@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
-import { Bell, BellOff, SlidersHorizontal } from 'lucide-react';
-import type { PortalForum } from '@api/portal';
-import { useSetMuted } from '@portal/api/chat';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { Bell, BellOff, SlidersHorizontal, SquarePen } from 'lucide-react';
+import type { PortalForum, PortalForumPost } from '@api/portal';
 import { useForum, useForumPosts } from '@portal/api/forums';
 import { useT } from '@portal/i18n';
 import { Alert } from '@portal/layout/Alert';
@@ -11,6 +10,7 @@ import Markdown from '@portal/lib/MarkdownText';
 import { portalErrorText } from '@portal/lib/errors';
 import {
   forumItems,
+  newPostPath,
   readForumChoice,
   saveForumChoice,
   shownSort,
@@ -23,8 +23,8 @@ import { SEARCH_DELAY_MS } from '@portal/lib/tickets';
 import { ApiError } from '@shared/api/client';
 import Button from '@shared/ui/Button';
 import { Skeleton } from '@shared/ui/Skeleton';
-import { BottomSheet } from '../chat/MessageMenu';
 import { ForumOptions, TagFilter } from './ForumFilters';
+import { ForumNotifications, RowActions } from './ForumMenus';
 import { ForumHeader } from './ForumHeader';
 import { ForumEmpty, PostList } from './PostList';
 
@@ -70,8 +70,8 @@ function ForumBody({ forum }: { forum: PortalForum }) {
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [tags, setTags] = useState<string[]>([]);
-  const [sheet, setSheet] = useState<'options' | 'notifications' | null>(null);
-  const mute = useSetMuted(forum.id);
+  const [sheet, setSheet] = useState<'options' | 'notifications' | { actions: PortalForumPost } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   // The search waits for the person to stop typing.
   useEffect(() => {
     const timer = setTimeout(() => setQ(text.trim()), SEARCH_DELAY_MS);
@@ -113,6 +113,15 @@ function ForumBody({ forum }: { forum: PortalForum }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-surface-page">
       <ForumHeader title={forum.name} backTo="/chat" backLabel={t('chat.back')}>
+        {forum.can.createPost && (
+          <Link
+            to={newPostPath(forum.id)}
+            aria-label={t('forums.newPost')}
+            className="grid h-12 w-12 shrink-0 place-items-center text-ink"
+          >
+            <SquarePen size={20} aria-hidden="true" />
+          </Link>
+        )}
         <button
           type="button"
           aria-label={t('forums.notifications')}
@@ -160,7 +169,13 @@ function ForumBody({ forum }: { forum: PortalForum }) {
           <ForumEmpty filtered={filtered} />
         ) : (
           <div aria-busy={posts.isPlaceholderData} className={posts.isPlaceholderData ? 'opacity-60' : ''}>
-            <PostList forumId={forum.id} posts={items} view={view} now={now} />
+            <PostList
+              forumId={forum.id}
+              posts={items}
+              view={view}
+              now={now}
+              onActions={forum.can.moderate ? (p) => setSheet({ actions: p }) : undefined}
+            />
           </div>
         )}
         {hasNextPage && (
@@ -177,7 +192,7 @@ function ForumBody({ forum }: { forum: PortalForum }) {
           </>
         )}
         <Alert text={isFetchNextPageError ? portalErrorText(posts.error, t) : undefined} />
-        <Alert text={mute.isError ? portalErrorText(mute.error, t) : undefined} />
+        <Alert text={error ?? undefined} />
       </main>
       {sheet === 'options' && (
         <ForumOptions
@@ -189,19 +204,15 @@ function ForumBody({ forum }: { forum: PortalForum }) {
         />
       )}
       {sheet === 'notifications' && (
-        <BottomSheet title={forum.name} onClose={() => setSheet(null)}>
-          <button
-            type="button"
-            className="flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-base hover:bg-surface-muted"
-            onClick={() => {
-              mute.mutate(!forum.muted);
-              setSheet(null);
-            }}
-          >
-            {forum.muted ? <Bell size={20} aria-hidden="true" /> : <BellOff size={20} aria-hidden="true" />}
-            {forum.muted ? t('forums.unmute') : t('forums.mute')}
-          </button>
-        </BottomSheet>
+        <ForumNotifications forum={forum} onClose={() => setSheet(null)} onError={setError} />
+      )}
+      {sheet !== null && typeof sheet === 'object' && (
+        <RowActions
+          forumId={forum.id}
+          post={sheet.actions}
+          onClose={() => setSheet(null)}
+          onError={setError}
+        />
       )}
     </div>
   );

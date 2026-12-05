@@ -104,7 +104,14 @@ describe('the header of a post', () => {
   const header = (over: { historyFailed?: boolean } = {}) =>
     renderToStaticMarkup(
       createElement(PostHeader, {
-        post: { pinned: false, locked: true, archived: false, tags: ['Events'] },
+        post: {
+          pinned: false,
+          locked: true,
+          archived: false,
+          followed: false,
+          muted: false,
+          tags: ['Events'],
+        },
         forumName: 'guides',
         historyFailed: false,
         retrying: false,
@@ -171,5 +178,45 @@ describe('the images chosen for a message or a post', () => {
     expect(html).toContain('alt="map-1.png"');
     expect(html.match(/aria-label="Uploading…"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Remove the image: map-2.png"');
+  });
+});
+
+describe('the marks and the actions of the posts', () => {
+  it('marks a post the person follows or muted', () => {
+    const html = inRouter(
+      createElement(PostList, {
+        forumId: '10',
+        posts: [post({ id: '1', followed: true }), post({ id: '2', muted: true })],
+        view: 'list',
+        now: NOW,
+      }),
+    );
+    expect(html).toContain('aria-label="Following"');
+    expect(html).toContain('aria-label="Muted"');
+  });
+
+  it('gives each row a button of its actions only when asked, named after the post', () => {
+    const props = { forumId: '10', posts: [post({ id: '1', title: 'Bear Trap' })], now: NOW };
+    expect(inRouter(createElement(PostList, { ...props, view: 'list' }))).not.toContain('Post actions');
+    for (const view of ['list', 'gallery'] as const) {
+      const html = inRouter(createElement(PostList, { ...props, view, onActions: () => {} }));
+      expect(html).toContain('aria-label="Post actions: Bear Trap"');
+    }
+  });
+
+  it('shows the note of the header and its actions', () => {
+    const html = inRouter(
+      createElement(PostHeader, {
+        post: post(),
+        forumName: 'town',
+        historyFailed: false,
+        retrying: false,
+        onRetry: () => {},
+        note: 'The post is up, but some tags could not be applied.',
+        actions: createElement('button', { type: 'button' }, 'Post options'),
+      }),
+    );
+    expect(html).toMatch(/role="status"[^>]*>The post is up/);
+    expect(html).toContain('Post options');
   });
 });
