@@ -7,7 +7,7 @@ import type { IdentityId } from '../identity/types.ts';
 import type { Logger } from '../logger.ts';
 import type { Actor } from '../permissions.ts';
 import { coreStrings } from '../strings.ts';
-import { acceptsEffort, AI_MODELS, modelOf, type AiModel, type AiModelId, type Effort } from './models.ts';
+import { AI_MODELS, modelOf, type AiModel, type AiModelId, type Effort } from './models.ts';
 
 export type AiFeature = (typeof AI_FEATURES)[number];
 
@@ -15,6 +15,8 @@ export type AiFeature = (typeof AI_FEATURES)[number];
 export interface AiFeatureDefaults {
   model: AiModelId;
   effort: Effort;
+  /** The efforts the feature accepts (of the models that have them); absent: every effort of the model. */
+  efforts?: readonly Effort[];
   monthlyBudgetUsd: number;
   userLimitPerHour: number;
   /** The tokens of a typical request: the estimate of the panel when the month has no calls. */
@@ -120,6 +122,12 @@ export class AiSettings {
     return AI_FEATURES.filter((f) => this.defaults.has(f));
   }
 
+  /** The efforts the feature accepts with a model: the ones the model has, narrowed to the list of the feature. */
+  effortsOf(feature: AiFeature, model: AiModel): Effort[] {
+    const { efforts } = this.defaultsOf(feature);
+    return model.efforts.filter((e) => efforts === undefined || efforts.includes(e));
+  }
+
   defaultsOf(feature: AiFeature): AiFeatureDefaults {
     const defaults = this.defaults.get(feature);
     if (!defaults) throw new Error(`AI feature ${feature} is not registered`);
@@ -151,7 +159,7 @@ export class AiSettings {
 
   /**
    * Each setting: the saved value when this version can use it, else the environment's. A saved model this version no
-   * longer lists is logged; an effort the model does not accept falls back to the environment's, then to the model's.
+   * longer lists is logged; an effort the model or the feature does not accept falls back to the environment's, then to the model's.
    */
   resolve(feature: AiFeature, saved: SavedAiSettings | null): AiFeatureSettings {
     const env = this.defaultsOf(feature);
@@ -162,8 +170,9 @@ export class AiSettings {
     const model = savedModel ?? modelOf(env.model, this.models);
     if (!model) throw new Error(`AI model ${env.model} of ${feature} is not in the list`);
     const effort =
-      [saved?.effort ?? null, env.effort].find((e): e is Effort => e !== null && acceptsEffort(model, e)) ??
-      model.defaultEffort;
+      [saved?.effort ?? null, env.effort].find(
+        (e): e is Effort => e !== null && (this.effortsOf(feature, model) as string[]).includes(e),
+      ) ?? model.defaultEffort;
     return {
       feature,
       model: model.id,
@@ -181,7 +190,7 @@ export class AiSettings {
     const model = modelOf(modelId, this.models);
     if (!model) throw new UserFacingError(aiSettingsStrings.modelRefused(modelId));
     const effort = change.effort ?? env.effort;
-    if (!acceptsEffort(model, effort))
+    if (!this.effortsOf(feature, model).includes(effort))
       throw new UserFacingError(aiSettingsStrings.effortRefused(model.name, effort));
     const changes = describeChanges(env, await this.saved(feature), change);
     if (Object.keys(changes).length === 0) return;

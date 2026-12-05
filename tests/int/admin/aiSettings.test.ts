@@ -47,6 +47,7 @@ describe('the AI settings of the panel', () => {
       {
         feature: 'translate',
         model: { value: 'claude-haiku-5-5', env: 'claude-haiku-5-5', saved: null },
+        efforts: ['low', 'medium', 'high'],
         effort: { value: 'low', env: 'low', saved: null },
         monthlyBudgetUsd: { value: 20, env: 20, saved: null },
         userLimitPerHour: { value: 30, env: 30, saved: null },
@@ -56,6 +57,18 @@ describe('the AI settings of the panel', () => {
         updatedAt: null,
       },
     ]);
+  });
+
+  it('refuses an effort the translations do not accept, and keeps what was saved', async () => {
+    const e = await adminEnv(db);
+    const root = await e.signIn('root');
+    for (const effort of ['xhigh', 'max']) {
+      const res = await e.send('PUT', PATH, root, body({ effort }));
+      expect(res.status).toBe(422);
+      expect((await errorOf(res)).message).toBe(`Claude Haiku 5.5 does not accept the effort ${effort}.`);
+    }
+    expect((await e.send('PUT', PATH, root, body({ effort: 'high' }))).status).toBe(200);
+    expect(await db.select().from(auditLog)).toHaveLength(1);
   });
 
   it('gives the spending of the month and the average cost of the requests the model answered', async () => {

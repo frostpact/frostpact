@@ -4,7 +4,7 @@ import {
   AI_MODEL_IDS,
   DEFAULT_TRANSLATE_EFFORT,
   DEFAULT_TRANSLATE_MODEL,
-  EFFORTS,
+  TRANSLATE_EFFORTS,
   type AiModelId,
   type Effort,
 } from './ai/models.ts';
@@ -111,7 +111,7 @@ const schema = z
       z.coerce.number().int().min(1).max(1000).default(30),
     ),
     TRANSLATE_MODEL: z.preprocess(emptyAsUnset, z.enum(AI_MODEL_IDS).default(DEFAULT_TRANSLATE_MODEL)),
-    TRANSLATE_EFFORT: z.preprocess(emptyAsUnset, z.enum(EFFORTS).default(DEFAULT_TRANSLATE_EFFORT)),
+    TRANSLATE_EFFORT: z.preprocess(emptyAsUnset, z.enum(TRANSLATE_EFFORTS).default(DEFAULT_TRANSLATE_EFFORT)),
     TRANSLATE_PUBLIC_TTL_MIN: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(60).default(10)),
     KOFI_VERIFICATION_TOKEN: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
     HTTP_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8080)),

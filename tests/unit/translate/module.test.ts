@@ -59,6 +59,7 @@ describe('translate module', () => {
     expect(ctx.ai.settings.defaultsOf('translate')).toEqual({
       model: 'claude-haiku-5-5',
       effort: 'low',
+      efforts: ['low', 'medium', 'high'],
       monthlyBudgetUsd: 20,
       userLimitPerHour: 30,
       typicalTokens: { input: 700, output: 300 },

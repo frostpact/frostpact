@@ -70,7 +70,14 @@ export const FALLBACK_PRICES: Readonly<Record<string, TokenPrices>> = {
 
 /** The translations without TRANSLATE_MODEL and TRANSLATE_EFFORT. */
 export const DEFAULT_TRANSLATE_MODEL: AiModelId = 'claude-haiku-5-5';
-export const DEFAULT_TRANSLATE_EFFORT: Effort = 'low';
+/**
+ * The efforts a translation accepts. Measured on 2026-12-05 with a 2,930-character message translated to Russian (one
+ * attempt, no timeout): Haiku 5.5 low 7.2 s, Sonnet 5.5 high 8.5 s, Opus 5.5 high 11.4 s, Opus 5.5 xhigh 25.8 s; at
+ * max both Sonnet 5.5 (54.9 s) and Opus 5.5 (67.2 s) used all 8,192 tokens and were cut. The request times out after
+ * 30 s per attempt, so xhigh is near the limit and max fails.
+ */
+export const TRANSLATE_EFFORTS = ['low', 'medium', 'high'] as const satisfies readonly Effort[];
+export const DEFAULT_TRANSLATE_EFFORT: (typeof TRANSLATE_EFFORTS)[number] = 'low';
 
 export function isModelId(id: string): id is AiModelId {
   return (AI_MODEL_IDS as readonly string[]).includes(id);

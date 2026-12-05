@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { modelInfo, type AiModel } from '../../../src/core/ai/models.ts';
+import { EFFORTS, modelInfo, type AiModel } from '../../../src/core/ai/models.ts';
 import { AI_SETTINGS_CACHE_MS } from '../../../src/core/ai/settings.ts';
 import { aiSettings, auditLog } from '../../../src/core/db/schema.ts';
 import { AI_ADMIN, AI_R5, aiEnv, TRANSLATE_TEST_DEFAULTS } from '../helpers/aiEnv.ts';
@@ -108,6 +108,28 @@ describe('AiSettings', () => {
     await db.insert(aiSettings).values({ feature: 'translate', model: 'claude-old-1', effort: 'turbo' });
     expect(await settings.get('translate')).toEqual(ENV);
     expect(lines.map((l) => JSON.parse(l).msg)).toContain('saved AI model unknown, using the environment');
+  });
+
+  it('takes an effort only from the list of the feature; a saved one outside it falls back', async () => {
+    const { settings } = aiEnv(db);
+    await db.insert(aiSettings).values({ feature: 'translate', effort: 'max' });
+    expect((await settings.get('translate')).effort).toBe('low');
+    for (const effort of ['xhigh', 'max'] as const) {
+      await expect(settings.update(AI_ADMIN, 'translate', { ...NONE, effort })).rejects.toThrow(
+        `Claude Haiku 5.5 does not accept the effort ${effort}.`,
+      );
+    }
+    await settings.update(AI_ADMIN, 'translate', { ...NONE, effort: 'high' });
+    expect((await settings.get('translate')).effort).toBe('high');
+    expect(settings.effortsOf('translate', modelInfo('claude-opus-5-5'))).toEqual(['low', 'medium', 'high']);
+  });
+
+  it('accepts every effort of the model for a feature that registers no list', async () => {
+    const { settings } = aiEnv(db);
+    settings.register('writing', { ...TRANSLATE_TEST_DEFAULTS, efforts: undefined });
+    expect(settings.effortsOf('writing', modelInfo('claude-opus-5-5'))).toEqual(EFFORTS);
+    await settings.update(AI_ADMIN, 'writing', { ...NONE, effort: 'max' });
+    expect((await settings.get('writing')).effort).toBe('max');
   });
 
   it('knows each feature once, and only the ones registered', async () => {

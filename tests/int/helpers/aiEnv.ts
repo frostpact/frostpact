@@ -1,5 +1,5 @@
 import { AuditLog } from '../../../src/core/audit.ts';
-import type { AiModel } from '../../../src/core/ai/models.ts';
+import { TRANSLATE_EFFORTS, type AiModel } from '../../../src/core/ai/models.ts';
 import { AiSettings, type AiFeatureDefaults } from '../../../src/core/ai/settings.ts';
 import type { Db } from '../../../src/core/db/client.ts';
 import { IdentityRepo } from '../../../src/core/identity/identityRepo.ts';
@@ -11,6 +11,7 @@ import { testIdentity } from '../../helpers/people.ts';
 export const TRANSLATE_TEST_DEFAULTS: AiFeatureDefaults = {
   model: 'claude-haiku-5-5',
   effort: 'low',
+  efforts: TRANSLATE_EFFORTS,
   monthlyBudgetUsd: 20,
   userLimitPerHour: 30,
   typicalTokens: { input: 700, output: 300 },

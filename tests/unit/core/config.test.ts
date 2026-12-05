@@ -256,6 +256,10 @@ describe('loadConfig', () => {
     });
     expect(() => loadConfig({ ...base, TRANSLATE_MODEL: 'claude-haiku-4-5' })).toThrow(/TRANSLATE_MODEL/);
     expect(() => loadConfig({ ...base, TRANSLATE_EFFORT: 'turbo' })).toThrow(/TRANSLATE_EFFORT/);
+    // Measured too slow for a translation: only low, medium and high.
+    for (const effort of ['xhigh', 'max']) {
+      expect(() => loadConfig({ ...base, TRANSLATE_EFFORT: effort })).toThrow(/TRANSLATE_EFFORT/);
+    }
   });
 
   it('takes the name of the installation from BRAND_NAME, Frostpact by default', () => {
