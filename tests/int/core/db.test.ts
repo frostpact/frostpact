@@ -106,6 +106,7 @@ describe('schema', () => {
       'player_accounts',
       'portal_channel_mutes',
       'portal_channels',
+      'portal_follows',
       'portal_notifications',
       'portal_prefs',
       'portal_reads',
