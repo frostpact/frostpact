@@ -75,17 +75,17 @@ start is also in [install.md](install.md#modules).
 | `tickets` | Private tickets with transcripts. | `members` | `tickets.inactivity` |
 | `suggestions` | The forum of suggestions and its votes. | a Community server | |
 | `giftcodes` | Reads the public list of codes every 20 minutes and announces the new ones; redeems them only with `GIFTCODE_SIGN_KEY`. | `members` | `giftcodes.poll_source`, `giftcodes.redeem_batch` |
-| `translate` | Translations on request, with a monthly budget. | `ANTHROPIC_API_KEY` | `translate.delete_reply`, `translate.purge_cache` (daily) |
+| `translate` | Translations on request, with the model, the effort, the monthly budget and the hourly limit of Settings → AI. | `ANTHROPIC_API_KEY` | `translate.delete_reply`, `translate.purge_cache` (daily) |
 | `donations` | Ko-fi webhooks and their announcements. | `KOFI_VERIFICATION_TOKEN` | `POST /webhooks/kofi` on `HTTP_PORT`, `donations.announce` |
 | `admin` | The staff panel and its API. | `members`, `DISCORD_CLIENT_SECRET`, `ADMIN_PUBLIC_URL` | `ADMIN_PORT` |
 | `portal` | The members' portal and its API. | `admin`, `members`, `DISCORD_CLIENT_SECRET`, `PORTAL_PUBLIC_URL` | `PORTAL_PORT`, `portal.purge_links` (daily), `portal.purge_notifications` (daily) |
 | `bridge` | The chat of the portal, linked to Discord channels. | `members`, `DISCORD_CLIENT_SECRET`, a writable `PORTAL_MEDIA_DIR` | `bridge.purge_uploads` (every 10 minutes), `bridge.trim_media` (hourly), `bridge.delete_on_discord` |
 
-The core registers one more job for every installation: `web.purge_sessions` (daily).
+The core registers two more jobs for every installation: `web.purge_sessions` (daily) and `ai.purge_calls` (daily: the rows of `ai_calls` older than 13 months).
 
 A module receives the shared services in its context (`src/core/module.ts`): the erasers of Delete my data
 (`src/core/userData.ts`), the sections of `/profile`, the button panels, the notices for the portal and the live bus go
-through it. A module that works on the data of another builds that module's services from the same context (for example
+through it. The AI features share their settings (Settings → AI) and the log of their requests (`ai_calls`, `ai_usage`) through `ctx.ai` (`src/core/ai/`). A module that works on the data of another builds that module's services from the same context (for example
 `giftcodes` turns gift codes on and off through the account service of `members`). The bridge, the portal and the panel
 share one set of chat services per process (`bridgeServices`, `src/modules/bridge/services.ts`).
 

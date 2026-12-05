@@ -13,6 +13,7 @@ In its PostgreSQL database:
   read from Whiteout Stats (nickname, furnace level, state, alliance); their farm accounts;
 - events, answers and attendance; tickets (the answers of their form; the transcript is not in the database, see below); suggestions and votes; gift code redemptions;
 - translations, kept 30 days as a cache;
+- a log of the requests to the AI (`ai_calls`): who asked, when, the feature, the model, the tokens, the cost and the outcome, with the languages of a translation and never its text; it is kept 13 months, and the Admins see it in AI usage and can download it as CSV, with the id of the person and not the name;
 - Ko-fi donations: the name and the message the donor chose to show, the amount, the currency and the tier (not the
   e-mail address);
 - for the portal: sessions and personal links (only SHA-256 hashes of their tokens), push subscriptions, the calendar
@@ -52,6 +53,7 @@ deletes:
 - the registration and the game accounts;
 - their votes on suggestions, their answers to events and their attendance marks, their place in tickets, their gift
   code redemptions, their translations and translation requests;
+- their link to the rows of the log of the AI requests: the rows stay, without the person, for the costs;
 - in the portal: sessions (also those of the staff panel opened from the portal), push subscriptions, the calendar link,
   notifications, personal links, preferences and pending requests to link Discord;
 - the messages they wrote in the chat of the portal: from the database at once, from Discord through a background job
@@ -70,29 +72,31 @@ What stays:
   author in a direct message. They are messages of the bot, which the member cannot delete alone, and neither can the
   bot on their behalf;
 - what they wrote directly on Discord (Discord's own tools delete it);
-- the entries of the audit log, and the backups until they rotate out after 7 days.
+- the entries of the audit log, and the backups until they rotate out after 7 days;
+- the rows of the log of the AI requests, without the person, until they are 13 months old.
 
 ## How long things stay
 
-| Data                              | How long                                                   |
-| --------------------------------- | ---------------------------------------------------------- |
-| Personal links of the portal      | 7 days, or until used.                                     |
-| Sessions of the staff panel       | 7 days without use, 30 days at most.                       |
-| Sessions of the portal            | 90 days without use.                                       |
-| Images sent from the portal       | Until they reach Discord; an unused one, an hour.          |
-| Translations                      | 30 days.                                                   |
-| Cache of Discord media            | Until the cap of `PORTAL_MEDIA_CACHE_MB`.                  |
-| Backups made by the compose file  | 7 days.                                                    |
-| Logs of the container             | Docker keeps 3 files of 10 MB (`json-file`).               |
-| Messages of the portal chat       | No expiry, until deleted or the author deletes their data. |
-| Events, answers, attendance       | No expiry.                                                 |
-| Tickets and suggestions           | No expiry.                                                 |
-| Registrations of members who left | No expiry, until they delete their data.                   |
-| Audit log                         | No expiry.                                                 |
+| Data                                | How long                                                   |
+| ----------------------------------- | ---------------------------------------------------------- |
+| Personal links of the portal        | 7 days, or until used.                                     |
+| Sessions of the staff panel         | 7 days without use, 30 days at most.                       |
+| Sessions of the portal              | 90 days without use.                                       |
+| Images sent from the portal         | Until they reach Discord; an unused one, an hour.          |
+| Translations                        | 30 days.                                                   |
+| Log of the AI requests (`ai_calls`) | 13 months.                                                 |
+| Cache of Discord media              | Until the cap of `PORTAL_MEDIA_CACHE_MB`.                  |
+| Backups made by the compose file    | 7 days.                                                    |
+| Logs of the container               | Docker keeps 3 files of 10 MB (`json-file`).               |
+| Messages of the portal chat         | No expiry, until deleted or the author deletes their data. |
+| Events, answers, attendance         | No expiry.                                                 |
+| Tickets and suggestions             | No expiry.                                                 |
+| Registrations of members who left   | No expiry, until they delete their data.                   |
+| Audit log                           | No expiry.                                                 |
 
 ## Your checklist
 
 - Tell your members which modules you run and what they send out (the table above).
-- Give the Anthropic key a spend limit and keep `TRANSLATE_MONTHLY_BUDGET_USD` low.
+- Give the Anthropic key a spend limit and keep the monthly budget of the translations low (`TRANSLATE_MONTHLY_BUDGET_USD`, or Settings → AI in the panel).
 - Keep `.env.production` and `backups/` readable only by you, and copy the backups to a safe place.
 - Serve the panel and the portal over HTTPS only.

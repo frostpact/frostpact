@@ -10,10 +10,19 @@ All notable changes to Frostpact are listed here. The format follows
 
 - The members' portal in German, French, Spanish, Brazilian Portuguese and Italian, picked from the language of the
   phone or in the profile. Migration `0020` widens the checks of the language columns: back up the database first.
+- Settings → AI in the staff panel: the Admins choose the model of the translations (Claude Haiku 5.5, Sonnet 5.5 or
+  Opus 5.5), its effort, the monthly budget and the hourly limit of each person. The environment gives the starting
+  values, with the new variables `TRANSLATE_MODEL` and `TRANSLATE_EFFORT`; a value saved in the panel wins.
+- AI usage in the staff panel: the spending of the month against the budget, the spending and the requests of the last
+  30, 90 or 365 days in charts with their data, statistics by feature and model, the people who use the AI most, and the
+  calls as CSV.
+- A log of the requests to the AI (`ai_calls`), kept 13 months. Migration `0021` adds it and `ai_settings`, and keeps
+  the spending of `ai_usage` per month and feature: back up the database first.
 
 ### Changed
 
 - The portal loads the texts of a language other than English only when it needs them: a smaller first page.
+- Translations on Claude Sonnet 5.5 or Opus 5.5 ask Anthropic for its fallback model when the model refuses.
 
 ## [0.1.0] - 2026-12-02
 
