@@ -24,11 +24,12 @@ All notable changes to Frostpact are listed here. The format follows
   pushes. Migration `0022` adds the table `forum_posts`: back up the database first, and unlink the forums before going
   back to an older version, which does not know them.
 - Forums in the portal: write and moderate. Who may create a post on Discord (Send Messages in the forum) writes a new
-  post from the portal: a title, tags, a text of up to 10,000 characters split into messages of Discord at its
-  paragraphs, images and mentions; a draft stays in the browser. The author changes the title and the tags and closes
+  post from the portal: a title, tags, a text of up to 10,000 characters split into Discord messages at its
+  paragraphs, up to 4 images and mentions; at most 10 new posts an hour per person; a draft stays in the browser. The author changes the title and the tags and closes
   or reopens the post; who has Manage Threads pins, locks, closes, edits and deletes any post, each action in Activity.
   The slow mode of Discord counts in the portal too. A post or a forum can be followed (a push for every message, or
-  for every new post) and a post muted. Migration `0023` (additive): `portal_follows`.
+  for every new post) and a post muted: muting a post or its forum wins over following, and pushes go only to people who can see the post.
+  Migration `0023` (additive): `portal_follows`.
 
 ### Changed
 

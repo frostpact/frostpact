@@ -184,10 +184,10 @@ The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat o
   entry with the sums of its posts; writing in a post needs Send Messages in Threads, a locked post is read-only, and a
   closed post is opened before a message from the portal goes. The forum of #suggestions keeps its own page.
 - **Writing in forums.** `ForumPosting` writes the posts of the linked forums: a new post goes with the webhook of the
-  forum (`thread_name`, `applied_tags`), is linked at once with its author from the portal, and its first message
+  forum (`thread_name`, `applied_tags`), is linked at once, with the person who wrote it in the portal as its author, and its first message
   becomes a message of the portal (`BridgeOutbox.adopt`); the rest of a long text goes through the outbox, in order.
   Changes and deletes go to Discord first; the portal applies what Discord says afterwards (`getPost`, then
-  `ForumSync.updated`, the code of the events). `portal_follows` keeps who follows a post or a forum; `FollowPushes`
+  `ForumSync.updated`, the same code the Discord events use). `portal_follows` keeps who follows a post or a forum; `FollowPushes`
   pushes the new messages and posts.
 - **Webhook tokens** are stored encrypted with AES-256-GCM (a random 12-byte IV, the channel as associated data:
   `src/core/secretBox.ts`, `src/modules/bridge/vault.ts`). The key is derived with HKDF from `DISCORD_CLIENT_SECRET` and
