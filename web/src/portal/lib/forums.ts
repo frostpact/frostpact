@@ -146,3 +146,11 @@ export const POST_ACTION_LABEL: Record<PostAction, MessageKey> = {
 export function tagIdsOf(forum: Pick<PortalForum, 'tags'>, post: Pick<PortalForumPost, 'tags'>): string[] {
   return forum.tags.filter((t) => post.tags.includes(t.name)).map((t) => t.id);
 }
+
+/**
+ * Hands the refusal of a write to `onError`. The promise of `mutateAsync` still rejects after the sheet that started it
+ * is gone, unlike the callbacks given to `mutate`, which are dropped with it.
+ */
+export function reportRefusal(promise: Promise<unknown>, onError: (err: unknown) => void): void {
+  promise.catch(onError);
+}
