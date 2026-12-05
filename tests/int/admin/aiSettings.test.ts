@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { aiCalls, aiUsage, auditLog } from '../../../src/core/db/schema.ts';
+import { aiCalls, aiSettings, aiUsage, auditLog } from '../../../src/core/db/schema.ts';
 import type { AiSettingsInfo } from '../../../src/modules/admin/api/types.ts';
 import { testIdentity } from '../../helpers/people.ts';
 import { adminEnv, PERSONAS } from '../helpers/adminEnv.ts';
@@ -161,6 +161,22 @@ describe('the AI settings of the panel', () => {
     expect((await e.get(PATH, vik)).status).toBe(403);
     expect((await e.send('PUT', PATH, vik, body({ model: 'claude-opus-5-5' }))).status).toBe(403);
     expect(await db.select().from(auditLog)).toEqual([]);
+  });
+
+  it('shows no saved model this version no longer lists, so a save of another field works', async () => {
+    const e = await adminEnv(db);
+    const root = await e.signIn('root');
+    await db.insert(aiSettings).values({ feature: 'translate', model: 'claude-old-1', userLimitPerHour: 5 });
+    const got = await info(await e.get(PATH, root));
+    expect(got.features[0]?.model).toEqual({
+      value: 'claude-haiku-5-5',
+      env: 'claude-haiku-5-5',
+      saved: null,
+    });
+    // The panel sends what it shows: the model of the environment (null) and the other field changed.
+    const res = await e.send('PUT', PATH, root, body({ userLimitPerHour: 9 }));
+    expect(res.status).toBe(200);
+    expect((await info(res)).features[0]?.userLimitPerHour.saved).toBe(9);
   });
 
   it('takes a budget in whole cents from 0.01 and refuses what the database would round to nothing', async () => {
