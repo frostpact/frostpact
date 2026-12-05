@@ -143,7 +143,8 @@ export class ForumPostRepo {
 
   /**
    * The posts the catch-up after a start leaves alone: an archived one gets nothing without being opened again (the
-   * reading of the forums sees it come back), one with its first message only loads its history when it is opened.
+   * reading of the forums sees it come back), one with its first message only loads its history when it is opened or
+   * gets a message.
    */
   async idleIds(): Promise<Set<string>> {
     const rows = await this.db

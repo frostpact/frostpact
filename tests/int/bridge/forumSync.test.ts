@@ -132,6 +132,36 @@ describe('the posts of the linked forums, from the events of Discord', () => {
     expect(await messagesOf(bear)).toEqual(['first', 'off one', 'off two', 'live']);
   });
 
+  it('saves the history of an open post whose load failed at its link before its next live message', async () => {
+    const { e, guides, post, messagesOf } = await setup();
+    const bear = e.post(guides.id, 'Bear Trap', { content: 'first' });
+    e.gw.addChatMessage(bear, PERSONAS.vik.id, 'second');
+    e.gw.failOn = 'latestMessages';
+    await e.linkForum(guides.id);
+    expect((await post(bear))?.historyLoaded).toBe(false);
+    const live = e.gw.addChatMessage(bear, PERSONAS.vik.id, 'live');
+    await e.bridge.inbox.created(e.gw.chatOf(live));
+    // Then the page of the post is opened.
+    expect(await e.bridge.links.loadHistory(bear)).toBe(true);
+    expect(await messagesOf(bear)).toEqual(['first', 'second', 'live']);
+    expect((await post(bear))?.historyLoaded).toBe(true);
+  });
+
+  it('saves the history of an archived post before the message that opens it again', async () => {
+    const { e, guides, post, info, messagesOf } = await setup();
+    const old = e.post(guides.id, 'Old', { content: 'first' });
+    e.gw.addChatMessage(old, PERSONAS.vik.id, 'second');
+    e.gw.archivePost(old);
+    await e.linkForum(guides.id);
+    expect(await messagesOf(old)).toEqual(['first']);
+    // A message opens the post on Discord (the fake opens it); its event comes before the one of the post.
+    const live = e.gw.addChatMessage(old, PERSONAS.vik.id, 'live');
+    await e.bridge.inbox.created(e.gw.chatOf(live));
+    await e.bridge.forumSync.updated(await info(old));
+    expect(await messagesOf(old)).toEqual(['first', 'second', 'live']);
+    expect(await post(old)).toMatchObject({ archived: false, historyLoaded: true });
+  });
+
   it('keeps the search text on the first message: edited, then deleted on Discord', async () => {
     const { e, guides, post, events } = await setup();
     const bear = e.post(guides.id, 'Bear Trap', { content: 'Rally at 20:00' });
