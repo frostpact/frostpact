@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
 import type { PortalForum, PortalForumPostDetail, PortalForumPostPage } from '@api/portal';
 import { apiFetch } from '@shared/api/client';
 import { forumPostsPath, type ForumFilters } from '@portal/lib/forums';
@@ -17,10 +17,16 @@ export function useForum(forumId: string) {
 
 /** The posts of a forum page after page; the list on screen stays while another filter loads. */
 export function useForumPosts(forumId: string, filters: ForumFilters) {
-  return useInfiniteQuery({
+  return useInfiniteQuery<
+    PortalForumPostPage,
+    Error,
+    InfiniteData<PortalForumPostPage, string | null>,
+    readonly unknown[],
+    string | null
+  >({
     queryKey: keys.forumPosts(forumId, filters),
     initialPageParam: null as string | null,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous) => previous,
     queryFn: ({ pageParam, signal }) =>
       apiFetch<PortalForumPostPage>(forumPostsPath(forumId, filters, pageParam), { signal }),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
