@@ -161,6 +161,17 @@ describe('POST /api/portal/forums/:id/posts', () => {
     expect(e.gw.webhookFiles.get(postId)?.map((f) => f.name)).toEqual(['image-1.png']);
   });
 
+  it('masks the identity tokens of the first message that Discord would not take', async () => {
+    const { e, town, create, body } = await setup();
+    const gone = '00000000-0000-4000-8000-000000000000';
+    const res = await create(town.id, body({ content: `Hello <portal:${gone}> and <@${gone}>` }));
+    expect(res.status).toBe(201);
+    const { postId } = (await res.json()) as CreatedPost;
+    const sent = (await e.gw.chatMessage(postId, postId))?.content ?? '';
+    expect(sent).not.toContain(gone);
+    expect(sent).toContain('Hello');
+  });
+
   it('says when Discord does not create the post, and creates nothing in the portal', async () => {
     const { e, town, create, body, errorOf } = await setup();
     e.gw.failOn = 'executeWebhook';

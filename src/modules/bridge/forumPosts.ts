@@ -53,12 +53,6 @@ export class ForumPostRepo {
     this.db = db;
   }
 
-  /**
-   * The place of a post and its row here, in one transaction, only while the row of its forum is there: the row of the
-   * forum is locked (shared) until the commit, so an unlink in flight (deleteForum) either waits and takes the post too,
-   * or went first and leaves nothing to link. False: the post is already in the portal, or its forum is not.
-   */
-
   /** When the person last made a post in this forum, from the portal or on Discord (the slow mode); null: never. */
   async lastPostAt(forumId: string, identityId: IdentityId): Promise<Date | null> {
     const [row] = await this.db
@@ -68,6 +62,11 @@ export class ForumPostRepo {
     return row?.at ?? null;
   }
 
+  /**
+   * The place of a post and its row here, in one transaction, only while the row of its forum is there: the row of the
+   * forum is locked (shared) until the commit, so an unlink in flight (deleteForum) either waits and takes the post too,
+   * or went first and leaves nothing to link. False: the post is already in the portal, or its forum is not.
+   */
   async insert(place: Omit<PortalChannelRow, 'lastMessageId'>, post: NewForumPost): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [forum] = await tx
