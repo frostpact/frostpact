@@ -95,8 +95,9 @@ export class ForumPosting {
     const files = await uploads.filesOf(p.authorIdentityId, p.uploadIds);
     let sent: DiscordChatMessage;
     try {
+      // The row keeps the text as resolved; what goes to Discord is masked, as the outbox does for a message.
       sent = await outbox.createPost(forum, {
-        content: p.content,
+        content: neutralizeIdentityTokens(p.content),
         username: p.username,
         files,
         allowedMentions: p.allowedMentions,
