@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
-import { Bell, BellOff, ChevronLeft, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, useParams } from 'react-router-dom';
+import { Bell, BellOff, SlidersHorizontal } from 'lucide-react';
 import type { PortalForum } from '@api/portal';
 import { useSetMuted } from '@portal/api/chat';
 import { useForum, useForumPosts } from '@portal/api/forums';
@@ -25,6 +25,7 @@ import Button from '@shared/ui/Button';
 import { Skeleton } from '@shared/ui/Skeleton';
 import { BottomSheet } from '../chat/MessageMenu';
 import { ForumOptions, TagFilter } from './ForumFilters';
+import { ForumHeader } from './ForumHeader';
 import { ForumEmpty, PostList } from './PostList';
 
 /** The guidelines name no one: a mention in them shows as unknown, never an id. */
@@ -39,28 +40,8 @@ export default function ForumPage() {
   return <OneForum key={forumId} forumId={forumId} />;
 }
 
-function Header({ title, children }: { title: string | null; children?: ReactNode }) {
-  const t = useT();
-  return (
-    <header className="sticky top-0 z-10 flex items-center gap-1 border-b border-line bg-surface px-2 pt-[env(safe-area-inset-top)]">
-      <Link
-        to="/chat"
-        aria-label={t('chat.back')}
-        className="grid h-12 w-12 shrink-0 place-items-center text-ink"
-      >
-        <ChevronLeft size={24} aria-hidden="true" />
-      </Link>
-      {title !== null && (
-        <h1 className="min-w-0 flex-1 truncate font-display text-lg font-bold text-primary dark:text-white">
-          {title}
-        </h1>
-      )}
-      {children}
-    </header>
-  );
-}
-
 function OneForum({ forumId }: { forumId: string }) {
+  const t = useT();
   const forum = useForum(forumId);
   const status = forum.error instanceof ApiError ? forum.error.status : 0;
   // The same answer for a forum that is not there, one this person does not see, and an address that is no id.
@@ -69,7 +50,7 @@ function OneForum({ forumId }: { forumId: string }) {
   if (!forum.data) {
     return (
       <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-surface-page">
-        <Header title={null} />
+        <ForumHeader title={null} backTo="/chat" backLabel={t('chat.back')} />
         <main className="flex-1 p-4">
           {forum.isError ? (
             <PageError error={forum.error} retry={() => void forum.refetch()} />
@@ -131,7 +112,7 @@ function ForumBody({ forum }: { forum: PortalForum }) {
   const filtered = known.length > 0 || q !== '';
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-surface-page">
-      <Header title={forum.name}>
+      <ForumHeader title={forum.name} backTo="/chat" backLabel={t('chat.back')}>
         <button
           type="button"
           aria-label={t('forums.notifications')}
@@ -140,7 +121,7 @@ function ForumBody({ forum }: { forum: PortalForum }) {
         >
           {forum.muted ? <BellOff size={20} aria-hidden="true" /> : <Bell size={20} aria-hidden="true" />}
         </button>
-      </Header>
+      </ForumHeader>
       <main className="flex-1 space-y-3 p-4">
         {forum.guidelines !== null && (
           <details className="card p-3 text-sm">

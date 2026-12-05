@@ -1,6 +1,7 @@
-import { Check } from 'lucide-react';
+import { Check, Lock } from 'lucide-react';
 import type { PortalForum, PortalForumSort, PortalForumTag, PortalForumView } from '@api/portal';
 import { useT } from '@portal/i18n';
+import { MAX_POST_TAGS } from '@portal/lib/postDraft';
 import { toggleTag, type ForumChoice } from '@portal/lib/forums';
 import { plainText } from '@portal/lib/tickets';
 import { BottomSheet } from '../chat/MessageMenu';
@@ -8,7 +9,7 @@ import { BottomSheet } from '../chat/MessageMenu';
 const SORTS = ['activity', 'created'] as const satisfies readonly PortalForumSort[];
 const VIEWS = ['list', 'gallery'] as const satisfies readonly PortalForumView[];
 
-const chip = (on: boolean) =>
+export const chip = (on: boolean) =>
   `inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
     on ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink'
   }`;
@@ -102,5 +103,39 @@ export function ForumOptions({
         </fieldset>
       )}
     </BottomSheet>
+  );
+}
+
+/** The tags of a new post or of an edit: pressed or not, five at most, a moderated one marked with its lock. */
+export function TagChooser({
+  tags,
+  chosen,
+  onChange,
+}: {
+  tags: readonly PortalForumTag[];
+  chosen: readonly string[];
+  onChange: (tags: string[]) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="flex flex-wrap gap-2">
+      {tags.map((tag) => {
+        const on = chosen.includes(tag.id);
+        return (
+          <button
+            key={tag.id}
+            type="button"
+            aria-pressed={on}
+            disabled={!on && chosen.length >= MAX_POST_TAGS}
+            className={`${chip(on)} disabled:opacity-40`}
+            onClick={() => onChange(toggleTag(chosen, tag.id))}
+          >
+            {tag.emoji !== null && <span aria-hidden="true">{tag.emoji}</span>}
+            <bdi>{plainText(tag.name)}</bdi>
+            {tag.moderated && <Lock size={12} role="img" aria-label={t('forums.moderatedTag')} />}
+          </button>
+        );
+      })}
+    </div>
   );
 }
