@@ -41,13 +41,14 @@ describe('the draft of a new post', () => {
       setItem: (k: string, v: string) => void store.set(k, v),
       removeItem: (k: string) => void store.delete(k),
     });
-    expect(readPostDraft('10')).toEqual({ title: '', tags: [], text: '' });
-    savePostDraft('10', { title: 'Bear Trap', tags: ['31'], text: 'Rally' });
+    expect(readPostDraft('10')).toEqual({ title: '', tags: [], text: '', mentions: [] });
+    const mentions = [{ label: 'Vik', token: '<@7>' }];
+    savePostDraft('10', { title: 'Bear Trap', tags: ['31'], text: 'Rally @Vik', mentions });
     expect(store.has('portal-new-post:10')).toBe(true);
-    expect(readPostDraft('10')).toEqual({ title: 'Bear Trap', tags: ['31'], text: 'Rally' });
-    expect(readPostDraft('11')).toEqual({ title: '', tags: [], text: '' });
+    expect(readPostDraft('10')).toEqual({ title: 'Bear Trap', tags: ['31'], text: 'Rally @Vik', mentions });
+    expect(readPostDraft('11')).toEqual({ title: '', tags: [], text: '', mentions: [] });
     clearPostDraft('10');
-    expect(readPostDraft('10')).toEqual({ title: '', tags: [], text: '' });
+    expect(readPostDraft('10')).toEqual({ title: '', tags: [], text: '', mentions: [] });
   });
 
   it('lives with the page only when the storage is blocked or holds something else', () => {
@@ -62,10 +63,21 @@ describe('the draft of a new post', () => {
         throw new Error('blocked');
       },
     });
-    expect(() => savePostDraft('10', { title: 'x', tags: [], text: '' })).not.toThrow();
-    expect(readPostDraft('10')).toEqual({ title: '', tags: [], text: '' });
+    expect(() => savePostDraft('10', { title: 'x', tags: [], text: '', mentions: [] })).not.toThrow();
+    expect(readPostDraft('10')).toEqual({ title: '', tags: [], text: '', mentions: [] });
     vi.stubGlobal('localStorage', { getItem: () => '{"title":3}', setItem: () => {}, removeItem: () => {} });
-    expect(readPostDraft('10')).toEqual({ title: '', tags: [], text: '' });
+    expect(readPostDraft('10')).toEqual({ title: '', tags: [], text: '', mentions: [] });
+    // A draft saved before the mentions, or with malformed ones, keeps its text and loses only them.
+    const old =
+      '{"title":"a","tags":[],"text":"b","mentions":[{"label":"V","token":1},"x",{"label":"W","token":"<@8>"}]}';
+    vi.stubGlobal('localStorage', { getItem: () => old, setItem: () => {}, removeItem: () => {} });
+    expect(readPostDraft('10').mentions).toEqual([{ label: 'W', token: '<@8>' }]);
+    vi.stubGlobal('localStorage', {
+      getItem: () => '{"title":"a","tags":[],"text":"b"}',
+      setItem: () => {},
+      removeItem: () => {},
+    });
+    expect(readPostDraft('10')).toEqual({ title: 'a', tags: [], text: 'b', mentions: [] });
   });
 });
 
@@ -95,8 +107,14 @@ describe('what a new post may have', () => {
     expect(messageCount(['a '.repeat(450), 'b '.repeat(450), 'c '.repeat(450)].join('\n\n'))).toBe(2);
   });
 
+  it('counts long runs without spaces as the server cuts them', () => {
+    expect(messageCount('x'.repeat(2500))).toBe(2);
+    expect(messageCount(`hello world ${'y'.repeat(4500)}`)).toBe(4);
+    expect(messageCount('\u{1F600}'.repeat(1500))).toBe(2);
+  });
+
   it('is ready with a title, a text or an image, the tag the forum asks for, and no upload on its way', () => {
-    const draft = { title: 'Bear Trap', tags: [], text: 'Rally' };
+    const draft = { title: 'Bear Trap', tags: [], text: 'Rally', mentions: [] };
     const done = { ready: 0, uploading: false };
     expect(postReady(draft, forum(), done)).toBe(true);
     expect(postReady({ ...draft, title: '  ' }, forum(), done)).toBe(false);
