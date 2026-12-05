@@ -460,9 +460,25 @@ function answerable(overwrites: readonly ResolvedOverwrite[], roleId: string): R
   ];
 }
 
+/** The overwrites of a category where a role also makes posts, with images, and the R4 manage them. */
+function postable(
+  overwrites: readonly ResolvedOverwrite[],
+  roleId: string,
+  r4Id: string,
+): ResolvedOverwrite[] {
+  const own = overwrites.find((o) => o.id === roleId);
+  const can = P.ViewChannel | P.ReadMessageHistory | P.SendMessages | P.SendMessagesInThreads | P.AttachFiles;
+  return [
+    ...overwrites.filter((o) => o.id !== roleId && o.id !== r4Id && o.id !== 'bot-role'),
+    { id: roleId, type: 'role', allow: (own?.allow ?? 0n) | can, deny: (own?.deny ?? 0n) & ~can },
+    { id: r4Id, type: 'role', allow: P.ManageThreads | P.ManageMessages, deny: 0n },
+    { id: 'bot-role', type: 'role', allow: BOT_IN_FORUM, deny: 0n },
+  ];
+}
+
 /**
  * The forums of the stories, in 📢 COMMUNITY, linked by root: #guides (the members read: a pinned post, a post of
- * heroes, an archived post of three messages), #help (the members of ELM answer) and #screenshots (a media channel with
+ * heroes, an archived post of three messages), #help (the members of ELM make posts and answer, the R4 moderate) and #screenshots (a media channel with
  * a picture). The channels stay between two stories (only their posts go at a reset): they are made once.
  */
 async function seedForums(e: SeedEnv, root: Actor): Promise<void> {
@@ -472,6 +488,7 @@ async function seedForums(e: SeedEnv, root: Actor): Promise<void> {
   const community = e.gw.channels.get(communityId);
   if (!community) throw new Error('the server has no 📢 COMMUNITY');
   const member = (await e.setup.roleId('member', e.elm.id)) ?? '';
+  const r4 = (await e.setup.roleId('r4', e.elm.id)) ?? '';
   const forum = async (name: string, overwrites: ResolvedOverwrite[]) => {
     for (const c of e.gw.channels.values()) if (c.name === name && c.type === 'forum') return c.id;
     return e.gw.createChannel({ name, type: 'forum', parentId: communityId, overwrites });
@@ -515,7 +532,9 @@ async function seedForums(e: SeedEnv, root: Actor): Promise<void> {
   });
   e.gw.addChatMessage(bear, vik, 'Bring your best heroes.');
 
-  const help = await forum('help', answerable(community.overwrites, member));
+  const help = await forum('help', postable(community.overwrites, member, r4));
+  // The channel outlives a reset: its overwrites are set again so that they always hold.
+  await e.gw.setOverwrites(help, postable(community.overwrites, member, r4));
   e.gw.addForumPost(help, {
     ownerId: '300000000000000001',
     title: 'Joining a rally',

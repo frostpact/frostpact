@@ -11,10 +11,11 @@ async function seedPaths(page: Page) {
   const chat = channels.find((c) => c.name === 'elm-chat');
   const guides = channels.find((c) => c.name === 'guides');
   const shots = channels.find((c) => c.name === 'screenshots');
+  const help = channels.find((c) => c.name === 'help');
   const list = (await (await page.request.get('/api/portal/suggestions')).json()) as PortalSuggestionList;
   const suggestion = list.suggestions.find((s) => s.title === 'More bear traps');
-  if (!chat || !suggestion || !guides || !shots)
-    throw new Error('the seed has no elm-chat, More bear traps, #guides or #screenshots');
+  if (!chat || !suggestion || !guides || !shots || !help)
+    throw new Error('the seed has no elm-chat, More bear traps, #guides, #help or #screenshots');
   const first = (await (
     await page.request.get(`/api/portal/forums/${guides.id}/posts`)
   ).json()) as PortalForumPostPage;
@@ -25,13 +26,14 @@ async function seedPaths(page: Page) {
     forum: `/portal/chat/forum/${guides.id}`,
     post: `/portal/chat/forum/${guides.id}/${first.pinned.id}`,
     media: `/portal/chat/forum/${shots.id}`,
+    newPost: `/portal/chat/forum/${help.id}/new`,
   };
 }
 
 /**
  * The pages of a member, as Sasha of the seed: home (the chat), a channel, the events, the gift codes, the profile,
- * More, the donations, the notifications, the tickets and the suggestions with their forms, a forum, a post and a
- * media channel. In three groups: each page load opens the stream again, 10 a minute per session.
+ * More, the donations, the notifications, the tickets and the suggestions with their forms, a forum, a post, a
+ * media channel and a new post. In three groups: each page load opens the stream again, 10 a minute per session.
  */
 const GROUPS: ((paths: Awaited<ReturnType<typeof seedPaths>>) => string[])[] = [
   (p) => [
@@ -51,7 +53,7 @@ const GROUPS: ((paths: Awaited<ReturnType<typeof seedPaths>>) => string[])[] = [
     p.suggestion,
     '/portal/suggestions/new',
   ],
-  (p) => [p.forum, p.post, p.media],
+  (p) => [p.forum, p.post, p.media, p.newPost],
 ];
 
 /** The axe checks of the portal, in both themes; the phone and the desktop projects each run them. */
