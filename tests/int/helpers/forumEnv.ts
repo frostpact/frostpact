@@ -22,20 +22,33 @@ export async function forumEnv(
   e.gw.now = () => e.clock.now;
   const community = (await e.setup.categoryId('community', null)) ?? '';
   const member = await e.role('member', e.elm.id);
+  const r4 = await e.role('r4', e.elm.id);
   /**
-   * A forum only the members of ELM see (and the Admins); with `replies` they also write in its posts. `media`: a media
-   * channel. Its tags: Events and Heroes.
+   * A forum only the members of ELM see (and the Admins). `replies`: they write in its posts; `posts`: they also create
+   * posts, with images; `moderators`: the R4 of ELM manage its posts and messages. `media`: a media channel. Its tags: Events and
+   * Heroes.
    */
-  const makeForum = async (name: string, o: { replies?: boolean; media?: boolean } = {}) => {
+  const makeForum = async (
+    name: string,
+    o: { replies?: boolean; media?: boolean; posts?: boolean; moderators?: boolean } = {},
+  ) => {
+    const writes = o.posts
+      ? P.SendMessages | P.SendMessagesInThreads | P.AttachFiles
+      : o.replies
+        ? P.SendMessagesInThreads
+        : 0n;
     const overwrites: ResolvedOverwrite[] = [
       { id: e.gw.everyoneRoleId, type: 'role', allow: 0n, deny: P.ViewChannel },
       { id: 'bot-role', type: 'role', allow: BOT, deny: 0n },
       {
         id: member,
         type: 'role',
-        allow: READ | (o.replies ? P.SendMessagesInThreads : 0n),
-        deny: o.replies ? 0n : P.SendMessages | P.SendMessagesInThreads,
+        allow: READ | writes,
+        deny: (P.SendMessages | P.SendMessagesInThreads) & ~writes,
       },
+      ...(o.moderators
+        ? [{ id: r4, type: 'role' as const, allow: READ | P.ManageThreads | P.ManageMessages, deny: 0n }]
+        : []),
     ];
     const id = await e.gw.createChannel({ name, type: 'forum', parentId: community, overwrites });
     if (o.media) e.gw.media.add(id);

@@ -1,8 +1,10 @@
 import {
   computePermissions,
+  forumAbilities,
   portalAbilities,
   ALL_PERMISSIONS,
   type ChannelAbilities,
+  type ForumAbilities,
   type PermissionGuild,
 } from '../../core/discordPermissions.ts';
 import type {
@@ -62,6 +64,11 @@ export interface PortalPlace {
 export interface VisibleChannel extends PortalPlace {
   channel: ViewChannel;
   category: ViewChannel | null;
+}
+
+/** A forum an Admin linked that the person sees, with what they may do in it as a whole. */
+export interface VisibleForum extends VisibleChannel {
+  forum: ForumAbilities;
 }
 
 /** A person added to a ticket without Discord has, in its channel, what its author has. */
@@ -181,16 +188,17 @@ export class ChannelAccess {
   }
 
   /** A forum an Admin linked that the person sees, read as its posts; null otherwise (#suggestions too). */
-  async inForum(viewer: Viewer, forumId: string): Promise<VisibleChannel | null> {
+  async inForum(viewer: Viewer, forumId: string): Promise<VisibleForum | null> {
     const link = await this.deps.repo.channel(forumId);
     if (link?.kind !== 'forum' || link.parentId !== null) return null;
     const view = await this.deps.gateway().permissionView();
     const channel = view.channels.get(forumId);
     if (channel?.type !== 'forum' && channel?.type !== 'media') return null;
-    const can = portalAbilities(this.permissions(view, viewer, channel), true);
+    const bits = this.permissions(view, viewer, channel);
+    const can = portalAbilities(bits, true);
     if (!can.view) return null;
     const category = channel.parentId === null ? null : (view.channels.get(channel.parentId) ?? null);
-    return { link, channel, category, can };
+    return { link, channel, category, can, forum: forumAbilities(bits) };
   }
 
   /** One place of any kind the person sees, or null (not in the portal, gone, hidden, or the row of a forum). */

@@ -1,4 +1,7 @@
+import type { ForumAbilities } from '../../../core/discordPermissions.ts';
 import type { ForumInfo } from '../../../core/gateway/types.ts';
+import type { Viewer } from '../../bridge/access.ts';
+import type { ForumPostRow } from '../../bridge/forumPosts.ts';
 import { INLINE_TYPES, MAX_PROXY_BYTES } from '../../bridge/media.ts';
 import type { BridgeMessageRow, UnreadCount } from '../../bridge/repo.ts';
 import type { PortalForumSort, PortalForumView, PortalNames } from '../api/types.ts';
@@ -70,4 +73,22 @@ export function postImage(
   if (picture) return media(picture.id);
   const card = first.embeds.find((e) => e.imageAttachment !== null);
   return card?.imageAttachment ? media(card.imageAttachment) : null;
+}
+
+/**
+ * What a person may do to a post: `edit` (title, tags, close and open) as its author (made from the portal by them, or on
+ * Discord with their account) or as a moderator, `moderate` (pin, lock, delete, moderated tags). A locked post is the
+ * moderators' only; a timeout of Discord takes everything away.
+ */
+export function postAbilities(
+  post: Pick<ForumPostRow, 'ownerIdentityId' | 'ownerDiscordId' | 'locked'>,
+  viewer: Pick<Viewer, 'identityId' | 'discordUserId'>,
+  forum: Pick<ForumAbilities, 'moderate'>,
+  timedOut: boolean,
+): { author: boolean; edit: boolean; moderate: boolean } {
+  const author =
+    post.ownerIdentityId === viewer.identityId ||
+    (post.ownerDiscordId !== null && post.ownerDiscordId === viewer.discordUserId);
+  const moderate = forum.moderate && !timedOut;
+  return { author, edit: moderate || (author && !post.locked && !timedOut), moderate };
 }

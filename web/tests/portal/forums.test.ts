@@ -30,6 +30,8 @@ const post = (id: string): PortalForumPost => ({
   mentions: 0,
   excerpt: '',
   image: null,
+  followed: false,
+  muted: false,
 });
 
 afterEach(() => {

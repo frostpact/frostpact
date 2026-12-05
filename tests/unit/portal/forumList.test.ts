@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { IdentityId } from '../../../src/core/identity/types.ts';
 import type { BridgeMessageRow } from '../../../src/modules/bridge/repo.ts';
 import {
   decodeCursor,
@@ -6,6 +7,7 @@ import {
   defaultView,
   encodeCursor,
   postExcerpt,
+  postAbilities,
   postImage,
   sumCounts,
 } from '../../../src/modules/portal/chat/forumList.ts';
@@ -112,5 +114,45 @@ describe('the row of a post', () => {
     ).toBe('/media/a/7/1');
     expect(postImage(first({ embeds: [card(null)] }))).toBeNull();
     expect(postImage(undefined)).toBeNull();
+  });
+});
+
+describe('what a person may do to a post', () => {
+  const sasha = { identityId: 'id-sasha' as IdentityId, discordUserId: null };
+  const vik = { identityId: 'id-vik' as IdentityId, discordUserId: '200000000000000002' };
+  const mine = { ownerIdentityId: 'id-sasha' as IdentityId, ownerDiscordId: null, locked: false };
+  const vikPost = { ownerIdentityId: null, ownerDiscordId: '200000000000000002', locked: false };
+
+  it('lets the author edit and close, by identity or by Discord, and a moderator everything', () => {
+    expect(postAbilities(mine, sasha, { moderate: false }, false)).toEqual({
+      author: true,
+      edit: true,
+      moderate: false,
+    });
+    expect(postAbilities(vikPost, vik, { moderate: false }, false)).toEqual({
+      author: true,
+      edit: true,
+      moderate: false,
+    });
+    expect(postAbilities(vikPost, sasha, { moderate: false }, false)).toEqual({
+      author: false,
+      edit: false,
+      moderate: false,
+    });
+    expect(postAbilities(vikPost, sasha, { moderate: true }, false)).toEqual({
+      author: false,
+      edit: true,
+      moderate: true,
+    });
+  });
+
+  it('leaves a locked post to the moderators, and nothing to a person in a timeout', () => {
+    expect(postAbilities({ ...mine, locked: true }, sasha, { moderate: false }, false).edit).toBe(false);
+    expect(postAbilities({ ...mine, locked: true }, sasha, { moderate: true }, false).edit).toBe(true);
+    expect(postAbilities(mine, sasha, { moderate: true }, true)).toEqual({
+      author: true,
+      edit: false,
+      moderate: false,
+    });
   });
 });

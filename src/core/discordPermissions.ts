@@ -79,3 +79,26 @@ export function portalAbilities(bits: bigint, thread = false): ChannelAbilities 
     manageMessages: view && has(bits, P.ManageMessages),
   };
 }
+
+/** What a person may do in a forum or a media channel as a whole (the posts read through portalAbilities(bits, true)). */
+export interface ForumAbilities {
+  /** A new post: Send Messages in the forum, as on Discord. */
+  createPost: boolean;
+  /** Images on the first message of a new post. */
+  attach: boolean;
+  /** Pin, lock, close, edit and delete any post: Manage Threads. */
+  moderate: boolean;
+  /** The slow mode of the forum and of its posts does not count (Manage Messages or Manage Channels, as on Discord). */
+  slowmodeExempt: boolean;
+}
+
+export function forumAbilities(bits: bigint): ForumAbilities {
+  const view = has(bits, P.ViewChannel) && has(bits, P.ReadMessageHistory);
+  const createPost = view && has(bits, P.SendMessages);
+  return {
+    createPost,
+    attach: createPost && has(bits, P.AttachFiles),
+    moderate: view && has(bits, P.ManageThreads),
+    slowmodeExempt: has(bits, P.ManageMessages) || has(bits, P.ManageChannels),
+  };
+}

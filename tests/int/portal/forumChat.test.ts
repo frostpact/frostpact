@@ -230,4 +230,27 @@ describe('the forums in the Chat', () => {
     expect(events).toContainEqual({ kind: 'forum', forumId: help.id });
     expect((await send(join, 'Again')).status).toBe(403);
   });
+
+  it('leaves a muted post out of the counts of its forum and of the tab of the Chat', async () => {
+    const { e, guides, cookie, channels, me } = await setup();
+    await e.linkForum(guides.id);
+    const made = async (title: string) => {
+      const info = await e.gw.getPost(e.post(guides.id, title, { content: 'Rally' }));
+      if (!info) throw new Error('no post');
+      await e.bridge.forumSync.created(info);
+      return info.id;
+    };
+    const bear = await made('Bear Trap');
+    const joe = await made('Crazy Joe');
+    const forum = async () => (await channels()).find((c) => c.id === guides.id);
+    expect(await forum()).toMatchObject({ unread: 2 });
+    const mute = (id: string) =>
+      e.portalSend('PUT', `/api/portal/channels/${id}/mute`, { muted: true }, cookie);
+    expect((await mute(bear)).status).toBe(204);
+    expect(await forum()).toMatchObject({ unread: 1, muted: false });
+    expect((await me()).unread).toBe(1);
+    expect((await mute(joe)).status).toBe(204);
+    expect(await forum()).toMatchObject({ unread: 0 });
+    expect((await me()).unread).toBe(0);
+  });
 });

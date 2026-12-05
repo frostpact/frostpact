@@ -13,7 +13,15 @@ import type {
   PortalForumSort,
 } from '../api/types.ts';
 import { activeTimeout } from '../silence.ts';
-import { decodeCursor, defaultSort, defaultView, encodeCursor, postExcerpt, postImage } from './forumList.ts';
+import {
+  decodeCursor,
+  defaultSort,
+  defaultView,
+  encodeCursor,
+  postAbilities,
+  postExcerpt,
+  postImage,
+} from './forumList.ts';
 import type { ChatNames } from './names.ts';
 import type { ChatReader } from './reader.ts';
 
@@ -50,8 +58,12 @@ export class ForumReader {
     if (!found) throw notFound();
     const info = deps.gateway().forumInfo(forumId);
     const type = found.channel.type === 'media' ? 'media' : 'forum';
-    const muted = (await repo.muted(viewer.identityId)).has(forumId);
+    const [muted, followed] = await Promise.all([
+      repo.muted(viewer.identityId),
+      repo.follows.followed(viewer.identityId),
+    ]);
     const timedOut = activeTimeout(viewer, this.d.now()) !== null;
+    const allowed = (ability: boolean) => ability && !timedOut;
     return {
       id: forumId,
       name: found.channel.name,
@@ -67,8 +79,15 @@ export class ForumReader {
       slowmode: { post: info?.postSlowmode ?? 0, reply: info?.replySlowmode ?? 0 },
       defaultSort: defaultSort(info),
       defaultView: defaultView(type, info),
-      muted,
-      can: { read: true, write: found.can.write && !timedOut },
+      muted: muted.has(forumId),
+      followed: followed.has(forumId),
+      can: {
+        read: true,
+        write: allowed(found.can.write),
+        createPost: allowed(found.forum.createPost),
+        attach: allowed(found.forum.attach),
+        moderate: allowed(found.forum.moderate),
+      },
     };
   }
 
@@ -107,7 +126,8 @@ export class ForumReader {
     const { access, linked, links, repo, deps } = this.d.bridge;
     const place = linked.place(postId);
     if (place?.kind !== 'forum' || place.parentId !== forumId) throw notFound();
-    if (!(await access.inForum(viewer, forumId))) throw notFound();
+    const found = await access.inForum(viewer, forumId);
+    if (!found) throw notFound();
     const row = await repo.forumPosts.get(postId);
     if (!row) throw notFound();
     const historyFailed = row.historyLoaded ? false : !(await links.loadHistory(postId));
@@ -118,7 +138,13 @@ export class ForumReader {
     if (!listed || !channel) throw notFound();
     const [post] = await this.render(viewer, [listed], deps.gateway().forumInfo(forumId));
     if (!post) throw notFound();
-    return { post, place: { ...channel, name: row.title }, historyFailed };
+    const { edit, moderate } = postAbilities(
+      row,
+      viewer,
+      found.forum,
+      activeTimeout(viewer, this.d.now()) !== null,
+    );
+    return { post, place: { ...channel, name: row.title }, historyFailed, can: { edit, moderate } };
   }
 
   /** The rows as the list shows them: one read of the counts, the first messages, the view and the people for all. */
@@ -130,7 +156,7 @@ export class ForumReader {
     if (rows.length === 0) return [];
     const { access, repo, deps } = this.d.bridge;
     const ids = rows.map((r) => r.threadId);
-    const [counts, firsts, view, people] = await Promise.all([
+    const [counts, firsts, view, people, muted, followed] = await Promise.all([
       repo.unread(viewer.identityId, ids),
       repo.forumPosts.firstMessages(ids),
       deps.gateway().permissionView(),
@@ -139,6 +165,8 @@ export class ForumReader {
         deps,
         rows.filter((r) => r.ownerDiscordId === null).map((r) => r.ownerIdentityId),
       ),
+      repo.muted(viewer.identityId),
+      repo.follows.followed(viewer.identityId),
     ]);
     const { names } = await this.d.names.of([...firsts.values()], view, (id) =>
       access.canView(view, viewer, id),
@@ -165,6 +193,8 @@ export class ForumReader {
         tags: tags.filter((t) => r.tagIds.includes(t.id)).map((t) => t.name),
         unread: count?.unread ?? 0,
         mentions: count?.mentions ?? 0,
+        followed: followed.has(r.threadId),
+        muted: muted.has(r.threadId),
         excerpt: postExcerpt(first, names),
         image: postImage(first),
       };
