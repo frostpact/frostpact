@@ -1,5 +1,5 @@
 /**
- * Portal channels (/portal-channels, Admins only): the text channels of the server the
+ * Portal channels (/portal-channels, Admins only): the text channels and the forums of the server the
  * members can read and write from the portal. Who sees each one follows the permissions of Discord.
  */
 import { useState } from 'react';
@@ -9,7 +9,8 @@ import { actionFailed, actionFeedback, useSetPortalChannel } from '@admin/api/mu
 import { usePortalChannels } from '@admin/api/queries';
 import { PageError } from '@admin/layout/PageState';
 import { useScope } from '@admin/lib/scope';
-import { Badge, Card, ConfirmDialog, EmptyState, PageHeader, Skeleton, Switch } from '@shared/ui';
+import { Card, ConfirmDialog, EmptyState, PageHeader, Skeleton } from '@shared/ui';
+import { PortalChannelItem } from './PortalChannelItem';
 import { PortalChatNote } from './PortalChatNote';
 
 export default function PortalChannelsPage() {
@@ -35,7 +36,7 @@ export default function PortalChannelsPage() {
     <>
       <PageHeader
         title="Portal channels"
-        subtitle="The channels members can read and write from the portal. Who sees each one follows the permissions of Discord."
+        subtitle="The channels and forums members can read and write from the portal. Who sees each one follows the permissions of Discord."
       />
       <PortalChatNote url={me.portalChatUrl} />
     </>
@@ -55,39 +56,21 @@ export default function PortalChannelsPage() {
     <div>
       {header}
       {groups.length === 0 ? (
-        <EmptyState icon={MessagesSquare} title="No text channels." />
+        <EmptyState icon={MessagesSquare} title="No text channels or forums." />
       ) : (
         <div className="space-y-4">
           {groups.map((g) => (
             <Card key={g.category?.id ?? 'none'} title={g.category?.name ?? 'No category'}>
               <ul className="divide-y divide-line">
-                {g.channels.map((c) => {
-                  const blocked = !c.linked && !c.botCanLink;
-                  const hint = `portal-channel-hint-${c.id}`;
-                  return (
-                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                      <span className="flex items-center gap-2 text-sm font-medium text-ink">
-                        #{c.name}
-                        {c.kind === 'announcement' && <Badge tone="info">Announcements</Badge>}
-                      </span>
-                      <span className="flex flex-col items-end gap-1">
-                        <Switch
-                          checked={c.linked}
-                          aria-label={`In the portal: #${c.name}`}
-                          aria-describedby={blocked ? hint : undefined}
-                          label="In the portal"
-                          disabled={blocked || busy === c.id}
-                          onChange={(on) => (on ? change(c, true) : setUnlinking(c))}
-                        />
-                        {blocked && (
-                          <span id={hint} className="text-xs text-ink-muted">
-                            The bot needs Manage Webhooks in this channel.
-                          </span>
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
+                {g.channels.map((c) => (
+                  <PortalChannelItem
+                    key={c.id}
+                    channel={c}
+                    busy={busy === c.id}
+                    onLink={() => change(c, true)}
+                    onUnlink={() => setUnlinking(c)}
+                  />
+                ))}
               </ul>
             </Card>
           ))}
@@ -97,7 +80,11 @@ export default function PortalChannelsPage() {
         open={unlinking !== null}
         onClose={() => setUnlinking(null)}
         title={`Unlink #${unlinking?.name ?? ''} from the portal?`}
-        text="The messages saved for the portal are deleted and portal members stop seeing the channel. On Discord nothing changes."
+        text={
+          unlinking?.kind === 'forum' || unlinking?.kind === 'media'
+            ? 'The posts of the forum and the messages saved for the portal are deleted, and portal members stop seeing the forum. On Discord nothing changes.'
+            : 'The messages saved for the portal are deleted and portal members stop seeing the channel. On Discord nothing changes.'
+        }
         confirmLabel="Unlink"
         danger
         onConfirm={() => unlinking && change(unlinking, false)}

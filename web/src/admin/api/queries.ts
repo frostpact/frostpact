@@ -121,11 +121,16 @@ export function useMemberPortal(id: string, enabled = true) {
   });
 }
 
-/** The text channels of the server that can be linked to the portal chat, by category (Admins only). */
+/**
+ * The channels and forums of the server that can be linked to the portal chat, by category (Admins only). While the posts
+ * of a forum load in the background the list is read again every 2 seconds, for its count.
+ */
 export function usePortalChannels() {
   return useQuery({
     queryKey: keys.portalChannels(),
     queryFn: ({ signal }) => apiFetch<PortalChannelsList>('/api/admin/portal/channels', { signal }),
+    refetchInterval: (query) =>
+      query.state.data?.groups.some((g) => g.channels.some((c) => c.loading !== null)) ? 2000 : false,
   });
 }
 
