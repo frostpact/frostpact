@@ -166,6 +166,28 @@ describe('linking a forum from the panel', () => {
     expect((await post(old))?.historyLoaded).toBe(true);
   });
 
+  it('publishes no chat event for the history it loads, only for a message that came after the link', async () => {
+    const { e, guides, events } = await setup();
+    const bear = e.post(guides.id, 'Bear Trap', { content: 'Rally' });
+    e.gw.addChatMessage(bear, PERSONAS.vik.id, 'Bring heroes');
+    const old = e.post(guides.id, 'Old', { content: 'first' });
+    e.gw.addChatMessage(old, PERSONAS.vik.id, 'second');
+    e.gw.archivePost(old);
+    await e.linkForum(guides.id);
+    expect(events.filter((x) => x.kind === 'chat')).toEqual([]);
+    expect(events).toContainEqual({ kind: 'forum', forumId: guides.id });
+    // Written on Discord a minute after the link, in the archived post the bot does not hear: it comes with the
+    // history.
+    e.clock.now = new Date(e.clock.now.getTime() + 60_000);
+    const laterId = e.gw.addChatMessage(old, PERSONAS.vik.id, 'later');
+    expect(await e.bridge.links.loadHistory(old)).toBe(true);
+    const later = await e.bridge.repo.byDiscordId(laterId);
+    expect(later?.content).toBe('later');
+    expect(events.filter((x) => x.kind === 'chat')).toEqual([
+      { kind: 'chat', type: 'message', channelId: old, messageId: later?.id, onlyFor: null },
+    ]);
+  });
+
   it('says false when the messages of an archived post cannot be loaded, and keeps its first one', async () => {
     const { e, guides, post, messagesOf } = await setup();
     const old = e.post(guides.id, 'Old', { content: 'first' });

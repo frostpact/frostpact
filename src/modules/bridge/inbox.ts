@@ -97,17 +97,18 @@ export class BridgeInbox {
   }
 
   /**
-   * The newest 100 messages of a post of a linked forum that has its first one only (archived at its link, or a load that
-   * failed), saved inside the queue of the post: what comes after them waits, so the order of the conversation (the
-   * order of the ids) is the order of Discord. `before`: the live message saved next, with its own event; only what is
-   * older is saved here. Nothing for a post with its history. A failure leaves the post as it was and fails the caller.
+   * The newest 100 messages of a post of a linked forum that has its first one only (archived at its link, or a load
+   * that failed), saved inside the queue of the post: what comes after them waits, so the order of the conversation
+   * (the order of the ids) is the order of Discord. `before`: the live message saved next, with its own event; only
+   * what is older is saved here. Nothing for a post with its history. A failure leaves the post as it was and fails the
+   * caller.
    */
   private async fillHistory(channelId: string, before?: string): Promise<void> {
     const post = await this.deps.repo.forumPosts.get(channelId);
     if (post === null || post.historyLoaded) return;
     for (const m of await this.deps.gateway().latestMessages(channelId, 100)) {
       if (before !== undefined && BigInt(m.id) >= BigInt(before)) continue;
-      await this.save({ ...m, channelId }, { catchUp: true });
+      await this.save({ ...m, channelId }, { catchUp: true, history: true });
     }
     await this.deps.repo.forumPosts.setHistoryLoaded(channelId);
   }
@@ -136,7 +137,7 @@ export class BridgeInbox {
 
   private async save(
     m: DiscordChatMessage,
-    opts: { catchUp?: boolean },
+    opts: { catchUp?: boolean; history?: boolean },
   ): Promise<'saved' | 'own' | 'ignored'> {
     const link = await this.deps.repo.channel(m.channelId);
     if (!link) return 'ignored';
@@ -182,7 +183,9 @@ export class BridgeInbox {
     });
     await this.deps.repo.advance(m.channelId, m.id);
     if (row === null) return 'ignored';
-    this.deps.live.publish(chatEvent('message', row));
+    // The history of a forum post: what it had before its link reaches no tab one message at a time (a link loads up
+    // to 100 per post); the event of the forum after the load reads the lists again. What came after the link does.
+    if (!opts.history || row.createdAt > link.linkedAt) this.deps.live.publish(chatEvent('message', row));
     await this.firstMessageChanged(m.channelId, m.id);
     return 'saved';
   }
@@ -242,16 +245,20 @@ export class BridgeInbox {
     });
   }
 
-  /** The recent messages of a channel just linked; the number saved. */
+  /**
+   * The recent messages of a channel just linked; the number saved. `history`: the history of a forum post (see save).
+   */
   load(
     channelId: string,
     messages: readonly DiscordChatMessage[] | (() => Promise<readonly DiscordChatMessage[]>),
+    opts: { history?: boolean } = {},
   ): Promise<number> {
     return this.enqueue(channelId, async () => {
       let saved = 0;
       // A function reads them inside the queue: the caller can put the load in line before anything else.
       for (const m of typeof messages === 'function' ? await messages() : messages)
-        if ((await this.save({ ...m, channelId }, { catchUp: true })) === 'saved') saved++;
+        if ((await this.save({ ...m, channelId }, { catchUp: true, history: opts.history })) === 'saved')
+          saved++;
       return saved;
     });
   }
