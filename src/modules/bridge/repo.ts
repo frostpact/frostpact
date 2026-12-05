@@ -649,18 +649,27 @@ export class BridgeRepo {
       .limit(max);
   }
 
+  /**
+   * The unread messages and mentions of each place, after the last read of the viewer. In a post of a linked forum only
+   * what came after its link counts: the history its link loaded (or its page loaded later) counts as read, as it
+   * pushes nothing (beforeLink); a post made after the link counts whole.
+   */
   async unread(viewer: IdentityId, channelIds: readonly string[]): Promise<Map<string, UnreadCount>> {
     if (channelIds.length === 0) return new Map();
+    const counted = sql`${bridgeMessages.id} > coalesce(${portalReads.lastReadId}, 0)
+      and (${portalChannels.kind} <> 'forum' or ${bridgeMessages.viaPortal}
+        or ${bridgeMessages.createdAt} > ${portalChannels.linkedAt})`;
     const rows = await this.db
       .select({
         channelId: bridgeMessages.channelId,
-        unread: sql<number>`count(*) filter (where ${bridgeMessages.id} > coalesce(${portalReads.lastReadId}, 0)
+        unread: sql<number>`count(*) filter (where ${counted}
           and ${bridgeMessages.authorIdentityId} is distinct from ${viewer})::int`,
-        mentions: sql<number>`count(*) filter (where ${bridgeMessages.id} > coalesce(${portalReads.lastReadId}, 0)
+        mentions: sql<number>`count(*) filter (where ${counted}
           and ${viewer}::uuid = any(${bridgeMessages.mentionedIdentityIds}))::int`,
         lastId: sql<number | null>`max(${bridgeMessages.id})`,
       })
       .from(bridgeMessages)
+      .innerJoin(portalChannels, eq(portalChannels.channelId, bridgeMessages.channelId))
       .leftJoin(
         portalReads,
         and(eq(portalReads.identityId, viewer), eq(portalReads.channelId, bridgeMessages.channelId)),

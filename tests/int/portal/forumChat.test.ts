@@ -55,8 +55,9 @@ describe('the forums in the Chat', () => {
       name: 'guides',
       kind: 'forum',
       forumType: 'forum',
-      unread: 3,
-      mentions: 1,
+      // The history the link loaded counts as read (see the next test for the sums).
+      unread: 0,
+      mentions: 0,
       lastMessageId: String(newest),
       can: { view: true, write: false },
     });
@@ -67,10 +68,44 @@ describe('the forums in the Chat', () => {
     expect(list.some((c) => c.id === bear || c.id === hero)).toBe(false);
   });
 
+  it('counts in the posts of a forum only what came after their link; the channels of the chat as before', async () => {
+    const { e, guides, channels, me } = await setup();
+    const bear = e.post(guides.id, 'Bear Trap', { content: 'Rally, @Sasha' });
+    e.gw.addChatMessage(bear, PERSONAS.vik.id, 'Bring heroes, @Sasha');
+    const old = e.post(guides.id, 'Old guide', { content: 'Read me, @Sasha' });
+    e.gw.addChatMessage(old, PERSONAS.vik.id, 'Older answer, @Sasha');
+    e.gw.archivePost(old);
+    await e.linkForum(guides.id);
+    // The history the link loaded, and the one an archived post loads when it is opened, count as read.
+    expect(await e.bridge.links.loadHistory(old)).toBe(true);
+    const forum = async () => (await channels()).find((c) => c.id === guides.id);
+    expect(await forum()).toMatchObject({ unread: 0, mentions: 0 });
+    expect((await me()).unread).toBe(0);
+    // A minute later: an answer in Bear Trap, and a post made on Discord, which counts whole.
+    e.clock.now = new Date(e.clock.now.getTime() + 60_000);
+    const answer = e.gw.addChatMessage(bear, PERSONAS.vik.id, 'See you there, @Sasha');
+    await e.bridge.inbox.created(e.gw.chatOf(answer));
+    const hero = e.post(guides.id, 'Hero Skill List', { content: 'Read this, @Sasha' });
+    e.gw.addChatMessage(hero, PERSONAS.vik.id, 'And this');
+    const info = await e.gw.getPost(hero);
+    if (!info) throw new Error('no post');
+    await e.bridge.forumSync.created(info);
+    expect(await forum()).toMatchObject({ unread: 3, mentions: 2 });
+    expect((await me()).unread).toBe(1);
+    // A channel of the chat counts a message older than its link, as before.
+    e.clock.now = new Date(e.clock.now.getTime() - 10 * 60_000);
+    const before = e.gw.addChatMessage(e.idOf('elm-chat'), PERSONAS.vik.id, 'Hello @Sasha');
+    await e.bridge.inbox.created(e.gw.chatOf(before));
+    expect((await channels()).find((c) => c.name === 'elm-chat')).toMatchObject({ unread: 1, mentions: 1 });
+  });
+
   it('counts a forum once on the tab of the Chat, and not when it is muted', async () => {
     const { e, guides, cookie, channels, me } = await setup();
-    e.post(guides.id, 'Bear Trap', { content: 'Rally' });
     await e.linkForum(guides.id);
+    // A post made on Discord after the link: it counts whole.
+    const info = await e.gw.getPost(e.post(guides.id, 'Bear Trap', { content: 'Rally' }));
+    if (!info) throw new Error('no post');
+    await e.bridge.forumSync.created(info);
     expect((await me()).unread).toBe(1);
     const res = await e.portalSend('PUT', `/api/portal/channels/${guides.id}/mute`, { muted: true }, cookie);
     expect(res.status).toBe(204);

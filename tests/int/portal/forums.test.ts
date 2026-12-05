@@ -196,8 +196,9 @@ describe('GET /api/portal/forums/:id/posts', () => {
         archived: false,
         locked: false,
         tags: ['Events'],
-        unread: 2,
-        mentions: 1,
+        // The history the link loaded counts as read.
+        unread: 0,
+        mentions: 0,
         excerpt: 'Rally at the trap',
         image: `/media/a/${first?.id}/1100000000000000001`,
       },
