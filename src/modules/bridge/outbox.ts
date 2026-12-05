@@ -306,16 +306,7 @@ export class BridgeOutbox {
   async adopt(m: NewPortalMessage, sent: DiscordChatMessage): Promise<BridgeMessageRow> {
     return this.queue.run(m.channelId, async () => {
       const row = await this.repo.insertFromPortal(m);
-      const found = { discordMessageId: sent.id, attachments: sent.attachments, embeds: sent.embeds };
-      let saved: BridgeMessageRow | null;
-      try {
-        saved = await this.repo.markSent(row.id, found);
-      } catch (err) {
-        if (!isUniqueViolation(err)) throw err;
-        const { row: ours, twin } = await this.repo.markSentOverTwin(row.id, found);
-        if (twin) this.deps.live.publish(chatEvent('delete', twin));
-        saved = ours;
-      }
+      const saved = await this.markSentOrTakeOver(row, sent);
       if (!saved) throw new Error('the first message of the post was not saved');
       await this.repo.advance(m.channelId, sent.id);
       this.deps.live.publish(chatEvent('message', saved));
@@ -323,22 +314,30 @@ export class BridgeOutbox {
     });
   }
 
+  /**
+   * Marks the row sent. The event of Discord (or the recovery) may have saved this message first: our row, with its
+   * author, reply and text, stays and the copy of Discord goes. Null: the row is gone (the person deleted it).
+   */
+  private async markSentOrTakeOver(
+    row: BridgeMessageRow,
+    sent: { id: string; attachments: BridgeMessageRow['attachments']; embeds: BridgeMessageRow['embeds'] },
+  ): Promise<BridgeMessageRow | null> {
+    const found = { discordMessageId: sent.id, attachments: sent.attachments, embeds: sent.embeds };
+    try {
+      return await this.repo.markSent(row.id, found);
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      const { row: ours, twin } = await this.repo.markSentOverTwin(row.id, found);
+      if (twin) this.deps.live.publish(chatEvent('delete', twin));
+      return ours;
+    }
+  }
+
   private async saveSent(
     row: BridgeMessageRow,
     sent: { id: string; attachments: BridgeMessageRow['attachments']; embeds: BridgeMessageRow['embeds'] },
   ): Promise<void> {
-    const found = { discordMessageId: sent.id, attachments: sent.attachments, embeds: sent.embeds };
-    let saved: BridgeMessageRow | null;
-    try {
-      saved = await this.repo.markSent(row.id, found);
-    } catch (err) {
-      if (!isUniqueViolation(err)) throw err;
-      // The event of Discord (or the recovery) saved this message first: our row, with its author, reply and text,
-      // stays and the copy of Discord goes.
-      const { row: ours, twin } = await this.repo.markSentOverTwin(row.id, found);
-      if (twin) this.deps.live.publish(chatEvent('delete', twin));
-      saved = ours;
-    }
+    const saved = await this.markSentOrTakeOver(row, sent);
     // The person deleted it while Discord took it: it goes on Discord too.
     if (!saved) {
       await this.deleteOnDiscord(row.channelId, sent.id, true).catch((err: unknown) =>

@@ -117,6 +117,26 @@ describe('ForumPosting.create', () => {
     ]);
   });
 
+  it('takes the post as the person’s when the event of Discord is still linking it, tags included', async () => {
+    const { e, sasha, events, staff, post } = await setup();
+    const real = e.bridge.outbox.createPost.bind(e.bridge.outbox);
+    let event: Promise<unknown> = Promise.resolve();
+    vi.spyOn(e.bridge.outbox, 'createPost').mockImplementation(async (forum, payload) => {
+      const sent = await real(forum, payload);
+      const info = await e.gw.getPost(sent.channelId);
+      if (!info) throw new Error('no post');
+      event = e.bridge.forumSync.created(info);
+      return sent;
+    });
+    const { postId } = await e.bridge.posting.create(post({ moderatedTagIds: [staff] }));
+    await event;
+    expect(await e.bridge.repo.forumPosts.get(postId)).toMatchObject({
+      ownerIdentityId: sasha.id,
+      ownerDiscordId: null,
+      tagIds: [events, staff],
+    });
+  });
+
   it('makes nothing when Discord refuses the post, and keeps the images for another try', async () => {
     const { e, sasha, guides, post } = await setup();
     const upload = await e.bridge.uploads.save(sasha.id, pngWithText());
@@ -208,5 +228,12 @@ describe('ForumPosting.remove', () => {
     expect(await e.gw.getPost(postId)).toBeNull();
     expect(await e.bridge.repo.channel(postId)).toBeNull();
     expect(await e.bridge.repo.follows.followed(sasha.id)).toEqual(new Set());
+  });
+
+  it('refuses an id that is not a post of the portal, and leaves a linked channel alone', async () => {
+    const { e } = await setup();
+    const id = e.idOf('elm-chat');
+    await expect(e.bridge.posting.remove(id)).rejects.toBeInstanceOf(PostGoneError);
+    expect(await e.bridge.repo.channel(id)).not.toBeNull();
   });
 });

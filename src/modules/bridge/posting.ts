@@ -131,8 +131,10 @@ export class ForumPosting {
     };
     const linked = await links.linkPost(p.forumId, info, { fresh: true, owner: p.authorIdentityId });
     if (linked === 'failed') throw new Error('the forum left the portal while the post was made');
-    // ThreadCreate linked it first, with the webhook as its owner.
-    if (linked === 'already') await repo.forumPosts.setOwner(postId, p.authorIdentityId);
+    // ThreadCreate may have linked it first (or be linking it right now, sharing this very link), with the webhook as
+    // its owner and without the moderated tags: the person owns it, and the row says what Discord says.
+    await repo.forumPosts.setOwner(postId, p.authorIdentityId);
+    await this.refresh(postId);
     const first = await outbox.adopt(
       {
         approvedOnly: true,
@@ -167,15 +169,17 @@ export class ForumPosting {
     const unpinned = changes.pinned === true ? await this.unpinOthers(row) : 0;
     try {
       await this.apply(row, changes);
-      return await this.refresh(postId);
     } catch (err) {
       if (unpinned > 0 && !(err instanceof PostGoneError)) throw new PinFailedError(err);
       throw err;
     }
+    return this.refresh(postId);
   }
 
   /** Deletes a post on Discord (one already gone is what was asked), then in the portal with what it had. */
   async remove(postId: string): Promise<void> {
+    // Only a post of the portal: the id of a linked channel is never deleted or unlinked through here.
+    if (!(await this.d.repo.forumPosts.get(postId))) throw new PostGoneError(postId);
     await this.d.deps.gateway().deletePost(postId);
     await this.d.links.dropDeleted(postId);
   }
