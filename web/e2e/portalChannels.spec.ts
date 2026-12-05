@@ -73,3 +73,34 @@ test('a channel the bot cannot link says why, to a screen reader too', async ({ 
   await expect(events).toHaveAccessibleDescription('The bot needs Manage Webhooks in this channel.');
   expect(consoleErrors).toEqual([]);
 });
+
+test('the forums are in the list with their kind, and #suggestions says where it is shown', async ({
+  page,
+  consoleErrors,
+}) => {
+  await signIn(page, 'root');
+  await page.getByRole('link', { name: 'Portal channels' }).click();
+  const guides = page.getByRole('switch', { name: 'In the portal: #guides' });
+  await expect(guides).toBeChecked();
+  await expect(
+    page.getByRole('listitem').filter({ has: guides }).getByText('Forum', { exact: true }),
+  ).toBeVisible();
+  const shots = page.getByRole('switch', { name: 'In the portal: #screenshots' });
+  await expect(
+    page.getByRole('listitem').filter({ has: shots }).getByText('Media', { exact: true }),
+  ).toBeVisible();
+  const suggestions = page.getByRole('switch', { name: 'In the portal: #suggestions' });
+  await expect(suggestions).not.toBeChecked();
+  await expect(suggestions).toBeDisabled();
+  await expect(suggestions).toHaveAccessibleDescription('Shown in the portal by Suggestions.');
+
+  await guides.click();
+  const confirm = page.getByRole('dialog', { name: 'Unlink #guides from the portal?' });
+  await expect(
+    confirm.getByText(/The posts of the forum and the messages saved for the portal are deleted/),
+  ).toBeVisible();
+  await confirm.getByRole('button', { name: 'Unlink' }).click();
+  await expect(page.getByText('Unlinked from the portal: #guides')).toBeVisible();
+  await expect(guides).not.toBeChecked();
+  expect(consoleErrors).toEqual([]);
+});

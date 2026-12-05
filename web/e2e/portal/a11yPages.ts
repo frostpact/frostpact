@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { PortalChannel, PortalSuggestionList } from '@api/portal';
+import type { PortalChannel, PortalForumPostPage, PortalSuggestionList } from '@api/portal';
 import { checkPage, THEMES } from '../axe';
 import { expect, signInWithLink, test } from './fixtures';
 
@@ -9,16 +9,29 @@ async function seedPaths(page: Page) {
     channels: PortalChannel[];
   };
   const chat = channels.find((c) => c.name === 'elm-chat');
+  const guides = channels.find((c) => c.name === 'guides');
+  const shots = channels.find((c) => c.name === 'screenshots');
   const list = (await (await page.request.get('/api/portal/suggestions')).json()) as PortalSuggestionList;
   const suggestion = list.suggestions.find((s) => s.title === 'More bear traps');
-  if (!chat || !suggestion) throw new Error('the seed has no elm-chat or no More bear traps');
-  return { channel: `/portal/chat/${chat.id}`, suggestion: `/portal/suggestions/${suggestion.id}` };
+  if (!chat || !suggestion || !guides || !shots)
+    throw new Error('the seed has no elm-chat, More bear traps, #guides or #screenshots');
+  const first = (await (
+    await page.request.get(`/api/portal/forums/${guides.id}/posts`)
+  ).json()) as PortalForumPostPage;
+  if (!first.pinned) throw new Error('the seed has no pinned post in #guides');
+  return {
+    channel: `/portal/chat/${chat.id}`,
+    suggestion: `/portal/suggestions/${suggestion.id}`,
+    forum: `/portal/chat/forum/${guides.id}`,
+    post: `/portal/chat/forum/${guides.id}/${first.pinned.id}`,
+    media: `/portal/chat/forum/${shots.id}`,
+  };
 }
 
 /**
  * The pages of a member, as Sasha of the seed: home (the chat), a channel, the events, the gift codes, the profile,
- * More, the donations, the notifications, the tickets and the suggestions with their forms. In two groups: each page
- * load opens the stream again, 10 a minute per session.
+ * More, the donations, the notifications, the tickets and the suggestions with their forms, a forum, a post and a
+ * media channel. In three groups: each page load opens the stream again, 10 a minute per session.
  */
 const GROUPS: ((paths: Awaited<ReturnType<typeof seedPaths>>) => string[])[] = [
   (p) => [
@@ -38,6 +51,7 @@ const GROUPS: ((paths: Awaited<ReturnType<typeof seedPaths>>) => string[])[] = [
     p.suggestion,
     '/portal/suggestions/new',
   ],
+  (p) => [p.forum, p.post, p.media],
 ];
 
 /** The axe checks of the portal, in both themes; the phone and the desktop projects each run them. */
