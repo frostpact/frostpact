@@ -280,8 +280,11 @@ the Suggestions page and cannot be linked.
 
 Members write in a linked forum as Discord lets them: Send Messages in the forum creates a post, Send Messages in
 Threads answers, Manage Threads moderates. The bot creates a post with the webhook of the forum (the name of the
-person, the avatar of the webhook) and applies the moderated tags itself; it needs Manage Threads in the forum, which
-the link already asks for. The portal counts the slow mode of the forum and of its posts, as Discord does for people.
+person, the avatar of the webhook) and applies the moderated tags itself. The bot needs Manage Threads in a linked forum to apply the moderated tags, to open a
+closed post before a reply, and for the moderation done from the portal (pin, lock, close, edit, delete). The link does
+not check it, and without it Discord refuses those actions ("Discord refused this change." in the portal). The portal
+counts the slow mode of the forum and of its posts, as Discord does for people; people with Manage Messages or Manage
+Channels are not slowed by it.
 
 ## 10. Backups and restore
 
