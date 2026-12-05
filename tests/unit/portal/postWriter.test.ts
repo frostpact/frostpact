@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UserFacingError } from '../../../src/core/errors.ts';
 import { ERROR_KEYS } from '../../../src/core/errorKeys.ts';
-import { postTags } from '../../../src/modules/portal/chat/postWriter.ts';
+import { editedTags, postTags } from '../../../src/modules/portal/chat/postWriter.ts';
 import { slowmodeWait } from '../../../src/modules/portal/chat/slowmode.ts';
 
 const TAGS = [
@@ -33,6 +33,29 @@ describe('the tags of a new post', () => {
     expect(keyOf(() => postTags([], TAGS, true, false))).toBe(ERROR_KEYS.forumTagRequired);
     expect(keyOf(() => postTags(['33'], TAGS, true, true))).toBe(ERROR_KEYS.forumTagRequired);
     expect(postTags(['32'], TAGS, true, false)).toEqual({ open: ['32'], moderated: [] });
+  });
+});
+
+describe('the tags of a post after an edit', () => {
+  it('lets who moderates set any tag of the forum', () => {
+    expect(editedTags(['31'], ['33', '32'], TAGS, false, true)).toEqual(['33', '32']);
+    expect(editedTags(['33'], [], TAGS, false, true)).toEqual([]);
+  });
+
+  it('lets the author set the open tags and keeps the moderated ones the post has', () => {
+    expect(editedTags(['31', '33'], ['32'], TAGS, false, false)).toEqual(['32', '33']);
+    expect(editedTags(['31', '33'], ['32', '33'], TAGS, false, false)).toEqual(['32', '33']);
+  });
+
+  it('refuses a tag the forum does not have, a moderated one the author adds, and no tag where one is required', () => {
+    expect(keyOf(() => editedTags([], ['99'], TAGS, false, true))).toBe(ERROR_KEYS.forumTagUnknown);
+    expect(keyOf(() => editedTags(['31'], ['33'], TAGS, false, false))).toBe(ERROR_KEYS.forumTagUnknown);
+    expect(keyOf(() => editedTags(['31'], [], TAGS, true, false))).toBe(ERROR_KEYS.forumTagRequired);
+    expect(editedTags(['33'], [], TAGS, true, false)).toEqual(['33']);
+  });
+
+  it('forgets a tag the forum no longer has', () => {
+    expect(editedTags(['31', '40'], ['31'], TAGS, false, false)).toEqual(['31']);
   });
 });
 

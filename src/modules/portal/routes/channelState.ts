@@ -3,10 +3,11 @@ import type { Hono } from 'hono';
 import type { IdentityId } from '../../../core/identity/types.ts';
 import { ApiError, invalidHook, webStrings } from '../../../core/web/errors.ts';
 import { viewerOf } from '../../bridge/access.ts';
+import { isForumPost } from '../../bridge/kinds.ts';
 import { expectedRoleIds } from '../../members/roles.ts';
 import { fold } from '../chat/fold.ts';
 import { rowIdOf } from '../chat/ids.ts';
-import { channelParam, mentionsQuery, muteBody, readBody } from '../api/schemas.ts';
+import { channelParam, followBody, mentionsQuery, muteBody, readBody } from '../api/schemas.ts';
 import type { PortalMentionCandidate } from '../api/types.ts';
 import { requireApproved, type PortalEnv } from '../auth/session.ts';
 import { portalStrings } from '../strings.ts';
@@ -58,6 +59,26 @@ export function mountChannelStateRoutes(app: Hono<PortalEnv>, s: PortalServices)
         (await chat.bridge.access.inForum(viewer, channelId));
       if (!place) throw forbidden();
       await chat.bridge.repo.setMuted(who.person.id, channelId, c.req.valid('json').muted);
+      return c.body(null, 204);
+    },
+  );
+
+  app.put(
+    '/api/portal/channels/:id/follow',
+    zValidator('param', channelParam, invalidHook),
+    zValidator('json', followBody, invalidHook),
+    async (c) => {
+      const { who } = requireApproved(c);
+      const chat = requireChat(s);
+      const channelId = c.req.valid('param').id;
+      const viewer = viewerOf(who);
+      // A post of a linked forum (every message), or a linked forum (every new post): nothing else is followed.
+      const place = await chat.bridge.access.inChannel(viewer, channelId);
+      const followable =
+        (place !== null && isForumPost(place.link)) ||
+        (await chat.bridge.access.inForum(viewer, channelId)) !== null;
+      if (!followable) throw forbidden();
+      await chat.bridge.repo.follows.set(who.person.id, channelId, c.req.valid('json').followed);
       return c.body(null, 204);
     },
   );

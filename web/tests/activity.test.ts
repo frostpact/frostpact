@@ -19,6 +19,16 @@ const entry = (
 });
 
 describe('the sentences of Activity', () => {
+  it('write the actions on the posts of a forum with the title of the post', () => {
+    expect(sentence(entry('portal.forum.post.pin', { title: 'Bear Trap' })).text).toBe(
+      'pinned the forum post Bear Trap',
+    );
+    expect(sentence(entry('portal.forum.post.delete', { title: 'Crazy Joe' })).text).toBe(
+      'deleted the forum post Crazy Joe',
+    );
+    expect(groupOf('portal.forum.post.lock')).toBe('members');
+  });
+
   it('say who did what, the bot without a name', () => {
     expect(sentence(entry('member.rank', { from: 'R1', to: 'R2' }))).toEqual({
       actor: 'Vik',

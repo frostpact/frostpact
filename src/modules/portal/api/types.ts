@@ -666,6 +666,23 @@ export interface CreatedPost {
   tagsApplied: boolean;
 }
 
+/**
+ * PATCH /api/portal/forums/:id/posts/:postId: at least one change. Title, tags and `archived` (closed): the author or a
+ * moderator; `pinned` and `locked`: a moderator. 204, then the post and its forum are read again.
+ */
+export interface ChangePostBody {
+  title?: string;
+  tags?: Id[];
+  archived?: boolean;
+  pinned?: boolean;
+  locked?: boolean;
+}
+
+/** PUT /api/portal/channels/:id/follow: a post (every message) or a forum (every new post). */
+export interface FollowBody {
+  followed: boolean;
+}
+
 /** The data of the event `forum` of the stream. */
 export interface ForumEventData {
   forumId: Id;
