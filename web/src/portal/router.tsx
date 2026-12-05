@@ -21,6 +21,7 @@ const MorePage = lazy(() => import('@portal/pages/MorePage'));
 const ChatListPage = lazy(() => import('@portal/pages/chat/ChatListPage'));
 const ChannelPage = lazy(() => import('@portal/pages/chat/ChannelPage'));
 const ForumPage = lazy(() => import('@portal/pages/forums/ForumPage'));
+const PostPage = lazy(() => import('@portal/pages/forums/PostPage'));
 const TicketsPage = lazy(() => import('@portal/pages/tickets/TicketsPage'));
 const NewTicketPage = lazy(() => import('@portal/pages/tickets/NewTicketPage'));
 const TicketPage = lazy(() => import('@portal/pages/tickets/TicketPage'));
@@ -99,6 +100,7 @@ export default function AppRouter() {
           <Route element={<RequirePortal />}>
             <Route index element={<HomeGate />} />
             <Route path="chat/forum/:forumId" element={<ForumPage />} />
+            <Route path="chat/forum/:forumId/:postId" element={<PostPage />} />
             <Route path="chat/:channelId" element={<ChannelPage />} />
             <Route path="tickets/:id" element={<TicketPage />} />
             <Route path="suggestions/:id" element={<SuggestionPage />} />
