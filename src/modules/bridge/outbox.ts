@@ -236,6 +236,11 @@ export class BridgeOutbox {
     const post = await this.repo.forumPosts.get(link.channelId);
     if (!post?.archived || post.locked) return;
     try {
+      // The row may not know a lock yet (set while the bot was off, or an event lost): the bot, with Manage Threads,
+      // would open a post the moderators closed. Discord says; the message then meets the lock and fails
+      // (lockedMeanwhile).
+      const now = await this.deps.gateway().getPost(link.channelId);
+      if (now === null || now.locked) return;
       await this.deps.gateway().updatePost(link.channelId, { archived: false });
     } catch (err) {
       this.deps.logger.warn(

@@ -176,6 +176,26 @@ describe('the forums in the Chat', () => {
     expect(e.gw.messagesIn(join).map((m) => m.content)).toEqual(['Where?', 'Tap the flag']);
   });
 
+  it('does not open a closed post Discord locked meanwhile: the message fails and the post stays closed', async () => {
+    const { e, help, send } = await setup();
+    const join = e.post(help.id, 'How do I join?', { content: 'Where?' });
+    e.gw.archivePost(join);
+    await e.linkForum(help.id);
+    const post = e.gw.posts.get(join);
+    if (!post) throw new Error('no post');
+    // Locked on Discord while the bot did not hear it: the portal still has the post closed and not locked.
+    post.locked = true;
+    const open = vi.spyOn(e.gw, 'updatePost');
+    const res = await send(join, 'Hello');
+    expect(res.status).toBe(201);
+    const { message } = (await res.json()) as ChatMessageEvent;
+    await e.bridge.outbox.idle();
+    expect(open).not.toHaveBeenCalled();
+    expect(await e.gw.getPost(join)).toMatchObject({ archived: true, locked: true });
+    expect((await e.bridge.repo.message(Number(message.id)))?.status).toBe('failed');
+    expect((await e.bridge.repo.forumPosts.get(join))?.locked).toBe(true);
+  });
+
   it('makes the webhook of the forum again when it was deleted on Discord, for every post of the forum', async () => {
     const { e, help, send } = await setup();
     const join = e.post(help.id, 'How do I join?', { content: 'Where?' });
