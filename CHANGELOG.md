@@ -21,7 +21,8 @@ All notable changes to Frostpact are listed here. The format follows
 - The forums and the media channels of Discord in the portal. An Admin links them in Portal channels like a text
   channel, and their posts load in the background. Members find a forum in the Chat, read its posts as a list or a
   gallery, filter them by tag, search them and answer where Discord lets them, with unread counts, mentions and their
-  pushes. Migration `0022` adds the table `forum_posts`: back up the database first.
+  pushes. Migration `0022` adds the table `forum_posts`: back up the database first, and unlink the forums before going
+  back to an older version, which does not know them.
 
 ### Changed
 
