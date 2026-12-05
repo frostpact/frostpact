@@ -74,7 +74,7 @@ export function SpendChart({
             tick={TICK}
             minTickGap={16}
           />
-          <YAxis tickFormatter={fmtUsdTick} width={64} tickLine={false} axisLine={false} tick={TICK} />
+          <YAxis tickFormatter={fmtUsdTick} width={88} tickLine={false} axisLine={false} tick={TICK} />
           <Tooltip
             cursor={CURSOR}
             content={(p) => (
