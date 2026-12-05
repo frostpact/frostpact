@@ -344,6 +344,18 @@ describe('TranslateService', () => {
     ]);
   });
 
+  it('does not call a call paid in the log when the model never answered', async () => {
+    const lines: string[] = [];
+    const logger = createLogger('warn', { write: (line: string) => lines.push(line) });
+    const { service, translator } = await translateEnv(db, { ledger: new NoSavesLedger(db), logger });
+    translator.queue.push({ kind: 'unavailable', reason: 'timeout' });
+    expect(await service.translate(menu('Hola'))).toEqual({ kind: 'unavailable' });
+    const warnings = lines.map((l) => JSON.parse(l)).filter((l) => l.level === 40);
+    expect(warnings.map((w) => [w.msg, w.step, w.result, w.costUsd])).toEqual([
+      ['could not save after a model call', 'cost', 'unavailable', undefined],
+    ]);
+  });
+
   it('erases what a user wrote and asked, and purges what is older than 30 days', async () => {
     const { service, repo } = await translateEnv(db);
     await service.translate(menu('Hola'));

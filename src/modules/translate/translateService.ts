@@ -285,7 +285,8 @@ export class TranslateService {
           outputTokens: usage?.outputTokens,
           costUsd: usage?.costUsd,
         },
-        'could not save after a paid model call',
+        // A call that failed before the model answered (unavailable, misconfigured) cost nothing: do not call it paid.
+        usage ? 'could not save after a paid model call' : 'could not save after a model call',
       );
     }
   }
