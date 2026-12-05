@@ -59,6 +59,6 @@ export function mountAiRoutes(app: Hono<AdminEnv>, s: AdminServices): void {
     c.header('Content-Type', 'text/csv; charset=utf-8');
     c.header('Content-Disposition', `attachment; filename="ai-usage-${f.fromDay}-${f.toDay}.csv"`);
     // The UTF-8 BOM first, as the other exports: without it Excel reads the file in the local code page.
-    return c.body(`﻿${aiCallsCsv(rows)}`);
+    return c.body(`\uFEFF${aiCallsCsv(rows)}`);
   });
 }
