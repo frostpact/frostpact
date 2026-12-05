@@ -52,6 +52,18 @@ describe('the posts of a forum read from Discord', () => {
     expect(listArchivedPosts).toHaveBeenCalledOnce();
   });
 
+  it('stops when a page does not go back in time, instead of asking for it again and again', async () => {
+    let calls = 0;
+    const listArchivedPosts = vi.fn(async () => {
+      if (++calls > 3) throw new Error('the same page again and again');
+      // Discord says there is more, but the last post of the page is archived at the `before` of the request.
+      return { posts: [closed('1', 1)], hasMore: true };
+    });
+    const gateway = { listArchivedPosts } as unknown as GuildGateway;
+    expect(uniquePosts(await archivedPosts(gateway, 'f1', null)).map((p) => p.id)).toEqual(['1']);
+    expect(listArchivedPosts).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps each post once, the first time it is seen', () => {
     expect(uniquePosts([post('1'), post('2'), closed('1', 1)]).map((p) => [p.id, p.archived])).toEqual([
       ['1', false],
