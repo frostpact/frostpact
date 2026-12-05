@@ -433,6 +433,7 @@ export const zhCN = {
   'forums.discardDraft': '丢弃草稿',
   'forums.messagesCount': { other: '将以 {count} 条消息发到 Discord。' },
   'forums.tagsNotApplied': '帖子已发布，但部分标签未能应用。',
+  'forums.incomplete': '帖子已在 Discord 上，但门户未能完成它。再次发布前请先检查。',
   'forums.moderatedTag': '仅限版主',
   'forums.followPosts': '关注新帖子',
   'forums.unfollowPosts': '取消关注新帖子',

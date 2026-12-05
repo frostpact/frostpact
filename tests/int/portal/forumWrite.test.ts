@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridgeMessages } from '../../../src/core/db/schema.ts';
 import type {
   CreatedPost,
@@ -170,6 +170,28 @@ describe('POST /api/portal/forums/:id/posts', () => {
     const sent = (await e.gw.chatMessage(postId, postId))?.content ?? '';
     expect(sent).not.toContain(gone);
     expect(sent).toContain('Hello');
+  });
+
+  it('answers 201 incomplete when the portal fails after Discord made the post, so it is never posted twice', async () => {
+    const { e, town, create, body } = await setup();
+    vi.spyOn(e.bridge.outbox, 'adopt').mockRejectedValueOnce(new Error('simulated failure'));
+    const res = await create(town.id, body());
+    expect(res.status).toBe(201);
+    const created = (await res.json()) as CreatedPost;
+    expect(created.incomplete).toBe(true);
+    expect(await e.gw.getPost(created.postId)).toMatchObject({ title: 'Bear Trap' });
+    expect(e.gw.posts.size).toBe(1);
+  });
+
+  it('answers 201 incomplete when a later message of a long text cannot be sent', async () => {
+    const { e, town, create, body } = await setup();
+    const p = (c: string) => `${c} `.repeat(450).trim();
+    vi.spyOn(e.bridge.outbox, 'send').mockRejectedValueOnce(new Error('simulated failure'));
+    const res = await create(town.id, body({ content: [p('a'), p('b'), p('c')].join('\n\n') }));
+    expect(res.status).toBe(201);
+    const created = (await res.json()) as CreatedPost;
+    expect(created.incomplete).toBe(true);
+    expect(e.gw.posts.size).toBe(1);
   });
 
   it('says when Discord does not create the post, and creates nothing in the portal', async () => {

@@ -8,7 +8,7 @@ import type { ForumSync } from './forumSync.ts';
 import type { ChannelLinks } from './links.ts';
 import { forumEvent } from './live.ts';
 import type { BridgeOutbox } from './outbox.ts';
-import type { BridgeMessageRow, BridgeRepo } from './repo.ts';
+import { NotApprovedError, type BridgeMessageRow, type BridgeRepo } from './repo.ts';
 import type { UploadStore } from './uploads.ts';
 
 /** Discord did not make the post (a refusal, or no answer): nothing is in the portal. */
@@ -16,6 +16,17 @@ export class PostNotCreatedError extends Error {
   constructor(cause: unknown) {
     super('Discord did not create the post', { cause });
     this.name = 'PostNotCreatedError';
+  }
+}
+
+/** The post is on Discord, but the portal could not finish it: never make it again. */
+export class PostIncompleteError extends Error {
+  readonly postId: string;
+
+  constructor(postId: string, cause: unknown) {
+    super(`post ${postId} is on Discord but the portal could not finish it`, { cause });
+    this.name = 'PostIncompleteError';
+    this.postId = postId;
   }
 }
 
@@ -108,53 +119,63 @@ export class ForumPosting {
       throw new PostNotCreatedError(err);
     }
     const postId = sent.channelId;
-    const allTags = [...p.tagIds, ...p.moderatedTagIds];
-    let tagsApplied = true;
-    if (p.moderatedTagIds.length > 0) {
-      try {
-        tagsApplied = await deps.gateway().updatePost(postId, { tagIds: allTags });
-      } catch (err) {
-        tagsApplied = false;
-        deps.logger.warn({ err, postId }, 'portal forums: could not apply the moderated tags of a post');
+    // Discord has the post: from here a failure must not invite a second one.
+    try {
+      const allTags = [...p.tagIds, ...p.moderatedTagIds];
+      let tagsApplied = true;
+      if (p.moderatedTagIds.length > 0) {
+        try {
+          tagsApplied = await deps.gateway().updatePost(postId, { tagIds: allTags });
+        } catch (err) {
+          tagsApplied = false;
+          deps.logger.warn({ err, postId }, 'portal forums: could not apply the moderated tags of a post');
+        }
       }
-    }
-    const info: PostInfo = {
-      id: postId,
-      forumId: p.forumId,
-      title: neutralizeIdentityTokens(p.title),
-      ownerId: null,
-      createdAt: sent.createdAt,
-      tagIds: tagsApplied ? allTags : [...p.tagIds],
-      locked: false,
-      archived: false,
-      pinned: false,
-      archivedAt: null,
-    };
-    const linked = await links.linkPost(p.forumId, info, { fresh: true, owner: p.authorIdentityId });
-    if (linked === 'failed') throw new Error('the forum left the portal while the post was made');
-    // ThreadCreate may have linked it first (or be linking it right now, sharing this very link), with the webhook as
-    // its owner and without the moderated tags: the person owns it, and the row says what Discord says.
-    await repo.forumPosts.setOwner(postId, p.authorIdentityId);
-    await this.refresh(postId);
-    const first = await outbox.adopt(
-      {
-        approvedOnly: true,
-        channelId: postId,
-        authorIdentityId: p.authorIdentityId,
-        content: p.content,
-        replyToId: null,
-        mentionedIdentityIds: p.mentionedIdentityIds,
+      const info: PostInfo = {
+        id: postId,
+        forumId: p.forumId,
+        title: neutralizeIdentityTokens(p.title),
+        ownerId: null,
         createdAt: sent.createdAt,
-      },
-      sent,
-    );
-    if (p.uploadIds.length > 0 && (await uploads.claim(p.authorIdentityId, p.uploadIds, first.id))) {
-      await uploads.release(first.id);
+        tagIds: tagsApplied ? allTags : [...p.tagIds],
+        locked: false,
+        archived: false,
+        pinned: false,
+        archivedAt: null,
+      };
+      const linked = await links.linkPost(p.forumId, info, { fresh: true, owner: p.authorIdentityId });
+      if (linked === 'failed') throw new Error('the forum left the portal while the post was made');
+      // ThreadCreate may have linked it first (or be linking it right now, sharing this very link), with the webhook as
+      // its owner and without the moderated tags: the person owns it, and the row says what Discord says.
+      await repo.forumPosts.setOwner(postId, p.authorIdentityId);
+      await this.refresh(postId);
+      const first = await outbox.adopt(
+        {
+          approvedOnly: true,
+          channelId: postId,
+          authorIdentityId: p.authorIdentityId,
+          content: p.content,
+          replyToId: null,
+          mentionedIdentityIds: p.mentionedIdentityIds,
+          createdAt: sent.createdAt,
+        },
+        sent,
+      );
+      if (p.uploadIds.length > 0 && (await uploads.claim(p.authorIdentityId, p.uploadIds, first.id))) {
+        await uploads.release(first.id);
+      }
+      await repo.forumPosts.refreshSearch(postId);
+      await repo.follows.set(p.authorIdentityId, postId, true);
+      deps.live.publish(forumEvent(p.forumId));
+      return { postId, tagsApplied, first };
+    } catch (err) {
+      if (err instanceof NotApprovedError) throw err;
+      deps.logger.error(
+        { err, postId, forumId: p.forumId },
+        'portal forums: a post made on Discord was not finished',
+      );
+      throw new PostIncompleteError(postId, err);
     }
-    await repo.forumPosts.refreshSearch(postId);
-    await repo.follows.set(p.authorIdentityId, postId, true);
-    deps.live.publish(forumEvent(p.forumId));
-    return { postId, tagsApplied, first };
   }
 
   /**

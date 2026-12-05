@@ -213,10 +213,12 @@ describe('the marks and the actions of the posts', () => {
         retrying: false,
         onRetry: () => {},
         note: 'The post is up, but some tags could not be applied.',
+        alert: 'Discord refused this change.',
         actions: createElement('button', { type: 'button' }, 'Post options'),
       }),
     );
     expect(html).toMatch(/role="status"[^>]*>The post is up/);
+    expect(html).toMatch(/role="alert"[^>]*>Discord refused/);
     expect(html).toContain('Post options');
   });
 });

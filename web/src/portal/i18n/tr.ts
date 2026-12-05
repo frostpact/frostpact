@@ -448,6 +448,8 @@ export const tr = {
     other: "Discord'a {count} mesaj olarak gider.",
   },
   'forums.tagsNotApplied': 'Gönderi paylaşıldı ama bazı etiketler uygulanamadı.',
+  'forums.incomplete':
+    "Gönderi Discord'da, ama portal onu tamamlayamadı. Tekrar paylaşmadan önce kontrol et.",
   'forums.moderatedTag': 'Yalnızca moderatörler',
   'forums.followPosts': 'Yeni gönderileri takip et',
   'forums.unfollowPosts': 'Yeni gönderileri takip etmeyi bırak',

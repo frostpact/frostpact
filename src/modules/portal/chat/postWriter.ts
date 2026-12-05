@@ -16,6 +16,7 @@ import {
 import {
   PinFailedError,
   PostGoneError,
+  PostIncompleteError,
   PostNotCreatedError,
   type NewPostResult,
 } from '../../bridge/posting.ts';
@@ -178,6 +179,10 @@ export class PostWriter {
         allowedMentions: allowed(first),
       });
     } catch (err) {
+      // On Discord already: the person must not make it again.
+      if (err instanceof PostIncompleteError) {
+        return { postId: err.postId, tagsApplied: true, incomplete: true };
+      }
       if (err instanceof PostNotCreatedError) {
         throw new UserFacingError(portalStrings.postNotCreated, { key: ERROR_KEYS.forumPostNotCreated });
       }
@@ -202,7 +207,12 @@ export class PostWriter {
       } catch (err) {
         // Delete my data meanwhile: nothing more of the person is written.
         if (err instanceof NotApprovedError) break;
-        throw err;
+        // The post is on Discord and the first message is in: a later piece missing must not invite a second post.
+        deps.logger.error(
+          { err, postId: created.postId },
+          'portal forums: a later message of a post was not sent',
+        );
+        return { postId: created.postId, tagsApplied: created.tagsApplied, incomplete: true };
       }
     }
     return { postId: created.postId, tagsApplied: created.tagsApplied };
@@ -254,7 +264,7 @@ export class PostWriter {
     } catch (err) {
       throw this.refusal(err);
     }
-    await this.audit(viewer, row, body, can.author);
+    await this.audit(viewer, row, body, can.author && !row.locked);
   }
 
   /** A post deleted on Discord and in the portal: moderators only, always in the audit. */

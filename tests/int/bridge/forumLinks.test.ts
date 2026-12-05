@@ -140,16 +140,30 @@ describe('linking a forum from the panel', () => {
 
   it('leaves out a post that fails, links the others and tells #bot-log at the end', async () => {
     const { e, guides, forumRows } = await setup();
-    const a = e.post(guides.id, 'A');
-    const b = e.post(guides.id, 'B');
-    const join = e.gw.joinThread.bind(e.gw);
-    vi.spyOn(e.gw, 'joinThread').mockImplementation(async (id) => {
-      if (id === a) throw new Error('simulated join failure');
-      return join(id);
+    e.post(guides.id, 'A');
+    e.post(guides.id, 'B');
+    // The owner of the first post to link cannot be looked up: that post fails, the other links.
+    const lookup = e.identities.byDiscord.bind(e.identities);
+    let failed = false;
+    vi.spyOn(e.identities, 'byDiscord').mockImplementation(async (id) => {
+      if (id === PERSONAS.vik.id && !failed) {
+        failed = true;
+        throw new Error('simulated lookup failure');
+      }
+      return lookup(id);
     });
     await e.linkForum(guides.id);
-    expect((await forumRows(guides.id)).map((r) => r.channelId).sort()).toEqual([guides.id, b].sort());
+    expect(await forumRows(guides.id)).toHaveLength(2);
     expect(e.posted).toContain(bridgeStrings.postsNotLoaded(guides.id, 2, 1));
+  });
+
+  it('links a post whose bot cannot join it: the join failure is a warning', async () => {
+    const { e, guides, forumRows } = await setup();
+    const a = e.post(guides.id, 'A');
+    e.gw.failOn = 'joinThread';
+    await e.linkForum(guides.id);
+    expect((await forumRows(guides.id)).map((r) => r.channelId).sort()).toEqual([guides.id, a].sort());
+    expect(e.posted).not.toContain(bridgeStrings.postsNotLoaded(guides.id, 1, 1));
   });
 
   it('loads the messages of an archived post once, when asked', async () => {

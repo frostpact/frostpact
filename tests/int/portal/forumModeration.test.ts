@@ -151,6 +151,25 @@ describe('PATCH /api/portal/forums/:id/posts/:postId', () => {
     ]);
   });
 
+  it('audits a moderator who changes their own locked post, and not their own open one', async () => {
+    const { e, town, events, olgaCookie, patch, audits } = await setup();
+    const made = await e.portalSend(
+      'POST',
+      `/api/portal/forums/${town.id}/posts`,
+      { title: 'Rules', tags: [events], content: 'Be kind' },
+      olgaCookie,
+    );
+    const { postId } = (await made.json()) as CreatedPost;
+    expect((await patch(postId, { title: 'Rules v2' }, olgaCookie)).status).toBe(204);
+    expect(await audits()).toEqual([]);
+    expect((await patch(postId, { locked: true }, olgaCookie)).status).toBe(204);
+    expect((await patch(postId, { title: 'Rules v3' }, olgaCookie)).status).toBe(204);
+    expect((await audits()).map((a) => a.action)).toEqual([
+      'portal.forum.post.lock',
+      'portal.forum.post.edit',
+    ]);
+  });
+
   it('pins one post at a time: the post pinned before is unpinned', async () => {
     const { e, town, joe, bear, patch, olgaCookie, cookie } = await setup();
     expect((await patch(joe, { pinned: true }, olgaCookie)).status).toBe(204);
