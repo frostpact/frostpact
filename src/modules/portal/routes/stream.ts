@@ -114,6 +114,9 @@ export function mountStreamRoutes(app: Hono<PortalEnv>, s: PortalServices): void
           await alive();
           return [];
         }
+        // Before `mine`: an event of a forum unlinked while it waited no longer goes out, and it must not keep the next
+        // ones of that forum out after a new link.
+        if (event.kind === 'forum') waiting.delete(event.forumId);
         if (!mine(event)) return [];
         if (event.kind === 'notice') {
           // The bell of this person: the row as the notifications route gives it, read by identity.
@@ -121,7 +124,6 @@ export function mountStreamRoutes(app: Hono<PortalEnv>, s: PortalServices): void
           return n === null ? [] : [{ event: 'notification', data: JSON.stringify(n) }];
         }
         if (event.kind === 'forum') {
-          waiting.delete(event.forumId);
           // The id of the forum only: the page reads what changed.
           return [
             { event: 'forum', data: JSON.stringify({ forumId: event.forumId } satisfies ForumEventData) },

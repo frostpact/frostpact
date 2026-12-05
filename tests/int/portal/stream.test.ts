@@ -800,4 +800,25 @@ describe('the event of a forum', () => {
     expect(got.length).toBeGreaterThanOrEqual(2);
     expect(got.length).toBeLessThan(10);
   });
+
+  it('sends the events of a forum linked again after it was unlinked while one of its events waited', async () => {
+    const e = await forumEnv(db, { sse: { batchMs: 10 } });
+    const guides = await e.makeForum('guides');
+    await e.linkForum(guides.id);
+    const sasha = await e.approved('sasha', 'R2', '411111120');
+    const res = await e.portalGet('/api/portal/stream', await e.portalCookie(sasha.id));
+    await read(res, /retry: 5000\n\n/);
+    const tail = read(res, /never/);
+    e.live.publish({ kind: 'forum', forumId: guides.id });
+    // Unlinked after the stream took the event and before it wrote it (in memory, as unlink does), then linked again.
+    e.bridge.linked.delete(guides.id);
+    await tick(50);
+    e.bridge.linked.add(guides.id, { kind: 'forum', parentId: null });
+    e.live.publish({ kind: 'forum', forumId: guides.id });
+    await tick(50);
+    await e.closeStreams();
+    expect(events(await tail).filter((x) => x.event === 'forum')).toEqual([
+      { event: 'forum', id: undefined, data: { forumId: guides.id } },
+    ]);
+  });
 });
