@@ -291,6 +291,38 @@ export class BridgeOutbox {
     return null;
   }
 
+  /**
+   * The first message of a new post, with the webhook of its forum (a webhook gone is made again once, as for a message).
+   * One attempt: a POST sent again after a lost answer would make a second post.
+   */
+  async createPost(forum: PortalChannelRow, payload: WebhookPayload): Promise<DiscordChatMessage> {
+    return this.withWebhook(forum, (hook) => this.deps.gateway().executeWebhook(hook, payload));
+  }
+
+  /**
+   * A message of the portal already on Discord (the first one of a post made from the portal): its row, `sent` at once,
+   * in the queue of its place. The copy that the event of Discord or the link may have saved goes, as in saveSent.
+   */
+  async adopt(m: NewPortalMessage, sent: DiscordChatMessage): Promise<BridgeMessageRow> {
+    return this.queue.run(m.channelId, async () => {
+      const row = await this.repo.insertFromPortal(m);
+      const found = { discordMessageId: sent.id, attachments: sent.attachments, embeds: sent.embeds };
+      let saved: BridgeMessageRow | null;
+      try {
+        saved = await this.repo.markSent(row.id, found);
+      } catch (err) {
+        if (!isUniqueViolation(err)) throw err;
+        const { row: ours, twin } = await this.repo.markSentOverTwin(row.id, found);
+        if (twin) this.deps.live.publish(chatEvent('delete', twin));
+        saved = ours;
+      }
+      if (!saved) throw new Error('the first message of the post was not saved');
+      await this.repo.advance(m.channelId, sent.id);
+      this.deps.live.publish(chatEvent('message', saved));
+      return saved;
+    });
+  }
+
   private async saveSent(
     row: BridgeMessageRow,
     sent: { id: string; attachments: BridgeMessageRow['attachments']; embeds: BridgeMessageRow['embeds'] },

@@ -2,6 +2,7 @@ import { and, arrayOverlaps, asc, desc, eq, getTableColumns, inArray, or, sql } 
 import type { Db } from '../../core/db/client.ts';
 import { bridgeMessages, forumPosts, portalChannels } from '../../core/db/schema.ts';
 import { fold } from '../../core/fold.ts';
+import type { IdentityId } from '../../core/identity/types.ts';
 import type { BridgeMessageRow, PortalChannelRow } from './repo.ts';
 
 export type ForumPostRow = typeof forumPosts.$inferSelect;
@@ -110,6 +111,22 @@ export class ForumPostRepo {
   /** Discord refused a message because the post is locked: the portal knows it before the event of Discord comes. */
   async setLocked(threadId: string): Promise<void> {
     await this.db.update(forumPosts).set({ locked: true }).where(eq(forumPosts.threadId, threadId));
+  }
+
+  /** A post made from the portal is the person's: never the webhook's (the event of Discord may have linked it first). */
+  async setOwner(threadId: string, identityId: IdentityId): Promise<void> {
+    await this.db
+      .update(forumPosts)
+      .set({ ownerIdentityId: identityId, ownerDiscordId: null })
+      .where(eq(forumPosts.threadId, threadId));
+  }
+
+  /** The pinned posts of a forum (Discord keeps one). */
+  async pinnedOf(forumId: string): Promise<ForumPostRow[]> {
+    return this.db
+      .select()
+      .from(forumPosts)
+      .where(and(eq(forumPosts.forumId, forumId), eq(forumPosts.pinned, true)));
   }
 
   /** The search text again, from the title and the first message as saved (none: the title alone). */
