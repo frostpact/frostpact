@@ -10,6 +10,9 @@ import {
   budgetState,
   deltaText,
   fmtMs,
+  fmtUsdTick,
+  labelRoom,
+  modelChartHeight,
   fmtShare,
   usageQuery,
 } from '@admin/pages/aiUsage/AiUsageModel';
@@ -119,5 +122,27 @@ describe('the parts of AI usage', () => {
     expect(html).toContain('1,140 · 1,000 · 1,740');
     expect(html).toContain('5.3 s · 350 ms · 15.5 s');
     expect(html).toContain('17%');
+  });
+});
+
+describe('the axis and the chart of the models', () => {
+  it('writes the real value of a dollar tick', () => {
+    expect(fmtUsdTick(0)).toBe('$0');
+    expect(fmtUsdTick(0.00009)).toBe('$0.00009');
+    expect(fmtUsdTick(0.00018)).toBe('$0.00018');
+    expect(fmtUsdTick(0.000045)).toBe('$0.000045');
+    expect(fmtUsdTick(0.05)).toBe('$0.05');
+    expect(fmtUsdTick(0.5)).toBe('$0.50');
+    expect(fmtUsdTick(12)).toBe('$12.00');
+  });
+  it('gives the chart of the models a row for each, within limits', () => {
+    expect(modelChartHeight(1)).toBe(96);
+    expect(modelChartHeight(3)).toBe(156);
+    expect(modelChartHeight(50)).toBe(320);
+  });
+  it('leaves room for the longest value at the tip of a bar', () => {
+    expect(labelRoom(['$0.00036'])).toBeGreaterThanOrEqual(8 * 8 + 16);
+    expect(labelRoom(['$1', '$1,234.56'])).toBeGreaterThan(labelRoom(['$1']));
+    expect(labelRoom([])).toBe(16);
   });
 });

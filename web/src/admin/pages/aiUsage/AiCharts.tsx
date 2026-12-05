@@ -10,7 +10,16 @@ import {
 } from 'recharts';
 import type { AiFeature, AiModelSpend, AiOutcomePoint, AiSpendPoint } from '@api/admin';
 import { FEATURE_LABEL, fmtUsd } from '@admin/lib/ai';
-import { axisDay, bucketLabel, FEATURE_COLOR, fmtCount, OUTCOME_SERIES } from './AiUsageModel';
+import {
+  axisDay,
+  bucketLabel,
+  FEATURE_COLOR,
+  fmtCount,
+  fmtUsdTick,
+  labelRoom,
+  modelChartHeight,
+  OUTCOME_SERIES,
+} from './AiUsageModel';
 import { ChartCard, ChartData, ChartLegend, ChartTooltip } from './ChartCard';
 
 const TICK = { fill: 'rgb(var(--ink-muted))', fontSize: 12 };
@@ -65,13 +74,7 @@ export function SpendChart({
             tick={TICK}
             minTickGap={16}
           />
-          <YAxis
-            tickFormatter={(v: number) => fmtUsd(v)}
-            width={64}
-            tickLine={false}
-            axisLine={false}
-            tick={TICK}
-          />
+          <YAxis tickFormatter={fmtUsdTick} width={64} tickLine={false} axisLine={false} tick={TICK} />
           <Tooltip
             cursor={CURSOR}
             content={(p) => (
@@ -173,6 +176,7 @@ export function ModelChart({ models }: { models: AiModelSpend[] }) {
   return (
     <ChartCard
       title={title}
+      height={modelChartHeight(models.length)}
       subtitle="US dollars in the period, by the model the settings asked for."
       data={
         <ChartData
@@ -191,7 +195,7 @@ export function ModelChart({ models }: { models: AiModelSpend[] }) {
         <BarChart
           data={models}
           layout="vertical"
-          margin={{ top: 0, right: 72, bottom: 0, left: 0 }}
+          margin={{ top: 0, right: labelRoom(models.map((m) => fmtUsd(m.costUsd))), bottom: 0, left: 0 }}
           title={title}
           desc={DESC}
         >

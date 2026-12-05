@@ -125,12 +125,15 @@ export function ChartCard({
   subtitle,
   legend,
   data,
+  height = 256,
   children,
 }: {
   title: string;
   subtitle?: string;
   legend?: ReactNode;
   data: ReactNode;
+  /** The height of the chart in pixels. */
+  height?: number;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -157,7 +160,7 @@ export function ChartCard({
         </button>
       </header>
       {legend}
-      <div className="h-64">{children}</div>
+      <div style={{ height }}>{children}</div>
       <div
         id={`${id}-data`}
         hidden={!open}
