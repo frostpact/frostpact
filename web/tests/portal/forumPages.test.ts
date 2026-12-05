@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import type { PortalForumPost } from '@api/portal';
 import { TagFilter } from '@portal/pages/forums/ForumFilters';
+import { PostHeader } from '@portal/pages/forums/PostHeader';
 import { ForumEmpty, PostList } from '@portal/pages/forums/PostList';
 
 const NOW = new Date('2026-12-01T12:00:00Z');
@@ -93,5 +94,34 @@ describe('the tags of a forum', () => {
     // A pressed button starts with its check.
     expect(none).toMatch(/aria-pressed="true"[^>]*>.*?All</);
     expect(none.match(/aria-pressed="true"/g)).toHaveLength(1);
+  });
+});
+
+describe('the header of a post', () => {
+  const header = (over: { historyFailed?: boolean } = {}) =>
+    renderToStaticMarkup(
+      createElement(PostHeader, {
+        post: { pinned: false, locked: true, archived: false, tags: ['Events'] },
+        forumName: 'guides',
+        historyFailed: false,
+        retrying: false,
+        onRetry: () => {},
+        ...over,
+      }),
+    );
+
+  it('names the forum, the marks and the tags of the post', () => {
+    const html = header();
+    expect(html).toContain('# <bdi>guides</bdi>');
+    expect(html).toContain('aria-label="Locked"');
+    expect(html).toContain('>Events<');
+    expect(html).not.toContain('role="status"');
+  });
+
+  it('says that the older messages did not load, with a Retry, as a status', () => {
+    const html = header({ historyFailed: true });
+    expect(html).toMatch(/role="status"/);
+    expect(html).toContain('Couldn&#x27;t load older messages.');
+    expect(html).toContain('>Retry<');
   });
 });
