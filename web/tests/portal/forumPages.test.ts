@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import type { PortalForumPost } from '@api/portal';
-import { TagFilter } from '@portal/pages/forums/ForumFilters';
+import { PickedImages } from '@portal/pages/chat/useImageUploads';
+import { TagChooser, TagFilter } from '@portal/pages/forums/ForumFilters';
 import { PostHeader } from '@portal/pages/forums/PostHeader';
 import { ForumEmpty, PostList } from '@portal/pages/forums/PostList';
 
@@ -125,5 +126,50 @@ describe('the header of a post', () => {
     expect(html).toMatch(/role="status"/);
     expect(html).toContain('Couldn&#x27;t load older messages.');
     expect(html).toContain('>Retry<');
+  });
+});
+
+describe('the tags of a new post', () => {
+  const tags = [
+    { id: '31', name: 'Events', emoji: '🐻', moderated: false },
+    { id: '33', name: 'Staff', emoji: null, moderated: true },
+  ];
+
+  it('presses the chosen tags and marks a moderated one with its name', () => {
+    const html = inRouter(createElement(TagChooser, { tags, chosen: ['31'], onChange: () => {} }));
+    expect(html).toMatch(/aria-pressed="true"[^>]*>.*Events/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>.*Staff/);
+    expect(html).toContain('aria-label="Moderators only"');
+  });
+
+  it('lets no more tag be pressed once five are', () => {
+    const many = Array.from({ length: 6 }, (_, i) => ({
+      id: String(i),
+      name: `T${i}`,
+      emoji: null,
+      moderated: false,
+    }));
+    const html = inRouter(
+      createElement(TagChooser, { tags: many, chosen: ['0', '1', '2', '3', '4'], onChange: () => {} }),
+    );
+    expect(html.match(/disabled=""/g)).toHaveLength(1);
+  });
+});
+
+describe('the images chosen for a message or a post', () => {
+  it('shows each with its name, a spinner while it uploads and its Remove', () => {
+    const image = (key: number, uploadId: string | null) => ({
+      key,
+      name: `map-${key}.png`,
+      previewUrl: `blob:${key}`,
+      uploadId,
+      controller: new AbortController(),
+    });
+    const html = inRouter(
+      createElement(PickedImages, { images: [image(1, null), image(2, 'u2')], onRemove: () => {} }),
+    );
+    expect(html).toContain('alt="map-1.png"');
+    expect(html.match(/aria-label="Uploading…"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Remove the image: map-2.png"');
   });
 });
