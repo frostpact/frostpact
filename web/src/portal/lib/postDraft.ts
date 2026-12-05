@@ -10,9 +10,11 @@ export interface PostDraft {
   title: string;
   tags: string[];
   text: string;
+  /** The people chosen with `@` in the text, each with the token the server resolves. */
+  mentions: { label: string; token: string }[];
 }
 
-const EMPTY: PostDraft = { title: '', tags: [], text: '' };
+const EMPTY: PostDraft = { title: '', tags: [], text: '', mentions: [] };
 const draftKey = (forumId: string) => `portal-new-post:${forumId}`;
 
 /** The draft of a new post in a forum, kept in this browser; empty without one, or when the storage is blocked. */
@@ -22,7 +24,21 @@ export function readPostDraft(forumId: string): PostDraft {
     if (raw === null) return EMPTY;
     const v = JSON.parse(raw) as Partial<Record<keyof PostDraft, unknown>>;
     if (typeof v.title !== 'string' || typeof v.text !== 'string' || !Array.isArray(v.tags)) return EMPTY;
-    return { title: v.title, text: v.text, tags: v.tags.filter((t): t is string => typeof t === 'string') };
+    const mentions = Array.isArray(v.mentions)
+      ? v.mentions.filter(
+          (m): m is { label: string; token: string } =>
+            typeof m === 'object' &&
+            m !== null &&
+            typeof (m as { label?: unknown }).label === 'string' &&
+            typeof (m as { token?: unknown }).token === 'string',
+        )
+      : [];
+    return {
+      title: v.title,
+      text: v.text,
+      tags: v.tags.filter((t): t is string => typeof t === 'string'),
+      mentions: mentions.map((m) => ({ label: m.label, token: m.token })),
+    };
   } catch {
     return EMPTY;
   }
@@ -79,7 +95,7 @@ function split(text: string, level: number): string[] {
   if (text === '') return [];
   if (text.length <= MAX_MESSAGE) return [text];
   const cut = LEVELS[level];
-  if (cut === undefined) return Array.from({ length: Math.ceil(text.length / MAX_MESSAGE) }, () => '');
+  if (cut === undefined) return hardCut(text);
   const out: string[] = [];
   let current = '';
   for (const raw of text.split(cut.sep)) {
@@ -98,6 +114,21 @@ function split(text: string, level: number): string[] {
     const pieces = split(part, level + 1);
     current = pieces.pop() ?? '';
     out.push(...pieces);
+  }
+  if (current !== '') out.push(current);
+  return out;
+}
+
+/** As the server: anywhere, but never inside a character (a surrogate pair stays whole). */
+function hardCut(text: string): string[] {
+  const out: string[] = [];
+  let current = '';
+  for (const char of text) {
+    if (current.length + char.length > MAX_MESSAGE) {
+      out.push(current);
+      current = '';
+    }
+    current += char;
   }
   if (current !== '') out.push(current);
   return out;

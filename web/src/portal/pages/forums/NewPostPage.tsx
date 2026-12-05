@@ -80,7 +80,7 @@ function PostForm({ forum }: { forum: PortalForum }) {
   const [title, setTitle] = useState(saved.title);
   const [pressed, setTags] = useState<string[]>(saved.tags);
   const [error, setError] = useState<string | null>(null);
-  const box = useMentionBox(forum.id, true, saved.text);
+  const box = useMentionBox(forum.id, true, saved.text, saved.mentions);
   const images = useImageUploads(forum.id, setError);
   const filePicker = useRef<HTMLInputElement>(null);
   const textId = useId();
@@ -88,14 +88,14 @@ function PostForm({ forum }: { forum: PortalForum }) {
   const count = messageCount(box.content);
   // A tag the forum no longer offers to this person is not shown, so it cannot count or be sent.
   const tags = useMemo(() => validTags(forum, pressed), [forum, pressed]);
-  const draft = { title, tags, text: box.content };
+  const draft = { title, tags, text: box.content, mentions: box.chosen };
   const ready = postReady(draft, forum, { ready: images.ready.length, uploading: images.uploading });
 
   // The draft stays in this browser, for this forum, until the post is made or discarded.
   useEffect(() => {
     if (title === '' && tags.length === 0 && box.text === '') clearPostDraft(forum.id);
-    else savePostDraft(forum.id, { title, tags, text: box.text });
-  }, [forum.id, title, tags, box.text]);
+    else savePostDraft(forum.id, { title, tags, text: box.text, mentions: box.chosen });
+  }, [forum.id, title, tags, box.text, box.chosen]);
 
   function discard() {
     clearPostDraft(forum.id);
@@ -122,7 +122,14 @@ function PostForm({ forum }: { forum: PortalForum }) {
           images.clear();
           navigate(postPath(forum.id, made.postId), {
             replace: true,
-            ...(made.tagsApplied ? {} : { state: { tagsNotApplied: true } }),
+            ...(made.tagsApplied && !made.incomplete
+              ? {}
+              : {
+                  state: {
+                    ...(made.tagsApplied ? {} : { tagsNotApplied: true }),
+                    ...(made.incomplete ? { incomplete: true } : {}),
+                  },
+                }),
           });
         },
         onError: (err) => setError(portalErrorText(err, t)),

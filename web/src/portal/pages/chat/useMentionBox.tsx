@@ -19,9 +19,14 @@ export type ChosenMentions = { label: string; token: string }[];
  * A box of text with the `@` of the portal: the people of the place (a channel, a post, or a forum for a new post) that
  * match, the one chosen with the keys, the token kept for each name chosen. `enabled` false: no picker.
  */
-export function useMentionBox(placeId: string, enabled: boolean, initial = '') {
+export function useMentionBox(
+  placeId: string,
+  enabled: boolean,
+  initial = '',
+  initialChosen: ChosenMentions = [],
+) {
   const [text, setText] = useState(initial);
-  const [chosen, setChosen] = useState<ChosenMentions>([]);
+  const [chosen, setChosen] = useState<ChosenMentions>(initialChosen);
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
   // The `@` the person closed with Escape stays closed until they type another one.
