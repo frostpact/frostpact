@@ -21,7 +21,7 @@ sister alliances and an academy.
 - **Tickets and suggestions.** Private tickets with transcripts, and a forum of suggestions with votes.
 - **Gift codes.** New codes are announced; automatic redemption is opt-in (see "Gift codes" below).
 - **Translation.** Messages translated on request, with a flag reaction or from the message menu, within a monthly
-  budget.
+  budget; the Admins pick the model in the panel and see what it costs.
 - **Donations.** Ko-fi donations announced on the server, with a monthly goal.
 - **Staff panel.** A web app for the R4, the R5 and the Admins: members and requests, diplomats, events and attendance,
   gift codes, donations, alliances, the channels of the portal chat, activity.
