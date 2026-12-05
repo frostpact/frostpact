@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, max, ne, or, sql } from 'drizzle-orm';
 import type { Db } from '../../core/db/client.ts';
 import {
   bridgeMessages,
@@ -349,6 +349,21 @@ export class BridgeRepo {
   }
 
   // Messages
+
+  /** When the person last wrote in this place, a message that did not fail (the slow mode of a post); null: never. */
+  async lastMessageAt(channelId: string, identityId: IdentityId): Promise<Date | null> {
+    const [row] = await this.db
+      .select({ at: max(bridgeMessages.createdAt) })
+      .from(bridgeMessages)
+      .where(
+        and(
+          eq(bridgeMessages.channelId, channelId),
+          eq(bridgeMessages.authorIdentityId, identityId),
+          ne(bridgeMessages.status, 'failed'),
+        ),
+      );
+    return row?.at ?? null;
+  }
 
   async message(id: number): Promise<BridgeMessageRow | null> {
     const [row] = await this.db.select().from(bridgeMessages).where(eq(bridgeMessages.id, id));

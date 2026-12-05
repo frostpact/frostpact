@@ -15,6 +15,7 @@ export type ApiErrorCode =
   | 'too_large'
   | 'unsupported'
   | 'rate_limited'
+  | 'slowmode'
   | 'starting'
   | 'portal_closed'
   | 'silenced'

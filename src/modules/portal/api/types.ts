@@ -649,6 +649,23 @@ export interface PortalForumPostDetail {
   can: { edit: boolean; moderate: boolean };
 }
 
+/** POST /api/portal/forums/:id/posts: a new post; its text is split into messages of Discord. */
+export interface CreatePostBody {
+  title: string;
+  /** Ids of the tags of the forum; a moderated one only for who moderates. */
+  tags: Id[];
+  content: string;
+  /** Images on the first message (POST /api/portal/uploads with the id of the forum). */
+  uploadIds?: Id[];
+}
+
+/** The answer of POST /api/portal/forums/:id/posts (201). */
+export interface CreatedPost {
+  postId: Id;
+  /** False: the moderated tags could not be applied (the post has the others). */
+  tagsApplied: boolean;
+}
+
 /** The data of the event `forum` of the stream. */
 export interface ForumEventData {
   forumId: Id;

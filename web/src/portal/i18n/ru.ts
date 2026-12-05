@@ -480,4 +480,10 @@ export const ru = {
   'forums.unmute': 'Включить уведомления форума',
   'forums.postLocked': 'Этот пост заблокирован.',
   'forums.historyFailed': 'Не удалось загрузить старые сообщения.',
+  'forums.tagRequired': 'Выбери хотя бы один тег.',
+  'forums.tagUnknown': 'Один из этих тегов здесь использовать нельзя.',
+  'forums.notCreated': 'Не удалось создать пост. Попробуй ещё раз.',
+  'forums.pinFailed': 'Другой пост откреплён, но этот закрепить не удалось. Попробуй ещё раз.',
+  'forums.refused': 'Discord отклонил это изменение.',
+  'forums.slowmode': 'Включён медленный режим: подожди {seconds} с.',
 } satisfies Catalog;

@@ -437,6 +437,12 @@ export const en = {
   'forums.unmute': 'Unmute forum',
   'forums.postLocked': 'This post is locked.',
   'forums.historyFailed': "Couldn't load older messages.",
+  'forums.tagRequired': 'Choose at least one tag.',
+  'forums.tagUnknown': "One of these tags can't be used here.",
+  'forums.notCreated': "Couldn't create the post. Try again.",
+  'forums.pinFailed': 'The other post was unpinned, but this one could not be pinned. Try again.',
+  'forums.refused': 'Discord refused this change.',
+  'forums.slowmode': 'Slow mode is on: wait {seconds} s.',
 } as const;
 
 /** The shape of the other catalogs: every key of English, a text or the forms of a plural. */

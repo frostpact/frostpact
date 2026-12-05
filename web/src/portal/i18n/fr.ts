@@ -476,4 +476,11 @@ export const fr = {
   'forums.unmute': 'Retirer la sourdine du forum',
   'forums.postLocked': 'Cette publication est verrouillée.',
   'forums.historyFailed': 'Impossible de charger les messages plus anciens.',
+  'forums.tagRequired': 'Choisis au moins un tag.',
+  'forums.tagUnknown': "L'un de ces tags ne peut pas être utilisé ici.",
+  'forums.notCreated': 'Impossible de créer la publication. Réessaie.',
+  'forums.pinFailed':
+    "L'autre publication n'est plus épinglée, mais celle-ci n'a pas pu être épinglée. Réessaie.",
+  'forums.refused': 'Discord a refusé cette modification.',
+  'forums.slowmode': 'Mode lent activé\u00a0: attends {seconds}\u00a0s.',
 } satisfies Catalog;

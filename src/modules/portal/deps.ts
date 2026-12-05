@@ -103,6 +103,8 @@ export interface PortalDeps {
   guildId: string;
   /** Image uploads a person may make in an hour; only the tests change it. */
   uploadsPerHour?: number;
+  /** The posts a person may make in an hour (default 10; the tests change it). */
+  postsPerHour?: number;
   /** Messages a person may send in ten seconds; only the tests change it. */
   messagesPerTenSeconds?: number;
   /** GIFTCODE_BACKFILL_DAYS: how far back the gift codes of the member go. */

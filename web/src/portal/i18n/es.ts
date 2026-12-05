@@ -468,4 +468,11 @@ export const es = {
   'forums.unmute': 'Dejar de silenciar foro',
   'forums.postLocked': 'Esta publicación está bloqueada.',
   'forums.historyFailed': 'No se pudieron cargar los mensajes anteriores.',
+  'forums.tagRequired': 'Elige al menos una etiqueta.',
+  'forums.tagUnknown': 'Una de estas etiquetas no se puede usar aquí.',
+  'forums.notCreated': 'No se pudo crear la publicación. Inténtalo de nuevo.',
+  'forums.pinFailed':
+    'La otra publicación ya no está fijada, pero esta no se pudo fijar. Inténtalo de nuevo.',
+  'forums.refused': 'Discord rechazó este cambio.',
+  'forums.slowmode': 'El modo lento está activado: espera {seconds} s.',
 } satisfies Catalog;
