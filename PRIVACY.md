@@ -17,7 +17,8 @@ In its PostgreSQL database:
 - Ko-fi donations: the name and the message the donor chose to show, the amount, the currency and the tier (not the
   e-mail address);
 - for the portal: sessions and personal links (only SHA-256 hashes of their tokens), push subscriptions, the calendar
-  link of each person (hashed), notifications, preferences and the messages of the chat linked to Discord;
+  link of each person (hashed), notifications, preferences and the messages of the channels and forums linked to Discord (for a post of a
+  forum also its title, tags and state, and the Discord user ID of who made it);
 - an audit log of the actions of the staff and of some actions of the members, such as a registration deleted.
 
 On disk, in the media volume: images sent from the portal, until they reach Discord (an unused one goes after an hour),
@@ -56,7 +57,7 @@ deletes:
 - their link to the rows of the log of the AI requests: the rows stay, without the person, for the costs;
 - in the portal: sessions (also those of the staff panel opened from the portal), push subscriptions, the calendar link,
   notifications, personal links, preferences and pending requests to link Discord;
-- the messages they wrote in the chat of the portal: from the database at once, from Discord through a background job
+- the messages they wrote in the chat and in the forums of the portal: from the database at once, from Discord through a background job
   that tries again when Discord fails.
 
 Delete my data is refused for 24 hours after a registration was rejected; the member can try again after that.
@@ -71,7 +72,8 @@ What stays:
 - the transcripts of closed tickets: the bot posts them in `#ticket-logs` (`#bot-log` for reports) and sends them to the
   author in a direct message. They are messages of the bot, which the member cannot delete alone, and neither can the
   bot on their behalf;
-- what they wrote directly on Discord (Discord's own tools delete it);
+- what they wrote directly on Discord, the posts of a linked forum included (Discord's own tools delete it; the portal
+  follows);
 - the entries of the audit log, and the backups until they rotate out after 7 days;
 - the rows of the log of the AI requests, without the person, until they are 13 months old.
 
@@ -89,6 +91,7 @@ What stays:
 | Backups made by the compose file    | 7 days.                                                    |
 | Logs of the container               | Docker keeps 3 files of 10 MB (`json-file`).               |
 | Messages of the portal chat         | No expiry, until deleted or the author deletes their data. |
+| Posts of the linked forums          | Until deleted on Discord or the forum is unlinked.         |
 | Events, answers, attendance         | No expiry.                                                 |
 | Tickets and suggestions             | No expiry.                                                 |
 | Registrations of members who left   | No expiry, until they delete their data.                   |

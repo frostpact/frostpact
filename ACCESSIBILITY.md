@@ -22,6 +22,9 @@ manage the members. This file says what is in place today, what is missing and h
   pages of the portal and inside the messages and cards of the portal chat.
 - In the portal chat, an image posted on Discord has the alt text its author wrote there, or its file name when there
   is none.
+- In the forums of the portal, the icon of a forum or of a media channel in the Chat and the marks of a pinned, locked
+  or closed post have a name; the tags of the filter say whether they are pressed; a search or a filter that empties
+  the list says so to screen readers.
 - The donation announcement on Discord gives its animated GIF an alt text, and its text carries what the GIF shows,
   the monthly goal before and after the donation included.
 - The portal sets the language of the page to the one the member chose, among nine languages.
@@ -34,7 +37,8 @@ manage the members. This file says what is in place today, what is missing and h
   spinners and loading placeholders stay on screen, still.
 - The bars fixed at the top and at the bottom of the screen set the scroll padding of the page to their height, so
   that the browser brings a control that takes the focus into the part of the screen they leave free (WCAG 2.4.11).
-- The CI checks the main pages of the panel (Settings → AI and AI usage among them) and of the portal with axe-core (through `@axe-core/playwright`), signed
+- The CI checks the main pages of the panel (Settings → AI and AI usage among them) and of the portal (the page
+  of a forum, of a post and of a media channel among them) with axe-core (through `@axe-core/playwright`), signed
   out and signed in, in the light and in the dark theme, on a desktop and on a phone viewport, with the rules tagged
   `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa`: any violation fails the build. No rule is turned off.
 

@@ -272,6 +272,12 @@ While `PORTAL_OPEN=false` only the Admins can use the portal. Members sign in wi
 personal link: `/portal` gives one to an approved member, and the staff create one when they add a member without Discord
 from the panel. A link works for 7 days and once. When you are ready, set `PORTAL_OPEN=true` and run `up -d bot`.
 
+To show a forum or a media channel of Discord in the portal, switch it on in Portal channels, as a text channel: the
+bot needs View Channel, Manage Webhooks and Read Message History there. Its posts load in the background and the page
+shows how far; the bot joins every active post, and opens a closed post when a member answers it from the portal.
+Members write in the posts only where Discord gives them Send Messages in Threads. The forum of #suggestions is shown by
+the Suggestions page and cannot be linked.
+
 ## 10. Backups and restore
 
 The `backup` service keeps a daily dump for 7 days in `backups/`; the restore is in

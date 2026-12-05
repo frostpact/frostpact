@@ -168,11 +168,21 @@ Discord, a form in progress on Discord, a link request, a panel session opened w
 
 The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat of the portal, both ways.
 
-- **Linking a channel.** An Admin links a text or announcement channel in which the bot has View Channel, Manage
+- **Linking a channel.** An Admin links a text, announcement, forum or media channel in which the bot has View Channel, Manage
   Webhooks and Read Message History. The bot creates one webhook per channel, named `{brand} Portal` after `BRAND_NAME`
   (`webhookName`, `src/modules/bridge/strings.ts`), and loads the last 100 messages. With `portal` and `tickets` on, the
   channel of every open ticket links itself; the thread of a suggestion is linked when its page is opened and uses the
   webhook of the forum.
+- **Forums.** A forum or a media channel is linked with its posts. The row of the forum keeps the webhook its posts
+  share; each post is a place of its own (`portal_channels` with `kind = 'forum'` and the forum as parent), with its
+  title, state and tags in `forum_posts` (`src/modules/bridge/forumPosts.ts`). The panel answers at once and the posts
+  load in the background, the newest first: an active post gets its last 100 messages and the bot joins it, an archived
+  one keeps its first message until its page is opened or it comes back. The events of the threads (`ThreadCreate`,
+  `ThreadUpdate`, `ChannelUpdate`) keep them current, and `ForumSync` (`src/modules/bridge/forumSync.ts`) reads every
+  forum again: completely at the start, the active posts and those archived since the last reading every 10 minutes
+  (job `bridge.sync_forums`). A post leaves the portal only when Discord says it is gone. The Chat shows a forum as one
+  entry with the sums of its posts; writing in a post needs Send Messages in Threads, a locked post is read-only, and a
+  closed post is opened before a message from the portal goes. The forum of #suggestions keeps its own page.
 - **Webhook tokens** are stored encrypted with AES-256-GCM (a random 12-byte IV, the channel as associated data:
   `src/core/secretBox.ts`, `src/modules/bridge/vault.ts`). The key is derived with HKDF from `DISCORD_CLIENT_SECRET` and
   `bridge-webhook`: with a new secret the old tokens no longer open, and the bot creates the webhook again once.
@@ -210,7 +220,7 @@ The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat o
   timeouts of Discord.
 - **Live updates.** An in-process bus (`src/core/live.ts`) tells the open browsers what changed, through server-sent
   events (`src/core/web/sse.ts`); no content travels on the bus. The panel receives only which data to load again; the
-  portal also receives the chat events of the channels the person sees, and on reconnection up to 200 missed messages
+  portal also receives the chat events of the channels the person sees, the changes of the forums they see (`forum`), and on reconnection up to 200 missed messages
   (`Last-Event-ID`).
 
 ## Name and icons of an installation

@@ -18,11 +18,16 @@ All notable changes to Frostpact are listed here. The format follows
   calls as CSV.
 - A log of the requests to the AI (`ai_calls`), kept 13 months. Migration `0021` adds it and `ai_settings`, and keeps
   the spending of `ai_usage` per month and feature: back up the database first.
+- The forums and the media channels of Discord in the portal. An Admin links them in Portal channels like a text
+  channel, and their posts load in the background. Members find a forum in the Chat, read its posts as a list or a
+  gallery, filter them by tag, search them and answer where Discord lets them, with unread counts, mentions and their
+  pushes. Migration `0022` adds the table `forum_posts`: back up the database first.
 
 ### Changed
 
 - The portal loads the texts of a language other than English only when it needs them: a smaller first page.
 - Translations on Claude Sonnet 5.5 or Opus 5.5 ask Anthropic for its fallback model when the model refuses.
+- Portal channels lists the forum of the suggestions, switched off: its own page shows it in the portal.
 
 ## [0.1.0] - 2026-12-02
 
