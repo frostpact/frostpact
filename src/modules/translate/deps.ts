@@ -1,6 +1,7 @@
 import { ClaudeTranslator } from '../../adapters/claude.ts';
 import type { Translator } from '../../adapters/translation.ts';
 import type { AiLedger } from '../../core/ai/ledger.ts';
+import { TRANSLATE_EFFORTS } from '../../core/ai/models.ts';
 import type { AiFeatureSettings } from '../../core/ai/settings.ts';
 import type { AuditLog } from '../../core/audit.ts';
 import type { GuildGateway } from '../../core/gateway/types.ts';
@@ -53,6 +54,7 @@ export function createTranslateDeps(ctx: ModuleContext): TranslateDeps {
   ctx.ai.settings.register('translate', {
     model: config.translateModel,
     effort: config.translateEffort,
+    efforts: TRANSLATE_EFFORTS,
     monthlyBudgetUsd: config.translateMonthlyBudgetUsd,
     userLimitPerHour: config.translateUserLimitPerHour,
     typicalTokens: TRANSLATE_TYPICAL_TOKENS,

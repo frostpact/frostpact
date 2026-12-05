@@ -1,6 +1,6 @@
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import { monthOf } from '../../../core/ai/ledger.ts';
-import { AI_MODELS, isEffort, type AiModel } from '../../../core/ai/models.ts';
+import { AI_MODELS, EFFORTS, isEffort, type AiModel } from '../../../core/ai/models.ts';
 import type { AiFeature, AiSettings, SavedAiSettings } from '../../../core/ai/settings.ts';
 import type { Db } from '../../../core/db/client.ts';
 import { aiCalls, aiUsage } from '../../../core/db/schema.ts';
@@ -91,11 +91,13 @@ export class AiSettingsReader {
   ): AiFeatureSettingsView {
     const env = this.settings.defaultsOf(feature);
     const value = this.settings.resolve(feature, row);
+    const allowed = AI_MODELS.flatMap((m) => this.settings.effortsOf(feature, m));
     const month = calls.find((c) => c.feature === feature);
     const count = month?.answered ?? 0;
     return {
       feature,
       model: { value: value.model, env: env.model, saved: row?.model ?? null },
+      efforts: EFFORTS.filter((e) => allowed.includes(e)),
       effort: {
         value: value.effort,
         env: env.effort,

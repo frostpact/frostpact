@@ -574,6 +574,8 @@ export interface AiFeatureSettingsView {
   feature: AiFeature;
   model: AiSettingValue<string>;
   effort: AiSettingValue<AiEffort>;
+  /** The efforts the feature accepts; the panel offers the ones the model has too. */
+  efforts: AiEffort[];
   monthlyBudgetUsd: AiSettingValue<number>;
   userLimitPerHour: AiSettingValue<number>;
   /** The tokens of a typical request: the estimate from the prices. */
