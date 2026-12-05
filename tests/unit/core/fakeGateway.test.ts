@@ -450,6 +450,50 @@ describe('the forums of the fake server', () => {
     return { gw, forumId, a, b, c };
   }
 
+  it('lets the webhook of a forum create a post, as Discord: tags of the forum, none moderated, one when required', async () => {
+    const { gw, forumId } = await forumWithPosts();
+    const [events, staff] = await gw.setForumTags(forumId, [
+      { name: 'Events', moderated: false },
+      { name: 'Staff', moderated: true },
+    ]);
+    const hook = await gw.createWebhook(forumId, 'Test portal', null);
+    const base = {
+      content: 'Rally at 20:00',
+      username: 'Sasha · portal',
+      files: [],
+      allowedMentions: { parse: [] },
+    };
+    const sent = await gw.executeWebhook(hook, {
+      ...base,
+      post: { title: 'Bear Trap', tagIds: [events?.id ?? ''] },
+    });
+    expect(sent.id).toBe(sent.channelId);
+    expect(await gw.getPost(sent.id)).toMatchObject({
+      forumId,
+      title: 'Bear Trap',
+      ownerId: hook.id,
+      tagIds: [events?.id],
+      archived: false,
+    });
+    expect((await gw.chatMessage(sent.id, sent.id))?.content).toBe('Rally at 20:00');
+    await expect(
+      gw.executeWebhook(hook, { ...base, post: { title: 'X', tagIds: [staff?.id ?? ''] } }),
+    ).rejects.toMatchObject({ code: 50035 });
+    await expect(
+      gw.executeWebhook(hook, { ...base, post: { title: 'X', tagIds: ['999'] } }),
+    ).rejects.toMatchObject({
+      code: 50035,
+    });
+    gw.forumSettings.set(forumId, { requireTag: true });
+    await expect(
+      gw.executeWebhook(hook, { ...base, post: { title: 'X', tagIds: [] } }),
+    ).rejects.toMatchObject({
+      code: 40067,
+    });
+    // Without a post and without a thread, a webhook of a forum still writes nowhere.
+    await expect(gw.executeWebhook(hook, base)).rejects.toMatchObject({ code: 220001 });
+  });
+
   it('makes the post of a user, whose first message has the id of the post', async () => {
     const { gw, forumId, a } = await forumWithPosts();
     expect(await gw.getPost(a)).toEqual({

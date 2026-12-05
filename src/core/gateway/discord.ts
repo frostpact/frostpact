@@ -750,6 +750,10 @@ export class DiscordGuildGateway implements GuildGateway {
         allowedMentions: payload.allowedMentions,
         files: payload.files.map((f) => new AttachmentBuilder(Buffer.from(f.data), { name: f.name })),
         ...(ref.threadId === undefined ? {} : { threadId: ref.threadId }),
+        // A title is a name like any other: a token typed by hand reaches Discord masked.
+        ...(payload.post === undefined
+          ? {}
+          : { threadName: neutralizeIdentityTokens(payload.post.title), appliedTags: payload.post.tagIds }),
       });
       return chatMessageFromApi(raw);
     } catch (err) {

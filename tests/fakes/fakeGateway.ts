@@ -628,6 +628,13 @@ export class FakeGateway implements GuildGateway {
       throw new Error('simulated webhook failure');
     }
     const hookChannel = this.mustWebhook(hook);
+    if (
+      hook.threadId === undefined &&
+      payload.post !== undefined &&
+      this.channels.get(hookChannel)?.type === 'forum'
+    ) {
+      return this.webhookPost(hook, hookChannel, payload, payload.post);
+    }
     // Discord: a webhook of a forum writes only into a post (220001, "Webhooks posted to forum channels must have a thread_id").
     if (hook.threadId === undefined && this.channels.get(hookChannel)?.type === 'forum') {
       throw new DiscordAPIError(
@@ -879,6 +886,58 @@ export class FakeGateway implements GuildGateway {
       );
     }
     return post;
+  }
+
+  /**
+   * A post a webhook makes in a forum (thread_name), as Discord: its first message has the id of the post, the owner is
+   * the webhook. Refused: a tag the forum does not have or a moderated one (a webhook does not manage threads), more than
+   * 5 tags, no tag in a forum that requires one.
+   */
+  private webhookPost(
+    hook: WebhookRef,
+    forumId: string,
+    payload: WebhookPayload,
+    post: { title: string; tagIds: string[] },
+  ): DiscordChatMessage {
+    const forum = this.mustForum(forumId);
+    const tags = new Map((forum.tags ?? []).map((t) => [t.id, t]));
+    const refuse = (code: number, message: string) =>
+      new DiscordAPIError({ code, message }, code, 400, 'POST', 'webhook', {});
+    if (post.tagIds.length > 5 || post.tagIds.some((id) => tags.get(id)?.moderated !== false)) {
+      throw refuse(50035, 'Invalid Form Body');
+    }
+    if (post.tagIds.length === 0 && this.forumSettings.get(forumId)?.requireTag === true) {
+      throw refuse(40067, 'A tag is required to create a forum post in this channel');
+    }
+    const id = this.nextMessageId();
+    const at = this.now();
+    this.posts.set(id, {
+      id,
+      forumId,
+      name: neutralizeIdentityTokens(post.title),
+      tagIds: [...post.tagIds],
+      locked: false,
+      archived: false,
+      pinned: false,
+      ownerId: hook.id,
+      createdAt: at,
+      archivedAt: null,
+    });
+    this.messages.set(id, {
+      channelId: id,
+      payload: { content: payload.content, allowedMentions: payload.allowedMentions },
+      authorId: hook.id,
+      at,
+      attachments: payload.files.map((f) => f.name),
+      webhookId: hook.id,
+      username: payload.username,
+    });
+    if (payload.files.length > 0)
+      this.webhookFiles.set(
+        id,
+        payload.files.map((f) => ({ ...f })),
+      );
+    return this.chatOf(id);
   }
 
   /** The post of a webhook of a forum, as Discord does: a locked one refuses, an archived one opens again (`thread_id`). */
