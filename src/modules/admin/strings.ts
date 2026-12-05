@@ -57,7 +57,7 @@ export const adminStrings = {
   aiFeatureOff: 'This AI feature is turned off.',
   aiModel: 'Choose a model of the list.',
   aiEffort: 'Choose an effort of the list.',
-  aiBudget: 'Use an amount above 0 and up to 1000.',
+  aiBudget: 'Use an amount from 0.01 to 1000, in whole cents.',
   aiLimit: 'Use a whole number from 1 to 1000.',
   notADay: 'Use a day as YYYY-MM-DD.',
   aiRangeOrder: 'The first day must not be after the last.',

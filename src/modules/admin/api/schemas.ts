@@ -205,7 +205,12 @@ export const aiSettingsBody = z
     feature: z.enum(AI_FEATURES),
     model: z.enum(AI_MODEL_IDS, s.aiModel).nullable(),
     effort: z.enum(EFFORTS, s.aiEffort).nullable(),
-    monthlyBudgetUsd: z.number(s.aiBudget).positive(s.aiBudget).max(1000, s.aiBudget).nullable(),
+    monthlyBudgetUsd: z
+      .number(s.aiBudget)
+      .min(0.01, s.aiBudget)
+      .max(1000, s.aiBudget)
+      .multipleOf(0.01, s.aiBudget)
+      .nullable(),
     userLimitPerHour: z.number(s.aiLimit).int(s.aiLimit).min(1, s.aiLimit).max(1000, s.aiLimit).nullable(),
   })
   .strict() satisfies z.ZodType<AiSettingsBody>;

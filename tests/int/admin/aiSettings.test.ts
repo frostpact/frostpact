@@ -150,7 +150,7 @@ describe('the AI settings of the panel', () => {
     expect(bad.status).toBe(400);
     expect((await errorOf(bad)).fields).toEqual({
       model: 'Choose a model of the list.',
-      monthlyBudgetUsd: 'Use an amount above 0 and up to 1000.',
+      monthlyBudgetUsd: 'Use an amount from 0.01 to 1000, in whole cents.',
       userLimitPerHour: 'Use a whole number from 1 to 1000.',
     });
     expect((await e.send('PUT', PATH, root, { ...body(), extra: 1 })).status).toBe(400);
@@ -161,6 +161,22 @@ describe('the AI settings of the panel', () => {
     expect((await e.get(PATH, vik)).status).toBe(403);
     expect((await e.send('PUT', PATH, vik, body({ model: 'claude-opus-5-5' }))).status).toBe(403);
     expect(await db.select().from(auditLog)).toEqual([]);
+  });
+
+  it('takes a budget in whole cents from 0.01 and refuses what the database would round to nothing', async () => {
+    const e = await adminEnv(db);
+    const root = await e.signIn('root');
+    for (const monthlyBudgetUsd of [0.0000001, 0.001, 0.005, 12.345, 1000.01, -1]) {
+      const res = await e.send('PUT', PATH, root, body({ monthlyBudgetUsd }));
+      expect(res.status, String(monthlyBudgetUsd)).toBe(400);
+      expect((await errorOf(res)).fields).toEqual({
+        monthlyBudgetUsd: 'Use an amount from 0.01 to 1000, in whole cents.',
+      });
+    }
+    for (const monthlyBudgetUsd of [0.01, 0.07, 19.99, 35.5, 1000]) {
+      const res = await e.send('PUT', PATH, root, body({ monthlyBudgetUsd }));
+      expect(res.status, String(monthlyBudgetUsd)).toBe(200);
+    }
   });
 
   it('answers 404 while no AI feature is on', async () => {
