@@ -123,7 +123,7 @@ All of them come from `src/core/config.ts`. "Required with" names the module tha
 | `TRANSLATE_MONTHLY_BUDGET_USD` | no | `20` | The spending on translations allowed in a calendar month (UTC), in US dollars, up to 1000. The starting value: Settings → AI in the panel can change it. |
 | `TRANSLATE_USER_LIMIT_PER_HOUR` | no | `30` | The calls to the model one user can cause in an hour, 1 to 1000. The starting value: Settings → AI in the panel can change it. |
 | `TRANSLATE_MODEL` | no | `claude-haiku-5-5` | The model of the translations: `claude-haiku-5-5`, `claude-sonnet-5-5` or `claude-opus-5-5`. The starting value: Settings → AI in the panel can change it. |
-| `TRANSLATE_EFFORT` | no | `low` | How much the model thinks on a translation: `low`, `medium`, `high`, `xhigh` or `max`. The starting value: Settings → AI in the panel can change it. |
+| `TRANSLATE_EFFORT` | no | `low` | How much the model thinks on a translation: `low`, `medium` or `high` (`xhigh` and `max` take too long for the 30-second limit of a request). The starting value: Settings → AI in the panel can change it. |
 | `TRANSLATE_PUBLIC_TTL_MIN` | no | `10` | The minutes a public translation (a flag reaction) stays before the bot deletes it, 1 to 60. |
 | `KOFI_VERIFICATION_TOKEN` | with `donations` | | The verification token of the Ko-fi webhooks (secret). |
 | `HTTP_PORT` | no | `8080` | The port of the webhook listener (Ko-fi). |
@@ -233,7 +233,7 @@ Create an API key in the Anthropic Console, preferably in a workspace of its own
 `ANTHROPIC_API_KEY`. The bot keeps its own budget too: `TRANSLATE_MONTHLY_BUDGET_USD` per calendar month (UTC), with a
 note in `#bot-log` at 80% and when the budget is spent; translations stop until the first day of the next month. The flags
 and the glossary of the game are in `config/translate.yaml`.
-The Admins can change the model, the effort, the monthly budget and the hourly limit in the panel, Settings → AI: a value saved there wins over the variable, and the bot reads it within 30 seconds. Sonnet 5.5 and Opus 5.5 cost more than Haiku 5.5 (the page shows the prices and an estimate of a request). AI usage shows what the translations cost; every request stays 13 months in the log `ai_calls`.
+The Admins can change the model, the effort, the monthly budget and the hourly limit in the panel, Settings → AI: a value saved there wins over the variable, and the bot reads it within 30 seconds. The effort of a translation is `low`, `medium` or `high`: with `xhigh` a long message nears the 30-second limit of a request, and with `max` it fails. Sonnet 5.5 and Opus 5.5 cost more than Haiku 5.5 (the page shows the prices and an estimate of a request). AI usage shows what the translations cost; every request stays 13 months in the log `ai_calls`.
 
 ### Ko-fi (`donations`)
 

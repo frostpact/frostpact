@@ -17,6 +17,7 @@ import { fmtDateTime } from '@shared/lib/format';
 import { EmptyState, Input, PageHeader, Select, Skeleton } from '@shared/ui';
 import {
   bodyOf,
+  effortsFor,
   estimate,
   formOf,
   isDirty,
@@ -127,7 +128,7 @@ function FeatureForm({
   const reset = (key: AiField) =>
     edit((f) =>
       key === 'model'
-        ? withModel(f, models, view.model.env, true)
+        ? withModel(f, models, view.model.env, true, view)
         : { ...f, [key]: { value: String(view[key].env), env: true } },
     );
   const submit = () => {
@@ -175,7 +176,7 @@ function FeatureForm({
           label="Model"
           value={form.model.value}
           error={fields.model}
-          onChange={(e) => edit((f) => withModel(f, models, e.target.value, false))}
+          onChange={(e) => edit((f) => withModel(f, models, e.target.value, false, view))}
           options={models.map((m) => ({
             value: m.id,
             label: `${m.name} · $${m.prices.input} in, $${m.prices.output} out per million tokens`,
@@ -190,7 +191,7 @@ function FeatureForm({
           error={fields.effort}
           hint="More effort: more thinking, better answers to hard requests, more cost and time."
           onChange={(e) => set('effort', e.target.value)}
-          options={(model?.efforts ?? []).map((e) => ({
+          options={effortsFor(view, model).map((e) => ({
             value: e,
             label: e === model?.defaultEffort ? `${e} (default of the model)` : e,
           }))}

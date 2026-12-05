@@ -3,6 +3,7 @@ import type { AiFeatureSettingsView, AiModelView } from '@api/admin';
 import { fmtUsd } from '@admin/lib/ai';
 import {
   bodyOf,
+  effortsFor,
   estimate,
   formOf,
   isDirty,
@@ -32,6 +33,7 @@ const view: AiFeatureSettingsView = {
   feature: 'translate',
   model: { value: 'claude-haiku-5-5', env: 'claude-haiku-5-5', saved: null },
   effort: { value: 'low', env: 'low', saved: null },
+  efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
   monthlyBudgetUsd: { value: 35.5, env: 20, saved: 35.5 },
   userLimitPerHour: { value: 30, env: 30, saved: null },
   typicalTokens: { input: 700, output: 300 },
@@ -71,6 +73,19 @@ describe('the form of Settings → AI', () => {
     expect(withModel(formOf(view), models, 'claude-sonnet-5-5', false).effort).toEqual({
       value: 'low',
       env: true,
+    });
+  });
+
+  it('offers only the efforts of the model that the feature accepts', () => {
+    const translate: AiFeatureSettingsView = { ...view, efforts: ['low', 'medium', 'high'] };
+    expect(effortsFor(translate, sonnet)).toEqual(['low', 'medium', 'high']);
+    expect(effortsFor(view, sonnet)).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+    expect(effortsFor(translate, { ...sonnet, efforts: ['medium', 'xhigh', 'max'] })).toEqual(['medium']);
+    // An effort outside the list of the feature does not stay: the default of the model, or the first allowed.
+    const high = { ...formOf(view), effort: { value: 'max', env: false } };
+    expect(withModel(high, models, 'claude-sonnet-5-5', false, translate).effort).toEqual({
+      value: 'high',
+      env: false,
     });
   });
 
