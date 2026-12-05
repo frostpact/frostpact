@@ -494,14 +494,14 @@ export class ChannelLinks {
       const failed = this.historyFailedAt.get(threadId);
       if (failed !== undefined && now - failed < HISTORY_RETRY_MS) return false;
       try {
-        await this.inbox.load(threadId, () => this.deps.gateway().latestMessages(threadId, 100));
+        // In the queue of the post, which marks it loaded: a live message that came first already brought it.
+        await this.inbox.loadHistory(threadId);
       } catch (err) {
         this.historyFailedAt.set(threadId, now);
         this.deps.logger.warn({ err, threadId }, 'portal forums: could not load the messages of a post');
         return false;
       }
       this.historyFailedAt.delete(threadId);
-      await this.repo.forumPosts.setHistoryLoaded(threadId);
       return true;
     });
   }

@@ -89,8 +89,32 @@ export class BridgeInbox {
     return this.enqueue(m.channelId, async () => {
       // A post the start-up catch-up left alone (archived): what it got while the bot was off comes before this one.
       await this.recoverSkipped(m.channelId);
+      // A post without its history (archived at its link, or its load failed): the history comes before this one too.
+      const place = this.deps.linked.place(m.channelId);
+      if (place !== null && isForumPost(place)) await this.fillHistory(m.channelId, m.id);
       return this.save(m, opts);
     });
+  }
+
+  /**
+   * The newest 100 messages of a post of a linked forum that has its first one only (archived at its link, or a load that
+   * failed), saved inside the queue of the post: what comes after them waits, so the order of the conversation (the
+   * order of the ids) is the order of Discord. `before`: the live message saved next, with its own event; only what is
+   * older is saved here. Nothing for a post with its history. A failure leaves the post as it was and fails the caller.
+   */
+  private async fillHistory(channelId: string, before?: string): Promise<void> {
+    const post = await this.deps.repo.forumPosts.get(channelId);
+    if (post === null || post.historyLoaded) return;
+    for (const m of await this.deps.gateway().latestMessages(channelId, 100)) {
+      if (before !== undefined && BigInt(m.id) >= BigInt(before)) continue;
+      await this.save({ ...m, channelId }, { catchUp: true });
+    }
+    await this.deps.repo.forumPosts.setHistoryLoaded(channelId);
+  }
+
+  /** The history of a post (see fillHistory) in its queue: when its page is opened, or when it comes back. */
+  loadHistory(channelId: string): Promise<void> {
+    return this.enqueue(channelId, () => this.fillHistory(channelId));
   }
 
   /**
