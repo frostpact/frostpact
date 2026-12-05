@@ -29,7 +29,7 @@ manage the members. This file says what is in place today, what is missing and h
   until the person chooses one; the choice is saved in the browser.
 - The neutral text colours (`ink`, `ink-muted`, `ink-faint`) keep a contrast of at least 4.5:1 on the surfaces of
   their theme, in both themes.
-- The charts of the panel (AI usage) have a legend with the names of their series, a table with the same numbers behind Show data, and colours checked for the common colour vision deficiencies on the surfaces of both themes. The budget meter says its level in words and with an icon, not only in colour.
+- The charts of the panel (AI usage) have a legend with the names of their series, a table with the same numbers behind Show data, and colours checked for the common colour vision deficiencies on the surfaces of both themes. The budget meter says its level in words, and with an icon too when it nears or reaches the budget, not only in colour.
 - With the reduced motion setting of the system, the animations and transitions of the panel and of the portal stop;
   spinners and loading placeholders stay on screen, still.
 - The bars fixed at the top and at the bottom of the screen set the scroll padding of the page to their height, so
