@@ -283,7 +283,8 @@ Threads answers, Manage Threads moderates. The bot creates a post with the webho
 person, the avatar of the webhook) and applies the moderated tags itself. The bot needs Manage Threads in a linked forum to apply the moderated tags, to open a
 closed post before a reply, and for the moderation done from the portal (pin, lock, close, edit, delete). The link does
 not check it, and without it Discord refuses those actions ("Discord refused this change." in the portal). The portal
-counts the slow mode of the forum and of its posts, as Discord does for people; people with Manage Messages or Manage
+applies the slow mode of the forum between two posts of a person, and the default slow mode of its posts (the forum's
+setting for new posts); it does not read a slow mode changed on a single post. People with Manage Messages or Manage
 Channels are not slowed by it.
 
 ## 10. Backups and restore

@@ -23,7 +23,7 @@ In its PostgreSQL database:
 
 A post made from the portal is written on Discord with the webhook of the forum, under the name of the person; the
 portal keeps that the person made it. The portal keeps which posts and forums a person follows, until they stop, the
-forum is unlinked, or "Delete my data" (which also forgets which posts the person made).
+post or forum is deleted or unlinked, or "Delete my data" (which also forgets which posts the person made).
 
 On disk, in the media volume: images sent from the portal, until they reach Discord (an unused one goes after an hour),
 and a cache of Discord attachments and emojis, capped by `PORTAL_MEDIA_CACHE_MB`.
