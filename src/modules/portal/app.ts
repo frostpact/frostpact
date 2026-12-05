@@ -25,6 +25,7 @@ import { ChatNames } from './chat/names.ts';
 import { PeoplePicks } from './people.ts';
 import { ChatReader } from './chat/reader.ts';
 import { ChatStream } from './chat/stream.ts';
+import { PostWriter } from './chat/postWriter.ts';
 import { ChatWriter } from './chat/writer.ts';
 import { PortalAuth } from './auth/portalAuth.ts';
 import { portalSession, requireUnlessPublic, type PortalEnv } from './auth/session.ts';
@@ -129,13 +130,15 @@ export function createPortalApp(deps: PortalDeps): {
       now: deps.now,
     });
     const reader = new ChatReader({ bridge: deps.chat, names, now: deps.now });
+    const writer = new ChatWriter({ deps, bridge: deps.chat, names });
     chat = {
       bridge: deps.chat,
       names,
       reader,
       forums: new ForumReader({ bridge: deps.chat, names, reader, now: deps.now }),
       stream: new ChatStream({ reader, bridge: deps.chat, logger: deps.logger }),
-      writer: new ChatWriter({ deps, bridge: deps.chat, names }),
+      writer,
+      posts: new PostWriter({ deps, bridge: deps.chat, writer }),
     };
   }
   const hub = new SseHub({ live: deps.live, logger: deps.logger, groupsOf: portalGroups, ...deps.sse });

@@ -18,6 +18,8 @@ export function portalErrorText(err: unknown, t: Translate): string {
       return t('error.linkExpired');
     case 'rate_limited':
       return t('error.rateLimited');
+    case 'slowmode':
+      return t('forums.slowmode', { seconds: Number(err.params?.seconds ?? 0) });
     case 'forbidden':
       return t('error.forbidden');
     case 'network':

@@ -1,10 +1,12 @@
 import { ERROR_KEYS } from '../../../core/errorKeys.ts';
 import { UserFacingError } from '../../../core/errors.ts';
 import { mention, type IdentityId } from '../../../core/identity/types.ts';
+import { forumAbilities } from '../../../core/discordPermissions.ts';
 import { ApiError } from '../../../core/web/errors.ts';
 import { RateLimiter } from '../../../core/web/security.ts';
 import { viewerOf, type PortalPlace, type Viewer } from '../../bridge/access.ts';
 import { DiscordUnavailableError } from '../../bridge/errors.ts';
+import { isForumPost } from '../../bridge/kinds.ts';
 import {
   MAX_REPLY_TEXT,
   MAX_TEXT,
@@ -13,7 +15,7 @@ import {
   replyPrefix,
   webhookUsername,
 } from '../../bridge/payload.ts';
-import { NotApprovedError, type BridgeMessageRow } from '../../bridge/repo.ts';
+import { NotApprovedError, type BridgeMessageRow, type PortalChannelRow } from '../../bridge/repo.ts';
 import type { BridgeServices } from '../../bridge/services.ts';
 import { bridgeStrings } from '../../bridge/strings.ts';
 import type { PortalAuthor, SendMessageBody } from '../api/types.ts';
@@ -24,6 +26,7 @@ import { portalStrings } from '../strings.ts';
 import { keptMentions, resolveMentions, type MentionContext } from './mentions.ts';
 import type { ChatNames } from './names.ts';
 import { rowIdOf } from './ids.ts';
+import { slowmodeError, slowmodeWait } from './slowmode.ts';
 
 export interface WriterDeps {
   deps: PortalDeps;
@@ -62,6 +65,29 @@ export class ChatWriter {
     this.perPerson = new RateLimiter(d.deps.messagesPerTenSeconds ?? 5, 10_000, () => d.deps.now().getTime());
   }
 
+  /**
+   * The slow mode of the posts of a forum, as on Discord: from the last message of the person in the post. Who manages
+   * messages or the channel, and an Administrator, are not slowed. Only a new message: Retry sends one already counted.
+   */
+  private async replySlowmode(
+    viewer: Viewer,
+    post: PortalChannelRow & { parentId: string },
+    now: Date,
+  ): Promise<void> {
+    const { bridge, deps } = this.d;
+    const seconds = deps.gateway().forumInfo(post.parentId)?.replySlowmode ?? 0;
+    if (seconds <= 0 || viewer.administrator) return;
+    const view = await deps.gateway().permissionView();
+    const forum = view.channels.get(post.parentId);
+    if (forum && forumAbilities(bridge.access.permissions(view, viewer, forum)).slowmodeExempt) return;
+    const wait = slowmodeWait(
+      await bridge.repo.lastMessageAt(post.channelId, viewer.identityId),
+      seconds,
+      now,
+    );
+    if (wait > 0) throw slowmodeError(wait);
+  }
+
   /** A channel the person sees and may write in now: the permission of Discord, the silence, the timeout. */
   private async writable(viewer: Viewer, channelId: string): Promise<PortalPlace> {
     const place = await this.d.bridge.access.inChannel(viewer, channelId);
@@ -70,7 +96,8 @@ export class ChatWriter {
     return place;
   }
 
-  private async mentionContext(channelId: string): Promise<MentionContext> {
+  /** Also for the posts of a forum (PostWriter): the forum is the place of the mentions of a new post. */
+  async mentionContext(channelId: string): Promise<MentionContext> {
     const { deps, bridge, names } = this.d;
     return {
       view: await deps.gateway().permissionView(),
@@ -84,7 +111,7 @@ export class ChatWriter {
   }
 
   /** What Discord shows as the name of the author: the server name, else the nickname of the main account. */
-  private async authorName(who: PortalPerson): Promise<string> {
+  async authorName(who: PortalPerson): Promise<string> {
     if (who.info) return who.info.displayName;
     return (await this.d.deps.members.mainAccount(who.person.id))?.nickname ?? portalStrings.portalMember;
   }
@@ -156,6 +183,7 @@ export class ChatWriter {
       body.replyToId === undefined ? null : await this.replyTarget(channelId, rowIdOf(body.replyToId));
     this.checkLength(content, reply ? MAX_REPLY_TEXT : MAX_TEXT);
     const now = deps.now();
+    if (isForumPost(place.link)) await this.replySlowmode(viewer, place.link, now);
     await bridge.uploads.check(viewer.identityId, uploadIds, now);
     this.take(viewer);
     const resolved = await resolveMentions(content, await this.mentionContext(channelId));

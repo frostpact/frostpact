@@ -70,7 +70,14 @@ export function mountChannelStateRoutes(app: Hono<PortalEnv>, s: PortalServices)
       const { who } = requireApproved(c);
       const chat = requireChat(s);
       const channelId = c.req.valid('param').id;
-      if (!(await chat.bridge.access.inChannel(viewerOf(who), channelId))) throw forbidden();
+      const viewer = viewerOf(who);
+      // A place, or a forum: the people a new post of the forum can mention.
+      if (
+        !(await chat.bridge.access.inChannel(viewer, channelId)) &&
+        !(await chat.bridge.access.inForum(viewer, channelId))
+      ) {
+        throw forbidden();
+      }
       const q = fold(c.req.valid('query').q.trim());
       const [view, people, refs] = await Promise.all([
         deps.gateway().permissionView(),

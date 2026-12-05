@@ -1,4 +1,4 @@
-import { and, arrayOverlaps, asc, desc, eq, getTableColumns, inArray, or, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, asc, desc, eq, getTableColumns, inArray, max, or, sql } from 'drizzle-orm';
 import type { Db } from '../../core/db/client.ts';
 import { bridgeMessages, forumPosts, portalChannels } from '../../core/db/schema.ts';
 import { fold } from '../../core/fold.ts';
@@ -58,6 +58,16 @@ export class ForumPostRepo {
    * forum is locked (shared) until the commit, so an unlink in flight (deleteForum) either waits and takes the post too,
    * or went first and leaves nothing to link. False: the post is already in the portal, or its forum is not.
    */
+
+  /** When the person last made a post in this forum, from the portal or on Discord (the slow mode); null: never. */
+  async lastPostAt(forumId: string, identityId: IdentityId): Promise<Date | null> {
+    const [row] = await this.db
+      .select({ at: max(forumPosts.createdAt) })
+      .from(forumPosts)
+      .where(and(eq(forumPosts.forumId, forumId), eq(forumPosts.ownerIdentityId, identityId)));
+    return row?.at ?? null;
+  }
+
   async insert(place: Omit<PortalChannelRow, 'lastMessageId'>, post: NewForumPost): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [forum] = await tx

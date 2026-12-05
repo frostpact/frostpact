@@ -432,4 +432,10 @@ export const tr = {
   'forums.unmute': 'Forumun sesini aç',
   'forums.postLocked': 'Bu gönderi kilitli.',
   'forums.historyFailed': 'Eski mesajlar yüklenemedi.',
+  'forums.tagRequired': 'En az bir etiket seç.',
+  'forums.tagUnknown': 'Bu etiketlerden biri burada kullanılamaz.',
+  'forums.notCreated': 'Gönderi oluşturulamadı. Tekrar dene.',
+  'forums.pinFailed': 'Diğer gönderinin sabitlemesi kaldırıldı ama bu gönderi sabitlenemedi. Tekrar dene.',
+  'forums.refused': 'Discord bu değişikliği reddetti.',
+  'forums.slowmode': 'Yavaş mod açık: {seconds} sn bekle.',
 } satisfies Catalog;

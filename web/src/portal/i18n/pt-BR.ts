@@ -468,4 +468,10 @@ export const ptBR = {
   'forums.unmute': 'Reativar fórum',
   'forums.postLocked': 'Esta publicação está bloqueada.',
   'forums.historyFailed': 'Não foi possível carregar as mensagens anteriores.',
+  'forums.tagRequired': 'Escolha pelo menos uma tag.',
+  'forums.tagUnknown': 'Uma dessas tags não pode ser usada aqui.',
+  'forums.notCreated': 'Não foi possível criar a publicação. Tente de novo.',
+  'forums.pinFailed': 'A outra publicação não está mais fixada, mas esta não pôde ser fixada. Tente de novo.',
+  'forums.refused': 'O Discord recusou esta alteração.',
+  'forums.slowmode': 'O modo lento está ativado: espere {seconds} s.',
 } satisfies Catalog;

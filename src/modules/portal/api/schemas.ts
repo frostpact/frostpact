@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { LINK_CODE_SHAPE } from '../../../core/web/loginLinks.ts';
 import { fold } from '../chat/fold.ts';
 import { MAX_RSVP_OPTIONS } from '../../events/presets.ts';
+import { MAX_POST_TAGS, MAX_POST_TEXT, MAX_POST_TITLE } from '../../bridge/payload.ts';
 import { MAX_IMAGES } from '../../bridge/uploads.ts';
 import { membersStrings } from '../../members/strings.ts';
 import type { PortalChoice, PortalLanguage } from './types.ts';
@@ -109,6 +110,15 @@ export const sendBody = z
   .object({
     content: z.string().max(BODY_MAX),
     replyToId: rowId.optional(),
+    uploadIds: z.array(z.string().uuid()).max(MAX_IMAGES).optional(),
+  })
+  .strict();
+/** A new post; the length of the text in characters is checked by the writer (a 422 with the limit). */
+export const createPostBody = z
+  .object({
+    title: z.string().trim().min(1).max(MAX_POST_TITLE),
+    tags: z.array(snowflake).max(MAX_POST_TAGS),
+    content: z.string().max(MAX_POST_TEXT * 2),
     uploadIds: z.array(z.string().uuid()).max(MAX_IMAGES).optional(),
   })
   .strict();

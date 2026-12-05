@@ -2,6 +2,10 @@ import type { MessageMentionOptions } from 'discord.js';
 import { everywhere, UUID } from '../../core/gateway/userIds.ts';
 
 export const MAX_TEXT = 2000;
+/** A post of a forum made from the portal: its title (Discord's limit), its text (split into messages), its tags. */
+export const MAX_POST_TITLE = 100;
+export const MAX_POST_TEXT = 10_000;
+export const MAX_POST_TAGS = 5;
 /** The reply line takes at most MAX_PREFIX, so a reply stays within the 2000 characters of Discord. */
 export const MAX_REPLY_TEXT = 1700;
 export const MAX_PREFIX = 300;

@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator';
 import type { Hono, MiddlewareHandler } from 'hono';
 import { invalidHook } from '../../../core/web/errors.ts';
 import { viewerOf } from '../../bridge/access.ts';
-import { forumParam, forumPostParam, forumPostsQuery } from '../api/schemas.ts';
+import { createPostBody, forumParam, forumPostParam, forumPostsQuery } from '../api/schemas.ts';
 import { requireApproved, type PortalEnv } from '../auth/session.ts';
 import { requireChat, type PortalServices } from './services.ts';
 
@@ -35,6 +35,19 @@ export function mountForumRoutes(app: Hono<PortalEnv>, s: PortalServices): void 
           ...(q.cursor === undefined ? {} : { cursor: q.cursor }),
           limit: q.limit,
         }),
+      );
+    },
+  );
+
+  app.post(
+    '/api/portal/forums/:id/posts',
+    zValidator('param', forumParam, invalidHook),
+    zValidator('json', createPostBody, invalidHook),
+    async (c) => {
+      const { who } = requireApproved(c);
+      return c.json(
+        await requireChat(s).posts.create(who, c.req.valid('param').id, c.req.valid('json')),
+        201,
       );
     },
   );

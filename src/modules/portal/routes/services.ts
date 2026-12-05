@@ -6,6 +6,7 @@ import type { ChatNames } from '../chat/names.ts';
 import type { ForumReader } from '../chat/forumReader.ts';
 import type { ChatReader } from '../chat/reader.ts';
 import type { ChatStream } from '../chat/stream.ts';
+import type { PostWriter } from '../chat/postWriter.ts';
 import type { ChatWriter } from '../chat/writer.ts';
 import { portalStrings } from '../strings.ts';
 import type { PortalAuth } from '../auth/portalAuth.ts';
@@ -27,6 +28,8 @@ export interface ChatServices {
   /** The forums an Admin linked. */
   forums: ForumReader;
   writer: ChatWriter;
+  /** Posts of the linked forums. */
+  posts: PostWriter;
   stream: ChatStream;
 }
 

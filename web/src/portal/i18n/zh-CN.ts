@@ -420,4 +420,10 @@ export const zhCN = {
   'forums.unmute': '取消论坛静音',
   'forums.postLocked': '此帖子已锁定。',
   'forums.historyFailed': '无法加载较早的消息。',
+  'forums.tagRequired': '请至少选择一个标签。',
+  'forums.tagUnknown': '其中一个标签不能在这里使用。',
+  'forums.notCreated': '无法创建帖子，请重试。',
+  'forums.pinFailed': '另一个帖子已取消置顶，但这个帖子未能置顶，请重试。',
+  'forums.refused': 'Discord 拒绝了此更改。',
+  'forums.slowmode': '慢速模式已开启：请等待 {seconds} 秒。',
 } satisfies Catalog;

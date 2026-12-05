@@ -65,6 +65,11 @@ export const ERROR_KEYS = {
   suggestionPostGone: 'suggestions.postGone',
   suggestionNotFound: 'suggestions.notFound',
   personGone: 'people.gone',
+  forumTagRequired: 'forums.tagRequired',
+  forumTagUnknown: 'forums.tagUnknown',
+  forumPostNotCreated: 'forums.notCreated',
+  forumPinFailed: 'forums.pinFailed',
+  forumRefused: 'forums.refused',
 } as const;
 
 export type ErrorKey = (typeof ERROR_KEYS)[keyof typeof ERROR_KEYS];

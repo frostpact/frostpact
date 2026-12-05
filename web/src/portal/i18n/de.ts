@@ -452,4 +452,11 @@ export const de = {
   'forums.unmute': 'Stummschaltung des Forums aufheben',
   'forums.postLocked': 'Dieser Beitrag ist gesperrt.',
   'forums.historyFailed': 'Ältere Nachrichten konnten nicht geladen werden.',
+  'forums.tagRequired': 'Wähle mindestens einen Tag.',
+  'forums.tagUnknown': 'Einer dieser Tags kann hier nicht verwendet werden.',
+  'forums.notCreated': 'Der Beitrag konnte nicht erstellt werden. Versuch es noch mal.',
+  'forums.pinFailed':
+    'Der andere Beitrag ist nicht mehr angeheftet, aber dieser konnte nicht angeheftet werden. Versuch es noch mal.',
+  'forums.refused': 'Discord hat diese Änderung abgelehnt.',
+  'forums.slowmode': 'Langsamer Modus ist an: warte {seconds} s.',
 } satisfies Catalog;

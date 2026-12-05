@@ -49,10 +49,14 @@ export function mountUploadRoutes(app: Hono<PortalEnv>, s: PortalServices): void
       if (!(file instanceof File) || typeof channelId !== 'string' || !/^\d{1,20}$/.test(channelId)) {
         throw new ApiError(400, 'invalid', webStrings.invalid);
       }
-      const place = await chat.bridge.access.inChannel(viewerOf(who), channelId);
-      if (!place?.can.attach) throw new ApiError(403, 'forbidden', portalStrings.forbidden);
+      const viewer = viewerOf(who);
+      // A place where the person sends images, or a forum where they make posts with images.
+      const place = await chat.bridge.access.inChannel(viewer, channelId);
+      const forum = place ? null : await chat.bridge.access.inForum(viewer, channelId);
+      if (!(place?.can.attach || forum?.forum.attach))
+        throw new ApiError(403, 'forbidden', portalStrings.forbidden);
       // Who cannot write now (silence, timeout) gets no upload that they could not send.
-      await assertCanWrite(s.deps.db, viewerOf(who), s.deps.now());
+      await assertCanWrite(s.deps.db, viewer, s.deps.now());
       const saved = await chat.bridge.uploads.save(who.person.id, new Uint8Array(await file.arrayBuffer()));
       const upload: PortalUpload = { id: saved.id, mime: saved.mime, size: saved.size };
       return c.json({ upload }, 201);

@@ -471,4 +471,10 @@ export const it = {
   'forums.unmute': 'Riattiva forum',
   'forums.postLocked': 'Questo post è bloccato.',
   'forums.historyFailed': 'Impossibile caricare i messaggi precedenti.',
+  'forums.tagRequired': 'Scegli almeno un tag.',
+  'forums.tagUnknown': 'Uno di questi tag non si può usare qui.',
+  'forums.notCreated': 'Non è stato possibile creare il post. Riprova.',
+  'forums.pinFailed': "L'altro post non è più fissato, ma questo non si è potuto fissare. Riprova.",
+  'forums.refused': 'Discord ha rifiutato questa modifica.',
+  'forums.slowmode': 'Modalità lenta attiva: aspetta {seconds} s.',
 } satisfies Catalog;

@@ -16,6 +16,12 @@ export const portalStrings = {
   moduleOff: 'This part of the bot is turned off.',
   forbidden: "You can't do this here.",
   slowDown: 'Slow down a little.',
+  tagRequired: 'Choose at least one tag.',
+  tagUnknown: "One of these tags can't be used here.",
+  postNotCreated: "Couldn't create the post. Try again.",
+  pinFailed: 'The other post was unpinned, but this one could not be pinned. Try again.',
+  forumRefused: 'Discord refused this change.',
+  slowmode: (seconds: number) => `Slow mode is on: wait ${seconds} s.`,
   silenced: (until: Date) =>
     `You can't write until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC.`,
   discordUnavailable: "Discord isn't answering. Try again in a minute.",
