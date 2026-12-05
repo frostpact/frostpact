@@ -90,6 +90,7 @@ export default function Composer({
   useEffect(() => {
     const el = area.current;
     if (!el) return;
+    // setProperty, not `el.style.height =`: the lint rule rejects writing to a ref returned by a hook.
     el.style.setProperty('height', 'auto');
     el.style.setProperty('height', `${Math.min(el.scrollHeight, MAX_HEIGHT_PX)}px`);
   }, [box.text, area]);

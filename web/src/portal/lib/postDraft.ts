@@ -49,6 +49,12 @@ export function choosableTags(forum: Pick<PortalForum, 'tags' | 'can'>): PortalF
   return forum.tags.filter((t) => !t.moderated || forum.can.moderate);
 }
 
+/** The tags of a draft the person may still choose: one deleted on Discord, or a moderated one after losing the role, goes. */
+export function validTags(forum: Pick<PortalForum, 'tags' | 'can'>, ids: readonly string[]): string[] {
+  const offered = new Set(choosableTags(forum).map((t) => t.id));
+  return ids.filter((id) => offered.has(id));
+}
+
 /** A text of more than one message needs the writing in the posts (Send Messages in Threads), as on Discord. */
 export function postTextLimit(forum: Pick<PortalForum, 'can'>): number {
   return forum.can.write ? MAX_POST_TEXT : MAX_MESSAGE;

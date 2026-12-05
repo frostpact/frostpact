@@ -9,6 +9,7 @@ import {
   postTextLimit,
   readPostDraft,
   savePostDraft,
+  validTags,
 } from '@portal/lib/postDraft';
 
 const forum = (over: Partial<PortalForum> = {}): PortalForum => ({
@@ -75,6 +76,12 @@ describe('what a new post may have', () => {
       'Events',
       'Staff',
     ]);
+  });
+
+  it('keeps of a draft only the tags the person may still choose', () => {
+    // 99 is gone from the forum; 33 is moderated and the person does not moderate.
+    expect(validTags(forum(), ['31', '99', '33'])).toEqual(['31']);
+    expect(validTags(forum({ can: { ...forum().can, moderate: true } }), ['33', '31'])).toEqual(['33', '31']);
   });
 
   it('takes 10,000 characters where the person writes in posts, else one message', () => {
