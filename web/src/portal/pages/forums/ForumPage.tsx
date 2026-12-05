@@ -126,7 +126,10 @@ function ForumBody({ forum }: { forum: PortalForum }) {
           type="button"
           aria-label={t('forums.notifications')}
           className="grid h-12 w-12 shrink-0 place-items-center text-ink"
-          onClick={() => setSheet('notifications')}
+          onClick={() => {
+            setError(null);
+            setSheet('notifications');
+          }}
         >
           {forum.muted ? <BellOff size={20} aria-hidden="true" /> : <Bell size={20} aria-hidden="true" />}
         </button>
@@ -174,7 +177,14 @@ function ForumBody({ forum }: { forum: PortalForum }) {
               posts={items}
               view={view}
               now={now}
-              onActions={forum.can.moderate ? (p) => setSheet({ actions: p }) : undefined}
+              onActions={
+                forum.can.moderate
+                  ? (p) => {
+                      setError(null);
+                      setSheet({ actions: p });
+                    }
+                  : undefined
+              }
             />
           </div>
         )}

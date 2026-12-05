@@ -5,7 +5,7 @@ import { useChangePost, useDeletePost, useSetFollowed } from '@portal/api/forumW
 import { useT } from '@portal/i18n';
 import { Alert } from '@portal/layout/Alert';
 import { portalErrorText } from '@portal/lib/errors';
-import { POST_ACTION_LABEL, postActions, tagIdsOf, type PostAction } from '@portal/lib/forums';
+import { POST_ACTION_LABEL, postActions, reportRefusal, tagIdsOf, type PostAction } from '@portal/lib/forums';
 import { MAX_POST_TITLE, choosableTags } from '@portal/lib/postDraft';
 import { plainText } from '@portal/lib/tickets';
 import Button from '@shared/ui/Button';
@@ -39,7 +39,8 @@ export function PostMenu({
   const change = useChangePost(forum.id, post.id);
   const follow = useSetFollowed(post.id, forum.id);
   const mute = useSetMuted(post.id);
-  const fail = (err: unknown) => onError(portalErrorText(err, t));
+  const report = (promise: Promise<unknown>) =>
+    reportRefusal(promise, (err) => onError(portalErrorText(err, t)));
   if (step === 'edit')
     return <EditPostSheet forum={forum} post={post} moderate={can.moderate} onClose={onClose} />;
   if (step === 'delete')
@@ -56,23 +57,22 @@ export function PostMenu({
   function run(action: PostAction) {
     if (action === 'edit' || action === 'delete') return setStep(action);
     onClose();
-    const done = { onError: fail };
     switch (action) {
       case 'follow':
       case 'unfollow':
-        return follow.mutate(action === 'follow', done);
+        return report(follow.mutateAsync(action === 'follow'));
       case 'mute':
       case 'unmute':
-        return mute.mutate(action === 'mute', done);
+        return report(mute.mutateAsync(action === 'mute'));
       case 'close':
       case 'reopen':
-        return change.mutate({ archived: action === 'close' }, done);
+        return report(change.mutateAsync({ archived: action === 'close' }));
       case 'pin':
       case 'unpin':
-        return change.mutate({ pinned: action === 'pin' }, done);
+        return report(change.mutateAsync({ pinned: action === 'pin' }));
       case 'lock':
       case 'unlock':
-        return change.mutate({ locked: action === 'lock' }, done);
+        return report(change.mutateAsync({ locked: action === 'lock' }));
     }
   }
 
@@ -179,16 +179,16 @@ export function DeletePostSheet({
           className="btn-danger flex-1"
           disabled={remove.isPending}
           onClick={() =>
-            remove.mutate(post.id, {
-              onSuccess: () => {
+            remove.mutateAsync(post.id).then(
+              () => {
                 onClose();
                 onDeleted();
               },
-              onError: (err) => {
+              (err: unknown) => {
                 onClose();
                 onError(portalErrorText(err, t));
               },
-            })
+            )
           }
         >
           {t('chat.delete')}

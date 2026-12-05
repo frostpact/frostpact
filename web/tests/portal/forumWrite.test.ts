@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PortalForum } from '@api/portal';
-import { POST_ACTION_LABEL, newPostPath, postActions, tagIdsOf } from '@portal/lib/forums';
+import { POST_ACTION_LABEL, newPostPath, postActions, reportRefusal, tagIdsOf } from '@portal/lib/forums';
 import {
   choosableTags,
   clearPostDraft,
@@ -151,5 +151,23 @@ describe('the menu of a post', () => {
   it('finds the ids of the tags of a post by their names', () => {
     expect(tagIdsOf(forum(), { tags: ['Staff', 'Events'] })).toEqual(['31', '33']);
     expect(tagIdsOf(forum(), { tags: ['Gone'] })).toEqual([]);
+  });
+});
+
+describe('the refusal of a write', () => {
+  it('reaches the handler, even when the promise settles later', async () => {
+    const seen: unknown[] = [];
+    const err = new Error('no');
+    reportRefusal(Promise.reject(err), (e) => seen.push(e));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(seen).toEqual([err]);
+  });
+
+  it('stays quiet when the write goes through', async () => {
+    const seen: unknown[] = [];
+    reportRefusal(Promise.resolve(1), (e) => seen.push(e));
+    await Promise.resolve();
+    expect(seen).toEqual([]);
   });
 });

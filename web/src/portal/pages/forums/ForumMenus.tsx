@@ -4,6 +4,7 @@ import { useSetMuted } from '@portal/api/chat';
 import { useChangePost, useSetFollowed } from '@portal/api/forumWrite';
 import { useT } from '@portal/i18n';
 import { portalErrorText } from '@portal/lib/errors';
+import { reportRefusal } from '@portal/lib/forums';
 import { plainText } from '@portal/lib/tickets';
 import { BottomSheet } from '../chat/MessageMenu';
 import { DeletePostSheet } from './PostMenu';
@@ -24,15 +25,16 @@ export function ForumNotifications({
   const t = useT();
   const follow = useSetFollowed(forum.id, forum.id);
   const mute = useSetMuted(forum.id);
-  const fail = { onError: (err: unknown) => onError(portalErrorText(err, t)) };
+  const report = (promise: Promise<unknown>) =>
+    reportRefusal(promise, (err) => onError(portalErrorText(err, t)));
   return (
     <BottomSheet title={forum.name} onClose={onClose}>
       <button
         type="button"
         className={ROW}
         onClick={() => {
-          follow.mutate(!forum.followed, fail);
           onClose();
+          report(follow.mutateAsync(!forum.followed));
         }}
       >
         {forum.followed ? t('forums.unfollowPosts') : t('forums.followPosts')}
@@ -41,8 +43,8 @@ export function ForumNotifications({
         type="button"
         className={ROW}
         onClick={() => {
-          mute.mutate(!forum.muted, fail);
           onClose();
+          report(mute.mutateAsync(!forum.muted));
         }}
       >
         {forum.muted ? t('forums.unmute') : t('forums.mute')}
@@ -83,8 +85,10 @@ export function RowActions({
         type="button"
         className={ROW}
         onClick={() => {
-          change.mutate({ pinned: !post.pinned }, { onError: (err) => onError(portalErrorText(err, t)) });
           onClose();
+          reportRefusal(change.mutateAsync({ pinned: !post.pinned }), (err) =>
+            onError(portalErrorText(err, t)),
+          );
         }}
       >
         {post.pinned ? t('forums.unpin') : t('forums.pin')}

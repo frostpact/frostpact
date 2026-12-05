@@ -84,14 +84,19 @@ function OnePost({ forumId, postId, me }: { forumId: string; postId: string; me:
             onRetry={retry}
             note={error ?? (tagsNotApplied ? t('forums.tagsNotApplied') : undefined)}
             actions={
-              <button
-                type="button"
-                aria-label={t('forums.postMenu')}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-muted"
-                onClick={() => setMenu(true)}
-              >
-                <MoreHorizontal size={20} aria-hidden="true" />
-              </button>
+              forum.data && (
+                <button
+                  type="button"
+                  aria-label={t('forums.postMenu')}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-muted"
+                  onClick={() => {
+                    setError(null);
+                    setMenu(true);
+                  }}
+                >
+                  <MoreHorizontal size={20} aria-hidden="true" />
+                </button>
+              )
             }
           />
         }
