@@ -7,6 +7,7 @@ import type {
   PortalForumSort,
   PortalForumView,
 } from '@api/portal';
+import type { MessageKey } from '@portal/i18n';
 
 /** What the list of the posts of a forum asks the server. */
 export interface ForumFilters {
@@ -99,4 +100,49 @@ export function forumItems(
     items.push(post);
   }
   return items;
+}
+
+export type PostAction =
+  | 'follow'
+  | 'unfollow'
+  | 'mute'
+  | 'unmute'
+  | 'edit'
+  | 'close'
+  | 'reopen'
+  | 'pin'
+  | 'unpin'
+  | 'lock'
+  | 'unlock'
+  | 'delete';
+
+/** The rows of the menu of a post, in order: follow and mute for everyone, then what the person may do to it. */
+export function postActions(
+  post: Pick<PortalForumPost, 'followed' | 'muted' | 'archived' | 'pinned' | 'locked'>,
+  can: { edit: boolean; moderate: boolean },
+): PostAction[] {
+  const out: PostAction[] = [post.followed ? 'unfollow' : 'follow', post.muted ? 'unmute' : 'mute'];
+  if (can.edit) out.push('edit', post.archived ? 'reopen' : 'close');
+  if (can.moderate) out.push(post.pinned ? 'unpin' : 'pin', post.locked ? 'unlock' : 'lock', 'delete');
+  return out;
+}
+
+export const POST_ACTION_LABEL: Record<PostAction, MessageKey> = {
+  follow: 'forums.follow',
+  unfollow: 'forums.unfollow',
+  mute: 'forums.mutePost',
+  unmute: 'forums.unmutePost',
+  edit: 'forums.edit',
+  close: 'forums.closePost',
+  reopen: 'forums.reopenPost',
+  pin: 'forums.pin',
+  unpin: 'forums.unpin',
+  lock: 'forums.lock',
+  unlock: 'forums.unlock',
+  delete: 'forums.deletePost',
+};
+
+/** The ids of the tags of a post (the list gives their names), in the order of the forum; a tag gone is left out. */
+export function tagIdsOf(forum: Pick<PortalForum, 'tags'>, post: Pick<PortalForumPost, 'tags'>): string[] {
+  return forum.tags.filter((t) => post.tags.includes(t.name)).map((t) => t.id);
 }

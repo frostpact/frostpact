@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { MoreHorizontal } from 'lucide-react';
 import type { PortalMe } from '@api/portal';
 import { useForum, useForumPost } from '@portal/api/forums';
 import { keys } from '@portal/api/keys';
@@ -13,11 +14,11 @@ import { plainText } from '@portal/lib/tickets';
 import { ApiError } from '@shared/api/client';
 import Conversation, { ConversationSkeleton } from '../chat/Conversation';
 import { PostHeader } from './PostHeader';
+import { PostMenu } from './PostMenu';
 
 /**
  * A post of a forum, full screen like a channel: its forum, marks and tags on top, then its conversation. Without the
- * right to answer there is no box to write in; a locked post says so in its place. (Its menu comes with the actions on
- * posts.)
+ * right to answer there is no box to write in; a locked post says so in its place.
  */
 export default function PostPage() {
   const { forumId = '', postId = '' } = useParams();
@@ -36,6 +37,10 @@ function OnePost({ forumId, postId, me }: { forumId: string; postId: string; me:
   const forum = useForum(forumId);
   // Busy only while the Retry itself runs: the refetches that a read mark causes must not disable the button.
   const [retrying, setRetrying] = useState(false);
+  const location = useLocation();
+  const tagsNotApplied = (location.state as { tagsNotApplied?: boolean } | null)?.tagsNotApplied === true;
+  const [menu, setMenu] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const back = forumPath(forumId);
   const backLabel = t('forums.backToForum');
   const status = query.error instanceof ApiError ? query.error.status : 0;
@@ -62,24 +67,46 @@ function OnePost({ forumId, postId, me }: { forumId: string; postId: string; me:
       .finally(() => setRetrying(false));
   };
   return (
-    <Conversation
-      channel={detail.place}
-      me={me}
-      title={title}
-      label={title}
-      backTo={back}
-      backLabel={backLabel}
-      header={
-        <PostHeader
-          post={detail.post}
-          forumName={forum.data?.name ?? null}
-          historyFailed={detail.historyFailed}
-          retrying={retrying}
-          onRetry={retry}
+    <>
+      <Conversation
+        channel={detail.place}
+        me={me}
+        title={title}
+        label={title}
+        backTo={back}
+        backLabel={backLabel}
+        header={
+          <PostHeader
+            post={detail.post}
+            forumName={forum.data?.name ?? null}
+            historyFailed={detail.historyFailed}
+            retrying={retrying}
+            onRetry={retry}
+            note={error ?? (tagsNotApplied ? t('forums.tagsNotApplied') : undefined)}
+            actions={
+              <button
+                type="button"
+                aria-label={t('forums.postMenu')}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-muted"
+                onClick={() => setMenu(true)}
+              >
+                <MoreHorizontal size={20} aria-hidden="true" />
+              </button>
+            }
+          />
+        }
+        closedNote={detail.post.locked ? t('forums.postLocked') : undefined}
+        onGone={() => navigate('/chat', { replace: true, state: { gone: true } })}
+      />
+      {menu && forum.data && (
+        <PostMenu
+          forum={forum.data}
+          detail={detail}
+          onClose={() => setMenu(false)}
+          onError={setError}
+          onDeleted={() => navigate(forumPath(forumId), { replace: true })}
         />
-      }
-      closedNote={detail.post.locked ? t('forums.postLocked') : undefined}
-      onGone={() => navigate('/chat', { replace: true, state: { gone: true } })}
-    />
+      )}
+    </>
   );
 }

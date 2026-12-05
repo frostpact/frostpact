@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PortalForum } from '@api/portal';
-import { newPostPath } from '@portal/lib/forums';
+import { POST_ACTION_LABEL, newPostPath, postActions, tagIdsOf } from '@portal/lib/forums';
 import {
   choosableTags,
   clearPostDraft,
@@ -114,5 +114,42 @@ describe('what a new post may have', () => {
 
   it('has its page under the forum', () => {
     expect(newPostPath('10')).toBe('/chat/forum/10/new');
+  });
+});
+
+describe('the menu of a post', () => {
+  const post = { followed: false, muted: false, archived: false, pinned: false, locked: false };
+
+  it('offers to follow and mute to everyone, edit and close to its author, the rest to a moderator', () => {
+    expect(postActions(post, { edit: false, moderate: false })).toEqual(['follow', 'mute']);
+    expect(postActions(post, { edit: true, moderate: false })).toEqual(['follow', 'mute', 'edit', 'close']);
+    expect(postActions(post, { edit: true, moderate: true })).toEqual([
+      'follow',
+      'mute',
+      'edit',
+      'close',
+      'pin',
+      'lock',
+      'delete',
+    ]);
+  });
+
+  it('turns each one around when it is on', () => {
+    const on = { followed: true, muted: true, archived: true, pinned: true, locked: true };
+    expect(postActions(on, { edit: true, moderate: true })).toEqual([
+      'unfollow',
+      'unmute',
+      'edit',
+      'reopen',
+      'unpin',
+      'unlock',
+      'delete',
+    ]);
+    expect(POST_ACTION_LABEL.reopen).toBe('forums.reopenPost');
+  });
+
+  it('finds the ids of the tags of a post by their names', () => {
+    expect(tagIdsOf(forum(), { tags: ['Staff', 'Events'] })).toEqual(['31', '33']);
+    expect(tagIdsOf(forum(), { tags: ['Gone'] })).toEqual([]);
   });
 });

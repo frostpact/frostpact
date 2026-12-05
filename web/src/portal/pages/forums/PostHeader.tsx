@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { PortalForumPost } from '@api/portal';
 import { useT } from '@portal/i18n';
 import { plainText } from '@portal/lib/tickets';
@@ -14,22 +15,36 @@ export function PostHeader({
   historyFailed,
   retrying,
   onRetry,
+  note,
+  actions,
 }: {
-  post: Pick<PortalForumPost, 'pinned' | 'locked' | 'archived' | 'tags'>;
+  post: Pick<PortalForumPost, 'pinned' | 'locked' | 'archived' | 'tags' | 'followed' | 'muted'>;
   forumName: string | null;
   historyFailed: boolean;
   retrying: boolean;
   onRetry: () => void;
+  note?: string;
+  actions?: ReactNode;
 }) {
   const t = useT();
   return (
     <div className="space-y-2 bg-surface px-4 py-3 text-sm">
-      {forumName !== null && (
-        <p className="text-ink-muted">
-          # <bdi>{plainText(forumName)}</bdi>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1 space-y-2">
+          {forumName !== null && (
+            <p className="text-ink-muted">
+              # <bdi>{plainText(forumName)}</bdi>
+            </p>
+          )}
+          <PostMarks post={post} />
+        </div>
+        {actions}
+      </div>
+      {note !== undefined && (
+        <p role="status" className="text-ink-muted">
+          {note}
         </p>
       )}
-      <PostMarks post={post} />
       {historyFailed && (
         <div role="status" className="flex flex-wrap items-center gap-2 text-ink-muted">
           <span>{t('forums.historyFailed')}</span>
