@@ -30,4 +30,8 @@ export const serverZhCN = {
   'push.reply.ticketTitle': '{name} 在工单 {ticket} 中回复了你',
   'push.mention.suggestionTitle': '{name} 在建议 {suggestion} 中提到了你',
   'push.reply.suggestionTitle': '{name} 在建议 {suggestion} 中回复了你',
+  'push.follow.title': '#{forum} · {post}',
+  'push.follow.body': '{name}：{text}',
+  'push.newPost.title': '#{forum} · 新帖子',
+  'push.newPost.body': '{post} · {name}',
 } satisfies Record<ServerKey, ServerEntry>;

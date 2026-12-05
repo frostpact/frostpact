@@ -45,4 +45,8 @@ export const serverRu = {
   'push.reply.ticketTitle': '{name} ответил(а) вам в тикете {ticket}',
   'push.mention.suggestionTitle': '{name} упомянул(а) вас в предложении {suggestion}',
   'push.reply.suggestionTitle': '{name} ответил(а) вам в предложении {suggestion}',
+  'push.follow.title': '#{forum} · {post}',
+  'push.follow.body': '{name}: {text}',
+  'push.newPost.title': '#{forum} · Новый пост',
+  'push.newPost.body': '{post} · {name}',
 } satisfies Record<ServerKey, ServerEntry>;

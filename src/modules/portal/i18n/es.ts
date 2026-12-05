@@ -42,4 +42,8 @@ export const serverEs = {
   'push.reply.ticketTitle': '{name} te respondió en el ticket {ticket}',
   'push.mention.suggestionTitle': '{name} te mencionó en la sugerencia {suggestion}',
   'push.reply.suggestionTitle': '{name} te respondió en la sugerencia {suggestion}',
+  'push.follow.title': '#{forum} · {post}',
+  'push.follow.body': '{name}: {text}',
+  'push.newPost.title': '#{forum} · Nueva publicación',
+  'push.newPost.body': '{post} · {name}',
 } satisfies Record<ServerKey, ServerEntry>;

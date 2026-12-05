@@ -294,7 +294,7 @@ export interface ChatReactionEvent {
 }
 
 /** The pushes of the portal; `request` cannot be turned off, `ticket` comes with the tickets module. */
-export type PushType = 'mention' | 'event' | 'ticket' | 'request' | 'staff';
+export type PushType = 'mention' | 'event' | 'ticket' | 'request' | 'staff' | 'follow';
 
 /** The choices of the pushes; everything on but `staff`. */
 export interface PushPrefs {

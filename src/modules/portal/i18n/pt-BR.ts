@@ -42,4 +42,8 @@ export const serverPtBR = {
   'push.reply.ticketTitle': '{name} respondeu a você no ticket {ticket}',
   'push.mention.suggestionTitle': '{name} mencionou você na sugestão {suggestion}',
   'push.reply.suggestionTitle': '{name} respondeu a você na sugestão {suggestion}',
+  'push.follow.title': '#{forum} · {post}',
+  'push.follow.body': '{name}: {text}',
+  'push.newPost.title': '#{forum} · Nova publicação',
+  'push.newPost.body': '{post} · {name}',
 } satisfies Record<ServerKey, ServerEntry>;

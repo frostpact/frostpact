@@ -44,4 +44,8 @@ export const serverFr = {
   'push.reply.ticketTitle': "{name} t'a répondu dans le ticket {ticket}",
   'push.mention.suggestionTitle': "{name} t'a mentionné dans la suggestion {suggestion}",
   'push.reply.suggestionTitle': "{name} t'a répondu dans la suggestion {suggestion}",
+  'push.follow.title': '#{forum} · {post}',
+  'push.follow.body': '{name}\u00a0: {text}',
+  'push.newPost.title': '#{forum} · Nouvelle publication',
+  'push.newPost.body': '{post} · {name}',
 } satisfies Record<ServerKey, ServerEntry>;

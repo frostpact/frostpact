@@ -38,7 +38,7 @@ export interface MentionDeps {
 }
 
 /** Who of `ids` muted one of these places (a post and its forum). */
-async function mutedIn(
+export async function mutedIn(
   db: Db,
   channelIds: readonly string[],
   ids: readonly IdentityId[],
@@ -64,8 +64,49 @@ async function mutedIn(
  * the portal never does: it can only be written in a place already linked, and it carries the time of the bot, which is
  * behind linkedAt for a while when the clock of Discord is ahead.
  */
-function beforeLink(row: Pick<BridgeMessageRow, 'viaPortal' | 'createdAt'>, link: PortalChannelRow): boolean {
+export function beforeLink(
+  row: Pick<BridgeMessageRow, 'viaPortal' | 'createdAt'>,
+  link: PortalChannelRow,
+): boolean {
   return !row.viaPortal && row.createdAt <= link.linkedAt;
+}
+
+/** The person sees the place now, with the permissions of Discord or as a person of a ticket: never text of a hidden one. */
+export async function seesNow(
+  d: Pick<MentionDeps, 'identities' | 'chat' | 'members'>,
+  id: IdentityId,
+  view: PermissionView,
+  refs: readonly AllianceRoleRef[],
+  channelId: string,
+): Promise<boolean> {
+  const { access } = d.chat.bridge;
+  const person = await d.identities.person(id);
+  if (!person) return false;
+  if (person.discordUserId !== null) {
+    const info = d.chat.names.member(person.discordUserId);
+    return (
+      info !== null &&
+      access.canView(
+        view,
+        { roleIds: info.roleIds, discordUserId: info.id, administrator: info.administrator },
+        channelId,
+      )
+    );
+  }
+  const member = await d.members.get(id);
+  return (
+    member?.status === 'approved' &&
+    access.canView(
+      view,
+      {
+        roleIds: [...expectedRoleIds(member, refs)],
+        discordUserId: null,
+        administrator: false,
+        identityId: id,
+      },
+      channelId,
+    )
+  );
 }
 
 /**
@@ -132,7 +173,7 @@ export class MentionPushes {
     const people = new Set<IdentityId>();
     for (const id of candidates) {
       if (muted.has(id) || this.d.watching.watching(id, row.channelId, now.getTime())) continue;
-      if (await this.sees(id, view, refs, row.channelId)) people.add(id);
+      if (await seesNow(this.d, id, view, refs, row.channelId)) people.add(id);
     }
     if (people.size === 0) return;
     if (place.kind === 'ticket' && ticketed.length > 0) {
@@ -179,43 +220,6 @@ export class MentionPushes {
     await send(
       mentioned.filter((id) => id !== repliedTo),
       false,
-    );
-  }
-
-  /** The person sees the channel now, with the permissions of Discord: never text of a hidden one. */
-  private async sees(
-    id: IdentityId,
-    view: PermissionView,
-    refs: readonly AllianceRoleRef[],
-    channelId: string,
-  ): Promise<boolean> {
-    const { access } = this.d.chat.bridge;
-    const person = await this.d.identities.person(id);
-    if (!person) return false;
-    if (person.discordUserId !== null) {
-      const info = this.d.chat.names.member(person.discordUserId);
-      return (
-        info !== null &&
-        access.canView(
-          view,
-          { roleIds: info.roleIds, discordUserId: info.id, administrator: info.administrator },
-          channelId,
-        )
-      );
-    }
-    const member = await this.d.members.get(id);
-    return (
-      member?.status === 'approved' &&
-      access.canView(
-        view,
-        {
-          roleIds: [...expectedRoleIds(member, refs)],
-          discordUserId: null,
-          administrator: false,
-          identityId: id,
-        },
-        channelId,
-      )
     );
   }
 

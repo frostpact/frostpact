@@ -39,4 +39,8 @@ export const serverTr = {
   'push.reply.ticketTitle': '{name}, {ticket} numaralı talepte sana yanıt verdi',
   'push.mention.suggestionTitle': '{name}, {suggestion} numaralı öneride senden bahsetti',
   'push.reply.suggestionTitle': '{name}, {suggestion} numaralı öneride sana yanıt verdi',
+  'push.follow.title': '#{forum} · {post}',
+  'push.follow.body': '{name}: {text}',
+  'push.newPost.title': '#{forum} · Yeni gönderi',
+  'push.newPost.body': '{post} · {name}',
 } satisfies Record<ServerKey, ServerEntry>;
