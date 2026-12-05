@@ -41,6 +41,9 @@ import { pngWithText } from '../fixtures/images.ts';
 import { announcement, announcementView } from '../../src/modules/events/render.ts';
 import { toEvent, toOccurrence } from '../../src/modules/events/eventRepo.ts';
 import type { FakeCdn } from '../fakes/fakeCdn.ts';
+import { PermissionFlagsBits as P } from 'discord.js';
+import type { ResolvedOverwrite } from '../../src/core/gateway/types.ts';
+import type { Actor } from '../../src/core/permissions.ts';
 import type { SuggestionService } from '../../src/modules/suggestions/suggestionService.ts';
 
 const HOUR = 3_600_000;
@@ -368,7 +371,7 @@ const channelNamed = (e: SeedEnv, name: string): string => {
   throw new Error(`the server has no channel ${name}`);
 };
 
-/** The root Admin links #elm-chat and #general; Vik has written in the first, the bot has posted a card in the second. */
+/** The root Admin links #elm-chat and #general (Vik has written in the first, the bot has posted a card in the second) and the forums of the stories. */
 async function seedChat(e: SeedEnv): Promise<void> {
   const { bridge, actors, cdn } = e;
   if (!bridge || !actors || !cdn) return;
@@ -421,6 +424,134 @@ async function seedChat(e: SeedEnv): Promise<void> {
   const root = await actors.fromMember(member);
   await bridge.links.link(root, chat);
   await bridge.links.link(root, general);
+  await seedForums(e, root);
+}
+
+/** What the bot needs in a forum of the seed: to see it, make its webhook, join and open its posts. */
+const BOT_IN_FORUM =
+  P.ViewChannel | P.ReadMessageHistory | P.ManageWebhooks | P.SendMessagesInThreads | P.ManageThreads;
+const WRITE = P.SendMessages | P.SendMessagesInThreads;
+
+/** The overwrites of a category where nobody writes but the bot: a forum the members read. */
+function readOnly(overwrites: readonly ResolvedOverwrite[], everyoneId: string): ResolvedOverwrite[] {
+  const everyone = overwrites.find((o) => o.id === everyoneId);
+  return [
+    {
+      id: everyoneId,
+      type: 'role',
+      allow: (everyone?.allow ?? 0n) & ~WRITE,
+      deny: (everyone?.deny ?? 0n) | WRITE,
+    },
+    ...overwrites
+      .filter((o) => o.id !== everyoneId && o.id !== 'bot-role')
+      .map((o) => ({ ...o, allow: o.allow & ~WRITE, deny: o.deny | WRITE })),
+    { id: 'bot-role', type: 'role', allow: BOT_IN_FORUM, deny: 0n },
+  ];
+}
+
+/** The overwrites of a category where a role also answers in the posts. */
+function answerable(overwrites: readonly ResolvedOverwrite[], roleId: string): ResolvedOverwrite[] {
+  const own = overwrites.find((o) => o.id === roleId);
+  const can = P.ViewChannel | P.ReadMessageHistory | P.SendMessagesInThreads;
+  return [
+    ...overwrites.filter((o) => o.id !== roleId && o.id !== 'bot-role'),
+    { id: roleId, type: 'role', allow: (own?.allow ?? 0n) | can, deny: (own?.deny ?? 0n) & ~can },
+    { id: 'bot-role', type: 'role', allow: BOT_IN_FORUM, deny: 0n },
+  ];
+}
+
+/**
+ * The forums of the stories, in 📢 COMMUNITY, linked by root: #guides (the members read: a pinned post, a post of
+ * heroes, an archived post of three messages), #help (the members of ELM answer) and #screenshots (a media channel with
+ * a picture). The channels stay between two stories (only their posts go at a reset): they are made once.
+ */
+async function seedForums(e: SeedEnv, root: Actor): Promise<void> {
+  const { bridge, cdn } = e;
+  if (!bridge || !cdn) return;
+  const communityId = (await e.setup.categoryId('community', null)) ?? '';
+  const community = e.gw.channels.get(communityId);
+  if (!community) throw new Error('the server has no 📢 COMMUNITY');
+  const member = (await e.setup.roleId('member', e.elm.id)) ?? '';
+  const forum = async (name: string, overwrites: ResolvedOverwrite[]) => {
+    for (const c of e.gw.channels.values()) if (c.name === name && c.type === 'forum') return c.id;
+    return e.gw.createChannel({ name, type: 'forum', parentId: communityId, overwrites });
+  };
+  const vik = PERSONAS.vik.id;
+
+  const guides = await forum('guides', readOnly(community.overwrites, e.gw.everyoneRoleId));
+  const tags = new Map(
+    (
+      await e.gw.setForumTags(guides, [
+        { name: 'Events', moderated: false },
+        { name: 'Heroes', moderated: false },
+      ])
+    ).map((t) => [t.name, t.id]),
+  );
+  e.gw.forumSettings.set(guides, {
+    guidelines: 'The guides of the alliance. Questions go in **#general**.',
+    emojis: { [tags.get('Events') ?? '']: '🐻' },
+  });
+  // The oldest first: the order of activity of the stories is Hero Skill List, then Battle Mechanics.
+  const battle = e.gw.addForumPost(guides, {
+    ownerId: vik,
+    title: 'Battle Mechanics',
+    content: 'How a battle works.',
+  });
+  e.gw.addChatMessage(battle, vik, 'Troops first.');
+  e.gw.addChatMessage(battle, vik, 'Then heroes.');
+  e.gw.archivePost(battle);
+  e.gw.addForumPost(guides, {
+    ownerId: vik,
+    title: 'Hero Skill List',
+    content: 'The skills of every hero.',
+    tagIds: [tags.get('Heroes') ?? ''],
+  });
+  const bear = e.gw.addForumPost(guides, {
+    ownerId: vik,
+    title: 'Bear Trap',
+    content: 'Rally at the trap at 20:00.',
+    tagIds: [tags.get('Events') ?? ''],
+    pinned: true,
+  });
+  e.gw.addChatMessage(bear, vik, 'Bring your best heroes.');
+
+  const help = await forum('help', answerable(community.overwrites, member));
+  e.gw.addForumPost(help, {
+    ownerId: '300000000000000001',
+    title: 'Joining a rally',
+    content: 'Where is the button?',
+  });
+
+  const shots = await forum('screenshots', answerable(community.overwrites, member));
+  e.gw.media.add(shots);
+  const png = pngWithText();
+  const url = 'https://cdn.discordapp.com/attachments/2/1100000000000000002/trap-map.png';
+  cdn.put(url, png, 'image/png');
+  e.gw.addForumPost(shots, {
+    ownerId: vik,
+    title: 'Trap map',
+    content: 'The map of the trap',
+    chat: {
+      attachments: [
+        {
+          id: '1100000000000000002',
+          name: 'trap-map.png',
+          size: png.byteLength,
+          contentType: 'image/png',
+          width: 1,
+          height: 1,
+          url,
+          description: 'The map of the trap',
+        },
+      ],
+      embeds: [],
+      reactions: [],
+      mentions: [],
+    },
+  });
+
+  for (const id of [guides, help, shots]) await bridge.links.link(root, id);
+  await bridge.links.idle();
 }
 
 /**
