@@ -156,6 +156,36 @@ export class UploadStore implements OutboxFiles {
     return files;
   }
 
+  /**
+   * The images of these uploads of the person not taken by a message yet, in the order given: the first message of a
+   * post, which has no row before Discord makes the post. An id that is not there is left out (check() ran before).
+   */
+  async filesOf(identityId: IdentityId, ids: readonly string[]): Promise<WebhookFile[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.deps.db
+      .select()
+      .from(portalUploads)
+      .where(
+        and(
+          inArray(portalUploads.id, [...ids]),
+          eq(portalUploads.identityId, identityId),
+          isNull(portalUploads.messageId),
+        ),
+      );
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const files: WebhookFile[] = [];
+    for (const id of ids) {
+      const row = byId.get(id);
+      if (!row) continue;
+      // `image-{n}.{ext}`, as filesFor: the name of the phone is not kept, and an id never reaches Discord.
+      files.push({
+        name: `image-${files.length + 1}.${IMAGE_EXTENSIONS[row.mime]}`,
+        data: new Uint8Array(await readFile(this.path(row.id))),
+      });
+    }
+    return files;
+  }
+
   async release(messageId: number): Promise<void> {
     await this.remove(eq(portalUploads.messageId, messageId));
   }

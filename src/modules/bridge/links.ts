@@ -438,8 +438,13 @@ export class ChannelLinks {
    * archived one keeps its first message only until its page is opened or it comes back (loadHistory). `fresh`: a post
    * made just now (ThreadCreate): its first message is newer than its link, so its mentions push. 'failed': the forum is
    * not in the portal (any more) or has no webhook; 'already': the post was linked meanwhile.
+   * `owner`: a post made from the portal, whose author is this person and not its webhook.
    */
-  linkPost(forumId: string, info: PostInfo, opts: { fresh?: boolean } = {}): Promise<PlaceLink> {
+  linkPost(
+    forumId: string,
+    info: PostInfo,
+    opts: { fresh?: boolean; owner?: IdentityId } = {},
+  ): Promise<PlaceLink> {
     return this.once(this.linking, info.id, async () => {
       if (await this.repo.channel(info.id)) return 'already';
       const forum = await this.repo.channel(forumId);
@@ -448,7 +453,8 @@ export class ChannelLinks {
       const hook = await this.forumHook(forumId, false);
       if (hook === null) return 'failed';
       if (!info.archived) await this.deps.gateway().joinThread(info.id);
-      const owner = info.ownerId === null ? null : await this.deps.identities.byDiscord(info.ownerId);
+      const owner =
+        opts.owner ?? (info.ownerId === null ? null : await this.deps.identities.byDiscord(info.ownerId));
       const { inserted, loadFailed } = await this.attach({
         channelId: info.id,
         kind: 'forum',
@@ -461,7 +467,7 @@ export class ChannelLinks {
         post: {
           forumId,
           title: info.title,
-          ownerDiscordId: info.ownerId,
+          ownerDiscordId: opts.owner === undefined ? info.ownerId : null,
           ownerIdentityId: owner,
           createdAt: info.createdAt,
           archivedAt: info.archivedAt,

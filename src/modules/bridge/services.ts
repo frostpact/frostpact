@@ -8,6 +8,7 @@ import { deriveKey } from '../../core/web/cookies.ts';
 import { MemberRepo } from '../members/memberRepo.ts';
 import { ChannelAccess } from './access.ts';
 import { WEBHOOK_KEY_INFO, type BridgeDeps } from './deps.ts';
+import { ForumPosting } from './posting.ts';
 import { ForumSync } from './forumSync.ts';
 import { BridgeInbox } from './inbox.ts';
 import { LinkedChannels } from './linked.ts';
@@ -29,6 +30,8 @@ export interface BridgeServices {
   links: ChannelLinks;
   forumSync: ForumSync;
   outbox: BridgeOutbox;
+  /** Creating, changing and deleting the posts of the linked forums. */
+  posting: ForumPosting;
   media: MediaCache;
   uploads: UploadStore;
 }
@@ -53,6 +56,8 @@ export function createBridgeServices(deps: BridgeDeps): BridgeServices {
   });
   const uploads = new UploadStore(deps);
   const links = new ChannelLinks({ deps, repo, vault, inbox, linked });
+  const forumSync = new ForumSync({ deps, repo, links, inbox, linked });
+  const outbox = new BridgeOutbox({ deps, repo, vault, links, files: uploads });
   return {
     deps,
     repo,
@@ -61,8 +66,9 @@ export function createBridgeServices(deps: BridgeDeps): BridgeServices {
     inbox,
     vault,
     links,
-    forumSync: new ForumSync({ deps, repo, links, inbox, linked }),
-    outbox: new BridgeOutbox({ deps, repo, vault, links, files: uploads }),
+    forumSync,
+    outbox,
+    posting: new ForumPosting({ deps, repo, links, outbox, uploads, forumSync }),
     media: new MediaCache(deps, repo),
     uploads,
   };
