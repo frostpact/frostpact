@@ -245,7 +245,7 @@ export class ChannelLinks {
             return first === null ? [] : [first];
           }
         : () => gateway.latestMessages(channelId, 100);
-    const loading = this.inbox.load(channelId, read);
+    const loading = this.inbox.load(channelId, read, { history: input.post !== undefined });
     this.linked.add(channelId, { kind: input.kind, parentId: input.parentId });
     let loaded = 0;
     let loadFailed = false;
