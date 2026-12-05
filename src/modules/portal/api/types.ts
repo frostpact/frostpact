@@ -593,8 +593,14 @@ export interface PortalForum {
   defaultSort: PortalForumSort;
   defaultView: PortalForumView;
   muted: boolean;
-  /** `read` always (else 404); `write`: answering in its posts (Send Messages in Threads, no timeout). */
-  can: { read: boolean; write: boolean };
+  /** The person follows its new posts. */
+  followed: boolean;
+  /**
+   * `read` always (else 404); `write`: answering in its posts (Send Messages in Threads); `createPost`: a new post (Send
+   * Messages); `attach`: images on a new post; `moderate`: pin, lock, close, edit and delete any post (Manage Threads).
+   * A timeout of Discord takes all but `read` away.
+   */
+  can: { read: boolean; write: boolean; createPost: boolean; attach: boolean; moderate: boolean };
 }
 
 /** A post in the list of its forum. */
@@ -614,6 +620,10 @@ export interface PortalForumPost {
   tags: string[];
   unread: number;
   mentions: number;
+  /** The person follows it (a push for every message). */
+  followed: boolean;
+  /** The person muted it: no push, out of the counts of the Chat. */
+  muted: boolean;
   /** About 150 characters of its first message as plain text; '' without one. */
   excerpt: string;
   /** The first image of its first message (`/media/a/…`), or null. */
@@ -635,6 +645,8 @@ export interface PortalForumPostDetail {
   place: PortalChannel;
   /** The older messages of the post could not be loaded: the page shows the first one and a Retry. */
   historyFailed: boolean;
+  /** `edit`: title, tags, close and open (its author, or a moderator); `moderate`: pin, lock, delete. */
+  can: { edit: boolean; moderate: boolean };
 }
 
 /** The data of the event `forum` of the stream. */

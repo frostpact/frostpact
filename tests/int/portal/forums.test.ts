@@ -34,7 +34,7 @@ async function setup() {
     getJson<PortalForumPostPage>(`/api/portal/forums/${forumId}/posts${query}`);
   const events = guides.tags.get('Events') ?? '';
   const heroes = guides.tags.get('Heroes') ?? '';
-  return { e, guides, help, cookie, getJson, list, events, heroes };
+  return { e, sasha, guides, help, cookie, getJson, list, events, heroes };
 }
 
 describe('GET /api/portal/forums/:id', () => {
@@ -65,11 +65,15 @@ describe('GET /api/portal/forums/:id', () => {
       defaultSort: 'created',
       defaultView: 'gallery',
       muted: false,
-      can: { read: true, write: false },
+      followed: false,
+      can: { read: true, write: false, createPost: false, attach: false, moderate: false },
     });
     expect((await getJson<PortalForum>(`/api/portal/forums/${help.id}`)).can).toEqual({
       read: true,
       write: true,
+      createPost: false,
+      attach: false,
+      moderate: false,
     });
   });
 
@@ -89,6 +93,24 @@ describe('GET /api/portal/forums/:id', () => {
     ] as const) {
       expect((await e.portalGet(path, c)).status).toBe(404);
     }
+  });
+
+  it('says who creates posts, with images, and who moderates, and what the person follows', async () => {
+    const { e, sasha, getJson } = await setup();
+    const town = await e.makeForum('town', { posts: true, moderators: true });
+    await e.linkForum(town.id);
+    expect((await getJson<PortalForum>(`/api/portal/forums/${town.id}`)).can).toEqual({
+      read: true,
+      write: true,
+      createPost: true,
+      attach: true,
+      moderate: false,
+    });
+    const olga = await e.approved('olga', 'R4', '411111121');
+    const oc = await e.portalCookie(olga.id);
+    expect((await getJson<PortalForum>(`/api/portal/forums/${town.id}`, oc)).can.moderate).toBe(true);
+    await e.bridge.repo.follows.set(sasha.id, town.id, true);
+    expect((await getJson<PortalForum>(`/api/portal/forums/${town.id}`)).followed).toBe(true);
   });
 });
 
@@ -201,6 +223,8 @@ describe('GET /api/portal/forums/:id/posts', () => {
         mentions: 0,
         excerpt: 'Rally at the trap',
         image: `/media/a/${first?.id}/1100000000000000001`,
+        followed: false,
+        muted: false,
       },
     ]);
     // Vik left the server: a former member.
@@ -226,6 +250,18 @@ describe('GET /api/portal/forums/:id/posts', () => {
     ]) {
       expect((await e.portalGet(`/api/portal/forums/${guides.id}/posts${query}`, cookie)).status).toBe(400);
     }
+  });
+
+  it('marks the posts the person follows and those they muted', async () => {
+    const { e, sasha, guides, list } = await setup();
+    const bear = e.post(guides.id, 'Bear Trap', { content: 'Rally' });
+    const joe = e.post(guides.id, 'Crazy Joe', { content: 'Joe' });
+    await e.linkForum(guides.id);
+    await e.bridge.repo.follows.set(sasha.id, bear, true);
+    await e.bridge.repo.setMuted(sasha.id, joe, true);
+    const posts = (await list(guides.id)).posts;
+    expect(posts.find((p) => p.id === bear)).toMatchObject({ followed: true, muted: false });
+    expect(posts.find((p) => p.id === joe)).toMatchObject({ followed: false, muted: true });
   });
 });
 
@@ -297,5 +333,28 @@ describe('GET /api/portal/forums/:id/posts/:postId', () => {
     expect(latest).toHaveBeenCalledTimes(2);
     expect((await open()).historyFailed).toBe(false);
     expect(latest).toHaveBeenCalledTimes(2);
+  });
+
+  it('says what the person may do to the post: its author edits, a moderator moderates, a locked post is theirs only', async () => {
+    const { e, sasha, getJson } = await setup();
+    const town = await e.makeForum('town', { posts: true, moderators: true });
+    const bear = e.post(town.id, 'Bear Trap', { content: 'Rally' });
+    await e.linkForum(town.id);
+    const path = `/api/portal/forums/${town.id}/posts/${bear}`;
+    expect((await getJson<PortalForumPostDetail>(path)).can).toEqual({ edit: false, moderate: false });
+    // Vik made it on Discord: with his account he is its author.
+    const vik = await e.approvedPersona('vik', 'R2', '411111122');
+    const vc = await e.portalCookie(vik);
+    // (Only `edit`: what the R5 role of Vik may do on the whole server is not this test's.)
+    expect((await getJson<PortalForumPostDetail>(path, vc)).can.edit).toBe(true);
+    // Made from the portal by Sasha: hers, and no longer Vik's.
+    await e.bridge.repo.forumPosts.setOwner(bear, sasha.id);
+    expect((await getJson<PortalForumPostDetail>(path)).can).toEqual({ edit: true, moderate: false });
+    expect((await getJson<PortalForumPostDetail>(path, vc)).can.edit).toBe(false);
+    await e.bridge.repo.forumPosts.setLocked(bear);
+    expect((await getJson<PortalForumPostDetail>(path)).can).toEqual({ edit: false, moderate: false });
+    const olga = await e.approved('olga', 'R4', '411111121');
+    const oc = await e.portalCookie(olga.id);
+    expect((await getJson<PortalForumPostDetail>(path, oc)).can).toEqual({ edit: true, moderate: true });
   });
 });

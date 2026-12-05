@@ -119,7 +119,7 @@ export class ChatReader {
   }
 
   /**
-   * The channels and forums the person sees, in the order of Discord; a forum counts the messages of its posts. A
+   * The channels and forums the person sees, in the order of Discord; a forum counts the messages of its posts (a muted post is left out of the sums of its forum). A
    * timeout of Discord takes the writing away.
    */
   async channels(viewer: Viewer): Promise<PortalChannel[]> {
@@ -145,7 +145,9 @@ export class ChatReader {
         v,
         v.channel.name,
         v.category ? { id: v.category.id, name: v.category.name } : null,
-        posts === undefined ? counts.get(v.link.channelId) : sumCounts(posts.map((id) => counts.get(id))),
+        posts === undefined
+          ? counts.get(v.link.channelId)
+          : sumCounts(posts.filter((id) => !muted.has(id)).map((id) => counts.get(id))),
         muted.has(v.link.channelId),
         timedOut,
         v.link.kind !== 'forum' ? null : v.channel.type === 'media' ? 'media' : 'forum',

@@ -22,6 +22,8 @@ const post = (over: Partial<PortalForumPost> = {}): PortalForumPost => ({
   mentions: 0,
   excerpt: 'Rally at the trap',
   image: null,
+  followed: false,
+  muted: false,
   ...over,
 });
 const inRouter = (element: ReactElement) => renderToStaticMarkup(createElement(MemoryRouter, null, element));
