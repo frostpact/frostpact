@@ -1114,6 +1114,30 @@ describe('DiscordGuildGateway forums', () => {
     expect(fetchActiveThreads).toHaveBeenCalledOnce();
   });
 
+  it('reads a post from the cache, or from Discord when a fresh read is asked for', async () => {
+    const fetch = vi.fn(async () => thread());
+    const gateway = new DiscordGuildGateway({ channels: { fetch } } as unknown as Guild);
+    await gateway.getPost(POST, { fresh: true });
+    expect(fetch).toHaveBeenLastCalledWith(POST, { force: true });
+    await gateway.getPost(POST);
+    expect(fetch).toHaveBeenLastCalledWith(POST, { force: false });
+  });
+
+  it('says for each active thread whether the bot has joined it', async () => {
+    const other = '1300000000000000002';
+    const fetchActiveThreads = vi.fn(async () => ({
+      threads: new Collection([
+        [POST, thread({ joined: false })],
+        [other, thread({ id: other, joined: true })],
+      ]),
+    }));
+    const gateway = new DiscordGuildGateway({ channels: { fetchActiveThreads } } as unknown as Guild);
+    expect((await gateway.listActiveThreads()).map((p) => [p.id, p.joined])).toEqual([
+      [POST, false],
+      [other, true],
+    ]);
+  });
+
   it('lists the public archived posts of a forum by page, before a date, without caching them', async () => {
     const fetchArchived = vi.fn(async () => ({
       threads: new Collection([[POST, thread({ archived: true })]]),
