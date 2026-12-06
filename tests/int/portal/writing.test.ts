@@ -329,6 +329,120 @@ describe('Update with AI', () => {
   });
 });
 
+describe('Save keeps the messages of the post in place', () => {
+  const LONG = 'c'.repeat(1950);
+  const TRAP = 'Trap 1 at 12:00 UTC: be in the rally a few minutes before it starts.';
+
+  /** A post of Sasha from the portal: a first message, then the others, each of them an image when `image` is set. */
+  async function postOf(
+    s: Awaited<ReturnType<typeof setup>>,
+    first: string,
+    rest: { content: string; image?: true }[],
+  ) {
+    const { e, town, sasha, cookie } = s;
+    const res = await e.portalSend(
+      'POST',
+      `/api/portal/forums/${town.id}/posts`,
+      { title: 'Bear Trap', tags: [town.tags.get('Events')], content: first },
+      cookie,
+    );
+    const { postId } = (await res.json()) as { postId: string };
+    await e.bridge.outbox.idle();
+    for (const m of rest) {
+      const uploadIds = m.image ? [(await e.bridge.uploads.save(sasha.id, pngWithText())).id] : [];
+      const sent = await e.portalSend(
+        'POST',
+        `/api/portal/channels/${postId}/messages`,
+        { content: m.content, uploadIds },
+        cookie,
+      );
+      expect(sent.status).toBe(201);
+      await e.bridge.outbox.idle();
+    }
+    return postId;
+  }
+
+  /** The messages of the post on Discord: their text, their files, whether they were edited. */
+  const messagesOf = (e: Awaited<ReturnType<typeof setup>>['e'], postId: string) =>
+    [...e.gw.messages.values()]
+      .filter((m) => m.channelId === postId)
+      .map((m) => ({
+        content: m.payload.content ?? '',
+        attachments: m.attachments,
+        edited: m.editedAt !== undefined,
+      }));
+
+  it('keeps a message of up to 2,000 characters whole, and edits only the message that changed', async () => {
+    const s = await setup();
+    const { e, w, askUpdate, draftOf, save } = s;
+    // New post splits at 2,000 characters: the long message stays one.
+    const postId = await postOf(s, `${LONG}\n\n${TRAP}`, []);
+    expect(s.onDiscord(postId)).toEqual([LONG, TRAP]);
+    w.writer.queue.push(update([LONG, `${TRAP}\n\nTrap 2 at 20:00`]));
+    const draft = await draftOf(await askUpdate(postId));
+    expect(draft.messages).toEqual([LONG, `${TRAP}\n\nTrap 2 at 20:00`]);
+    expect(draft.saveable).toBe(true);
+    expect((await save(draft.id)).status).toBe(200);
+    await e.bridge.outbox.idle();
+    expect(messagesOf(e, postId)).toEqual([
+      { content: LONG, attachments: [], edited: false },
+      { content: `${TRAP}\n\nTrap 2 at 20:00`, attachments: [], edited: true },
+    ]);
+  });
+
+  it('saves an update only when it keeps a message of only images empty in its place', async () => {
+    const s = await setup();
+    const { e, w, askUpdate, draftOf, save, errorOf } = s;
+    const postId = await postOf(s, 'Trap 1 at 12:00', [
+      { content: '', image: true },
+      { content: 'Map above' },
+    ]);
+    w.writer.queue.push(update(['Trap 1 at 12:00', 'Map above, Trap 2 at 20:00']));
+    const dropped = await draftOf(await askUpdate(postId));
+    expect(dropped.current).toEqual(['Trap 1 at 12:00', '', 'Map above']);
+    expect(dropped.saveable).toBe(false);
+    const refused = await save(dropped.id);
+    expect([refused.status, (await errorOf(refused)).key]).toEqual([422, 'writing.notSaveable']);
+
+    w.writer.queue.push(update(['Trap 1 at 12:00', '', 'Map above, Trap 2 at 20:00']));
+    const kept = await draftOf(await askUpdate(postId));
+    expect(kept.messages).toEqual(['Trap 1 at 12:00', '', 'Map above, Trap 2 at 20:00']);
+    expect(kept.saveable).toBe(true);
+    expect((await save(kept.id)).status).toBe(200);
+    await e.bridge.outbox.idle();
+    expect(messagesOf(e, postId)).toEqual([
+      { content: 'Trap 1 at 12:00', attachments: [], edited: false },
+      { content: '', attachments: ['image-1.png'], edited: false },
+      { content: 'Map above, Trap 2 at 20:00', attachments: [], edited: true },
+    ]);
+  });
+
+  it('does not save an update that would empty a message of text or add an empty one', async () => {
+    const s = await setup();
+    const { w, askUpdate, draftOf, ownPost } = s;
+    const postId = await ownPost();
+    w.writer.queue.push(update([A, '', 'Trap 3 at 21:00']));
+    expect((await draftOf(await askUpdate(postId))).saveable).toBe(false);
+    w.writer.queue.push(update([A, B, '']));
+    expect((await draftOf(await askUpdate(postId))).saveable).toBe(false);
+  });
+
+  it('does not save an update that would delete a message with files', async () => {
+    const s = await setup();
+    const { e, w, askUpdate, draftOf, save, errorOf } = s;
+    const postId = await postOf(s, 'Trap 1 at 12:00', [{ content: 'The map', image: true }]);
+    w.writer.queue.push(update(['Trap 1 at 12:00, map below']));
+    const draft = await draftOf(await askUpdate(postId));
+    expect(draft.saveable).toBe(false);
+    const res = await save(draft.id);
+    expect([res.status, (await errorOf(res)).key]).toEqual([422, 'writing.notSaveable']);
+    expect(messagesOf(e, postId)).toEqual([
+      { content: 'Trap 1 at 12:00', attachments: [], edited: false },
+      { content: 'The map', attachments: ['image-1.png'], edited: false },
+    ]);
+  });
+});
+
 describe('who may ask for an update, and when Save may write it', () => {
   it('refuses who is neither the author nor a moderator, and the author of a locked post', async () => {
     const { e, w, askUpdate, ownPost, errorOf } = await setup();

@@ -56,6 +56,45 @@ describe('checkAnswer', () => {
       questions: [],
     });
   });
+
+  const updated = (messages: string[]): UpdateAnswer => ({
+    kind: 'update',
+    messages,
+    changes: [],
+    questions: [],
+  });
+
+  it('keeps a message of an update up to 2,000 characters whole, as a message of the post may be', () => {
+    const long = `${'a'.repeat(1000)} ${'b'.repeat(949)}`;
+    expect(long.length).toBe(1950);
+    expect(checkAnswer(updated([long, 'Second']), { tags: [], title: null })?.messages).toEqual([
+      long,
+      'Second',
+    ]);
+  });
+
+  it('splits a message of an update only above 2,000 characters', () => {
+    const long = `${'a'.repeat(1990)}\n\n${'b'.repeat(508)}`;
+    expect(long.length).toBe(2500);
+    expect(checkAnswer(updated([long]), { tags: [], title: null })?.messages).toEqual([
+      'a'.repeat(1990),
+      'b'.repeat(508),
+    ]);
+  });
+
+  it('keeps the empty messages of an update in place, as an image-only message of the post is', () => {
+    expect(checkAnswer(updated([' First ', '  ', 'Third']), { tags: [], title: null })?.messages).toEqual([
+      'First',
+      '',
+      'Third',
+    ]);
+  });
+
+  it('refuses an update with no text in any message, or with more than 10 messages', () => {
+    expect(checkAnswer(updated(['', '  ']), { tags: [], title: null })).toBeNull();
+    expect(checkAnswer(updated([]), { tags: [], title: null })).toBeNull();
+    expect(checkAnswer(updated(['m', ...Array<string>(10).fill('')]), { tags: [], title: null })).toBeNull();
+  });
 });
 
 describe('cutTitle', () => {
