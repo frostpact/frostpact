@@ -106,7 +106,7 @@ export function draftModal(
 
 export interface DraftHandlerDeps {
   service: Pick<WritingService, 'write'>;
-  sessions: Pick<SessionStore, 'create' | 'get' | 'claim'>;
+  sessions: Pick<SessionStore, 'create' | 'get' | 'claim' | 'remove'>;
   identities: Pick<IdentityRepo, 'forDiscord'>;
   /** What the person may do in the forum, now. */
   forum: (userId: string, forumId: string) => Promise<MemberForum | null>;
@@ -139,6 +139,8 @@ export function registerDraftHandlers(router: InteractionRouter, d: DraftHandler
     await deferEphemeral(i);
     const session = (await d.sessions.claim(sessionId, i.user.id, DRAFT_SESSION)) as DraftSession | null;
     if (!session) return respond(i, { content: s.formExpired });
+    // The session held the typed notes of a Try again: it is not needed once the form is sent.
+    await d.sessions.remove(sessionId);
     const forum = await d.forum(i.user.id, session.forumId);
     if (!forum?.createPost) return respond(i, { content: s.cannotPost });
     const notes = i.fields.getTextInputValue('notes').trim();

@@ -14,7 +14,8 @@ export function createWritingModule(): BotModule {
     register(ctx) {
       const { service } = writingParts(ctx);
       ctx.scheduler.registerRecurring(PURGE_DRAFTS_JOB, PURGE_DRAFTS_EVERY_MS, (_payload, job) =>
-        service.purge(job.now),
+        // The drafts, and the expired sessions of /draft (they hold the typed notes).
+        Promise.all([service.purge(job.now), ctx.sessions.purgeExpired(job.now)]).then(() => undefined),
       );
       // Delete my data and /unregister (members module) delete the drafts of the person.
       ctx.userData.onErase('writing', (identityId) => service.eraseUser(identityId));

@@ -52,6 +52,7 @@ function setup(over: Partial<DraftHandlerDeps> = {}, outcome: WriteOutcome = { k
       forumId: FORUM,
       images: [{ url: 'https://cdn.discordapp.com/a/1.png', size: 16 }],
     })),
+    remove: vi.fn(async () => undefined),
   };
   const deps: DraftHandlerDeps = {
     service: { write },
@@ -174,7 +175,9 @@ describe('/draft', () => {
   });
 
   it('says when the form expired or there is no draft', async () => {
-    const expired = setup({ sessions: { create: vi.fn(), get: vi.fn(), claim: vi.fn(async () => null) } });
+    const expired = setup({
+      sessions: { create: vi.fn(), get: vi.fn(), claim: vi.fn(async () => null), remove: vi.fn() },
+    });
     const fake = submit();
     await expired.router.dispatch(fake.interaction);
     expect((fake.calls[1]?.payload as { content: string }).content).toBe(
@@ -233,6 +236,12 @@ describe('/draft', () => {
       );
       expect((fake.calls[1]?.payload as { components?: unknown[] }).components).toBeUndefined();
       expect(sessions.create).not.toHaveBeenCalled();
+    });
+
+    it('deletes the session of the form once it is claimed', async () => {
+      const { router, sessions } = setup();
+      await router.dispatch(submit(typed).interaction);
+      expect(sessions.remove).toHaveBeenCalledWith(SESSION);
     });
 
     it('has no button after refused, invalid or budget, or an image error', async () => {

@@ -14,7 +14,7 @@ In its PostgreSQL database:
 - events, answers and attendance; tickets (the answers of their form; the transcript is not in the database, see below); suggestions and votes; gift code redemptions;
 - translations, kept 30 days as a cache;
 - a log of the requests to the AI (`ai_calls`): who asked, when, the feature, the model, the tokens, the cost and the outcome, with the languages of a translation and, for a draft of the writing help, whether it was new or an update, where it was asked (the portal or `/draft`), how many screenshots and questions it had and whether it was published, and never the text; it is kept 13 months, and the Admins see it in AI usage and can download it as CSV, with the id of the person and not the name;
-- the drafts of the writing help (`writing_drafts`): the title, tags, messages and questions the assistant answered and, for an update, the messages of the post that were given to it; only the person who asked opens a draft, and it is deleted after 24 hours. The notes and the screenshots are not kept;
+- the drafts of the writing help (`writing_drafts`): the title, tags, messages and questions the assistant answered and, for an update, the messages of the post that were given to it; only the person who asked opens a draft, and it is deleted after 24 hours. The screenshots are not kept, and the notes are not either, except when `/draft` offers Try again (the assistant is busy, over its hourly limit or not answering): then the typed notes, title and language wait in `interaction_sessions` for at most 15 minutes, until the button is used or the hourly job deletes the expired row;
 - Ko-fi donations: the name and the message the donor chose to show, the amount, the currency and the tier (not the
   e-mail address);
 - for the portal: sessions and personal links (only SHA-256 hashes of their tokens), push subscriptions, the calendar
@@ -49,8 +49,9 @@ logs bodies.
 
 The writing help sends to Anthropic the notes and the screenshots a person gives it and, for an update, the text of
 the messages of the post. The draft it answers stays in the database for 24 hours and only the person who asked opens
-it; the notes are not kept. `ai_calls` keeps for 13 months who asked for a draft, when, with how many screenshots and
-questions, what it cost and whether it was published, never the text; the Admins read it in AI usage. Delete my data
+it; the notes are not kept, except that `/draft` holds them for at most 15 minutes when it offers Try again. `ai_calls`
+keeps for 13 months who asked for a draft, when, with how many screenshots and questions, what it cost and whether it
+was published, never the text; the Admins read it in AI usage. Delete my data
 deletes the drafts of the person and unlinks them from the rows of `ai_calls`, which stay for the costs.
 
 The bot sends pushes only to `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com` and the
@@ -99,6 +100,7 @@ What stays:
 | Images sent from the portal         | Until they reach Discord; an unused one, an hour.          |
 | Translations                        | 30 days.                                                   |
 | Drafts of the writing help          | 24 hours.                                                  |
+| Try again notes of `/draft`         | 15 minutes at most, deleted when used.                     |
 | Log of the AI requests (`ai_calls`) | 13 months.                                                 |
 | Cache of Discord media              | Until the cap of `PORTAL_MEDIA_CACHE_MB`.                  |
 | Backups made by the compose file    | 7 days.                                                    |
