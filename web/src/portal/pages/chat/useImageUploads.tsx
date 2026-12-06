@@ -17,12 +17,18 @@ export interface PickedImage {
 }
 
 /**
- * Up to 4 images that upload as soon as they are chosen, for a place (a channel, a post) or a forum (a new post). A
+ * Up to `max` images (4 by default, each up to `maxBytes`, 8 MB by default) that upload as soon as they are chosen, for a place (a channel, a post) or a forum (a new post). A
  * failure drops only that image and says so with `onError` (null clears it). The previews and the uploads still running
  * go with the component.
  */
-export function useImageUploads(placeId: string, onError: (text: string | null) => void) {
+export function useImageUploads(
+  placeId: string,
+  onError: (text: string | null) => void,
+  opts: { max?: number; maxBytes?: number } = {},
+) {
   const t = useT();
+  const max = opts.max ?? MAX_IMAGES;
+  const maxBytes = opts.maxBytes ?? MAX_BYTES;
   const [images, setImages] = useState<PickedImage[]>([]);
   const counter = useRef(0);
   const live = useRef<PickedImage[]>([]);
@@ -48,13 +54,13 @@ export function useImageUploads(placeId: string, onError: (text: string | null) 
   function add(files: FileList | null) {
     if (!files) return;
     onError(null);
-    let room = MAX_IMAGES - images.length;
+    let room = max - images.length;
     const all = Array.from(files);
-    if (all.length > room) onError(t('chat.tooManyImages', { max: MAX_IMAGES }));
+    if (all.length > room) onError(t('chat.tooManyImages', { max }));
     for (const file of all) {
       if (room <= 0) break;
-      if (file.size > MAX_BYTES) {
-        onError(t('upload.tooBig', { max: 8 }));
+      if (file.size > maxBytes) {
+        onError(t('upload.tooBig', { max: Math.round((maxBytes / 1024 / 1024) * 100) / 100 }));
         continue;
       }
       room--;

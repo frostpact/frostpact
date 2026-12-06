@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ImagePlus } from 'lucide-react';
-import type { PortalForum } from '@api/portal';
+import type { PortalForum, PortalWritingDraft } from '@api/portal';
 import { useForum } from '@portal/api/forums';
 import { useCreatePost } from '@portal/api/forumWrite';
+import { useWritingDraft } from '@portal/api/writing';
 import { useT } from '@portal/i18n';
 import { Alert } from '@portal/layout/Alert';
 import { PageError } from '@portal/layout/PageError';
@@ -14,6 +15,7 @@ import {
   MAX_POST_TITLE,
   choosableTags,
   clearPostDraft,
+  draftText,
   messageCount,
   postReady,
   postTextLimit,
@@ -31,6 +33,7 @@ import { MAX_IMAGES, PickedImages, useImageUploads } from '../chat/useImageUploa
 import { useMentionBox } from '../chat/useMentionBox';
 import { TagChooser } from './ForumFilters';
 import { ForumHeader } from './ForumHeader';
+import { HelpMeWrite } from './HelpMeWrite';
 
 /** The guidelines name no one: a mention in them shows as unknown, never an id. */
 const NO_NAMES = { users: {}, roles: {}, channels: {} };
@@ -84,6 +87,46 @@ function PostForm({ forum }: { forum: PortalForum }) {
   const images = useImageUploads(forum.id, setError);
   const filePicker = useRef<HTMLInputElement>(null);
   const textId = useId();
+  const me = usePortal();
+  const [questions, setQuestions] = useState<string[]>([]);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const linked = useWritingDraft(params.get('draft'));
+  const questionsId = useId();
+  const linkedApplied = useRef(false);
+
+  /** A draft of the assistant fills the form: title, tags the person may choose, text; the questions above. */
+  function applyDraft(draft: PortalWritingDraft, text: string) {
+    setTitle(draft.title ?? '');
+    setTags(validTags(forum, draft.tagIds));
+    box.load({ text: draftText(draft.messages), chosen: [] });
+    setQuestions(draft.questions);
+    setDraftId(draft.id);
+    setError(null);
+    setNotice(text);
+  }
+
+  // The effect below reads the latest `applyDraft`, which is new on every render.
+  const apply = useRef(applyDraft);
+  useEffect(() => {
+    apply.current = applyDraft;
+  });
+
+  // A link of /draft (?draft=<id>): its draft fills the form once, then the link leaves the address. The form takes
+  // the response of the server once, so the state is set from the effect.
+  /* oxlint-disable react/set-state-in-effect */
+  useEffect(() => {
+    if (linkedApplied.current || (!linked.data && !linked.error)) return;
+    linkedApplied.current = true;
+    if (linked.data) {
+      if (linked.data.kind === 'create' && linked.data.forumId === forum.id) {
+        apply.current(linked.data, t('writing.fromDiscord'));
+      } else setError(t('writing.otherForum'));
+    } else setError(portalErrorText(linked.error, t));
+    setParams({}, { replace: true });
+  }, [linked.data, linked.error, forum.id, t, setParams]);
+  /* oxlint-enable react/set-state-in-effect */
   const limit = postTextLimit(forum);
   const count = messageCount(box.content);
   // A tag the forum no longer offers to this person is not shown, so it cannot count or be sent.
@@ -103,6 +146,9 @@ function PostForm({ forum }: { forum: PortalForum }) {
     setTags([]);
     box.load({ text: '', chosen: [] });
     for (const image of images.images) images.remove(image);
+    setQuestions([]);
+    setDraftId(null);
+    setNotice(null);
     setError(null);
   }
 
@@ -114,6 +160,7 @@ function PostForm({ forum }: { forum: PortalForum }) {
         title: title.trim(),
         tags,
         content: box.content,
+        ...(draftId !== null && { draftId }),
         ...(images.ready.length > 0 && { uploadIds: images.ready.map((i) => i.uploadId!) }),
       },
       {
@@ -157,6 +204,26 @@ function PostForm({ forum }: { forum: PortalForum }) {
               <Markdown content={forum.guidelines} names={NO_NAMES} />
             </div>
           </details>
+        )}
+        {me.modules.writing && (
+          <HelpMeWrite forum={forum} onDraft={(draft) => applyDraft(draft, t('writing.filled'))} />
+        )}
+        {notice !== null && (
+          <p role="status" className="text-sm text-ink">
+            {notice}
+          </p>
+        )}
+        {questions.length > 0 && (
+          <section aria-labelledby={questionsId} className="card p-3">
+            <h2 id={questionsId} className="text-sm font-semibold text-ink">
+              {t('writing.questions')}
+            </h2>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink">
+              {questions.map((q, i) => (
+                <li key={i}>{q}</li>
+              ))}
+            </ol>
+          </section>
         )}
         <form
           className="space-y-4"
