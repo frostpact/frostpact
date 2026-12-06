@@ -232,7 +232,6 @@ export class ChatWriter {
   }
 
   async edit(who: PortalPerson, messageId: string, text: string): Promise<BridgeMessageRow> {
-    const { bridge } = this.d;
     const viewer = viewerOf(who);
     const row = await this.ownRow(who, messageId);
     if (row.status !== 'sent') throw forbidden();
@@ -241,6 +240,17 @@ export class ChatWriter {
     if (content.trim() === '') throw new UserFacingError(portalStrings.empty, { key: ERROR_KEYS.chatEmpty });
     this.checkLength(content, row.replyToId === null ? MAX_TEXT : MAX_REPLY_TEXT);
     this.take(viewer);
+    return this.rewrite(viewer, place, row, content);
+  }
+
+  /** The new text of an own message on Discord: its mentions, kept and new, as an edit of the person resolves them. */
+  private async rewrite(
+    viewer: Viewer,
+    place: PortalPlace,
+    row: BridgeMessageRow,
+    content: string,
+  ): Promise<BridgeMessageRow> {
+    const { bridge } = this.d;
     const ctx = await this.mentionContext(row.channelId);
     const resolved = await resolveMentions(content, ctx);
     const kept = await keptMentions(content, row.mentionedIdentityIds, ctx);
@@ -259,6 +269,60 @@ export class ChatWriter {
         }),
       }),
     );
+  }
+
+  /**
+   * Save of an update of the writing help: the messages of the body of a post (own, from the portal, checked by the
+   * caller) become `messages`: a changed one is edited, a new one goes at the end, one too many at the end is deleted.
+   * One action of the person: no limit per message and no slow mode. A failure halfway stops there (`incomplete`); what
+   * was written stays.
+   */
+  async applyUpdate(
+    who: PortalPerson,
+    postId: string,
+    rows: readonly BridgeMessageRow[],
+    messages: readonly string[],
+  ): Promise<{ incomplete: boolean }> {
+    const { bridge, deps } = this.d;
+    const viewer = viewerOf(who);
+    const place = await this.writable(viewer, postId);
+    try {
+      let username: string | null = null;
+      for (const [i, text] of messages.entries()) {
+        const content = text.trimEnd();
+        const row = rows[i];
+        if (row) {
+          if (row.content.trimEnd() !== content) await this.rewrite(viewer, place, row, content);
+          continue;
+        }
+        username ??= webhookUsername(await this.authorName(who));
+        const resolved = await resolveMentions(content, await this.mentionContext(postId));
+        await bridge.outbox.send(
+          {
+            approvedOnly: true,
+            channelId: postId,
+            authorIdentityId: viewer.identityId,
+            content: resolved.content,
+            replyToId: null,
+            mentionedIdentityIds: resolved.mentioned,
+            createdAt: deps.now(),
+          },
+          {
+            username,
+            prefix: '',
+            allowedMentions: allowedMentionsFor(resolved.content, {
+              users: resolved.users,
+              mentionEveryone: place.can.mentionEveryone,
+            }),
+          },
+        );
+      }
+      for (const row of rows.slice(messages.length).reverse()) await this.guard(bridge.outbox.remove(row.id));
+      return { incomplete: false };
+    } catch (err) {
+      deps.logger.error({ err, postId }, 'portal: an update of a post stopped halfway');
+      return { incomplete: true };
+    }
   }
 
   async remove(who: PortalPerson, messageId: string): Promise<void> {

@@ -4,6 +4,8 @@ import { splitText } from '../portal/chat/split.ts';
 /** The prompt asks for messages up to 1,900 characters: one fits a message of Discord with the fence of /draft. */
 export const DRAFT_MESSAGE_MAX = 1900;
 export const MAX_DRAFT_MESSAGES = 10;
+/** The notes of a request from the portal; /draft takes 4,000, the most a field of a Discord form holds. */
+export const MAX_PORTAL_NOTES = 8000;
 export const MAX_QUESTIONS = 5;
 export const MAX_CHANGES = 10;
 export const MAX_DRAFT_TITLE = 100;

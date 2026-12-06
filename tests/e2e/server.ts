@@ -30,7 +30,11 @@ import { ERASE_JOB, deleteOnDiscordJob, eraseBridgeData } from '../../src/module
 import { TranslateService } from '../../src/modules/translate/translateService.ts';
 import { TranslateRepo } from '../../src/modules/translate/translateRepo.ts';
 import { loadTranslateConfig } from '../../src/modules/translate/translateConfig.ts';
+import { WritingDrafts } from '../../src/modules/writing/drafts.ts';
+import { WritingService } from '../../src/modules/writing/writingService.ts';
 import { FakeTranslator } from '../fakes/fakeTranslator.ts';
+import { FakeWriter } from '../fakes/fakeWriter.ts';
+import { WRITING_TEST_DEFAULTS } from '../int/helpers/aiEnv.ts';
 import { truncateAll } from '../int/helpers/db.ts';
 import { adminEnv, PERSONAS } from '../int/helpers/adminEnv.ts';
 import { lookedUp } from '../fakes/accountData.ts';
@@ -84,6 +88,8 @@ const env = await adminEnv(
   },
   { provider: new E2eLookup(), redeemer: new E2eRedeemer(), pollMs: 500, portalUrl: E2E_PORTAL_ORIGIN },
 );
+// The writing help with the FakeWriter, on the defaults of the bot, as the writing module registers them.
+env.ai.settings.register('writing', WRITING_TEST_DEFAULTS);
 // The gift code queue runs as in the bot: a code added from the panel is checked, then redeemed for every account,
 // one request at a time, the pause between two requests real.
 const worker = new RedeemWorker({
@@ -233,6 +239,15 @@ const portalDeps: PortalDeps = {
     settings: () => env.ai.settings.get('translate'),
     ledger: env.ai.ledger,
     publicTtlMin: 10,
+    clock: () => new Date(),
+  }),
+  writing: new WritingService({
+    writer: new FakeWriter(),
+    drafts: new WritingDrafts(handle.db),
+    ledger: env.ai.ledger,
+    audit: env.audit,
+    logger: env.logger,
+    settings: () => env.ai.settings.get('writing'),
     clock: () => new Date(),
   }),
   live: env.live,

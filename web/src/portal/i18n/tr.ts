@@ -471,4 +471,8 @@ export const tr = {
   'forums.lock': 'Gönderiyi kilitle',
   'forums.unlock': 'Gönderinin kilidini aç',
   'forums.postMenu': 'Gönderi seçenekleri',
+  'writing.imageTooBig': 'Asistan için bir görsel en fazla 3,75 MB olabilir.',
+  'writing.postTooLong': 'Bu gönderide asistan için çok fazla mesaj var.',
+  'writing.postChanged': 'Gönderi taslaktan sonra değişti: güncellemeyi yeniden iste.',
+  'writing.notSaveable': 'Bu güncelleme portaldan kaydedilemez: kopyala.',
 } satisfies Catalog;

@@ -21,6 +21,7 @@ import { IdentityLinkRequests } from '../../core/identity/linkRequests.ts';
 import { CalendarService } from './calendar/calendar.ts';
 import { MANIFEST_PATH, portalManifest } from './manifest.ts';
 import { ForumReader } from './chat/forumReader.ts';
+import { DraftWriter } from './chat/draftWriter.ts';
 import { ChatNames } from './chat/names.ts';
 import { PeoplePicks } from './people.ts';
 import { ChatReader } from './chat/reader.ts';
@@ -67,6 +68,7 @@ import { mountTicketRoutes } from './routes/tickets.ts';
 import { mountSilenceRoutes } from './routes/silence.ts';
 import { mountTranslateRoutes } from './routes/translate.ts';
 import { mountUploadRoutes, UPLOAD_PATH } from './routes/uploads.ts';
+import { mountWritingRoutes, WRITING_DRAFTS_PATH } from './routes/writing.ts';
 import type { ChatServices, PortalServices } from './routes/services.ts';
 
 /** The audit actions that change the lists of the tickets; `suggestion.author_lookup` changes nothing, so it is not listed. */
@@ -138,7 +140,10 @@ export function createPortalApp(deps: PortalDeps): {
       forums: new ForumReader({ bridge: deps.chat, names, reader, now: deps.now }),
       stream: new ChatStream({ reader, bridge: deps.chat, logger: deps.logger }),
       writer,
-      posts: new PostWriter({ deps, bridge: deps.chat, writer }),
+      posts: new PostWriter({ deps, bridge: deps.chat, writer, writing: deps.writing }),
+      drafts: deps.writing
+        ? new DraftWriter({ deps, bridge: deps.chat, writer, writing: deps.writing })
+        : null,
     };
   }
   const hub = new SseHub({ live: deps.live, logger: deps.logger, groupsOf: portalGroups, ...deps.sse });
@@ -200,8 +205,10 @@ export function createPortalApp(deps: PortalDeps): {
 
   // The API: CSRF and body rules on every change, then the person of the session.
   app.use('/api/*', csrfGuard(deps.publicUrl, 'X-Portal'));
-  // JSON of 16 KB everywhere but the upload of an image, which has its own limit and form.
-  app.use('/api/*', except(UPLOAD_PATH, ...jsonBodyOnly(16 * 1024)));
+  // JSON of 16 KB everywhere but the upload of an image, which has its own limit and form, and the notes of the writing
+  // help: 8,000 characters of up to 4 bytes each, and the JSON around them.
+  app.use('/api/*', except([UPLOAD_PATH, WRITING_DRAFTS_PATH], ...jsonBodyOnly(16 * 1024)));
+  app.use(WRITING_DRAFTS_PATH, ...jsonBodyOnly(64 * 1024));
   app.use('/api/portal/*', async (_c, next) => {
     if (!deps.ready()) throw new ApiError(503, 'starting', webStrings.starting);
     // Every audit row written inside a portal request gets via: portal.
@@ -238,6 +245,7 @@ export function createPortalApp(deps: PortalDeps): {
   mountStaffPanelRoutes(app, s);
   mountUploadRoutes(app, s);
   mountTranslateRoutes(app, s);
+  mountWritingRoutes(app, s);
   mountSilenceRoutes(app, s);
   mountChannelStateRoutes(app, s);
   mountStreamRoutes(app, s);

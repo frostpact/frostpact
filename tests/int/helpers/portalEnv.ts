@@ -133,6 +133,7 @@ export async function portalEnv<P extends PlayerDataProvider = FakePlayerData>(
     },
     chat: e.bridge,
     translate: null,
+    writing: over.writing ?? null,
     live: e.live,
     guildId: 'guild-1',
     picksKey: Buffer.alloc(32, 7),

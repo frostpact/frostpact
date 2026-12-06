@@ -455,4 +455,8 @@ export const zhCN = {
   'forums.lock': '锁定帖子',
   'forums.unlock': '解锁帖子',
   'forums.postMenu': '帖子选项',
+  'writing.imageTooBig': '给助手的图片最大为 3.75 MB。',
+  'writing.postTooLong': '这个帖子的消息太多，助手无法处理。',
+  'writing.postChanged': '草稿生成后帖子已改动：请重新请求更新。',
+  'writing.notSaveable': '这个更新无法在门户中保存：请复制它。',
 } satisfies Catalog;
