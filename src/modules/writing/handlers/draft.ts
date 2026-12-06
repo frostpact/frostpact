@@ -1,4 +1,7 @@
 import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
   LabelBuilder,
   MessageFlags,
@@ -24,11 +27,20 @@ import type { WritingService } from '../writingService.ts';
 export const DRAFT_SESSION = 'writing-draft';
 const IMAGE_OPTIONS = ['image1', 'image2', 'image3'] as const;
 
-/** What the command keeps for the form: the forum and the attachments (the form does not carry them). */
+/**
+ * What the command keeps for the form: the forum and the attachments (the form does not carry them). After an answer
+ * that did not come, also what was typed, to fill the form again.
+ */
 interface DraftSession {
   forumId: string;
   images: { url: string; size: number }[];
+  notes?: string;
+  title?: string;
+  language?: string;
 }
+
+/** The outcomes where the same text may work a moment later. */
+const RETRIABLE = new Set(['busy', 'limited', 'unavailable']);
 
 export const draftCommands = [
   (() => {
@@ -51,9 +63,25 @@ export const draftCommands = [
   })(),
 ];
 
-export function draftModal(sessionId: string): ModalBuilder {
-  const input = (id: string, style: TextInputStyle, max: number, required: boolean) =>
-    new TextInputBuilder().setCustomId(id).setStyle(style).setMaxLength(max).setRequired(required);
+export function draftModal(
+  sessionId: string,
+  prefill?: { notes: string; title: string; language: string },
+): ModalBuilder {
+  const input = (
+    id: 'notes' | 'language' | 'title',
+    style: TextInputStyle,
+    max: number,
+    required: boolean,
+  ) => {
+    const field = new TextInputBuilder()
+      .setCustomId(id)
+      .setStyle(style)
+      .setMaxLength(max)
+      .setRequired(required);
+    // Discord refuses an empty value.
+    const value = prefill?.[id];
+    return value ? field.setValue(value) : field;
+  };
   return new ModalBuilder()
     .setCustomId(encodeId('writing', 'draft-submit', [sessionId]))
     .setTitle(s.modalTitle)
@@ -75,7 +103,7 @@ export function draftModal(sessionId: string): ModalBuilder {
 
 export interface DraftHandlerDeps {
   service: Pick<WritingService, 'write'>;
-  sessions: Pick<SessionStore, 'create' | 'claim'>;
+  sessions: Pick<SessionStore, 'create' | 'get' | 'claim'>;
   identities: Pick<IdentityRepo, 'forDiscord'>;
   /** What the person may do in the forum, now. */
   forum: (userId: string, forumId: string) => Promise<MemberForum | null>;
@@ -148,7 +176,25 @@ export function registerDraftHandlers(router: InteractionRouter, d: DraftHandler
       },
       current: null,
     });
-    if (outcome.kind !== 'written') return respond(i, { content: outcomeText(outcome) });
+    if (outcome.kind !== 'written') {
+      if (!RETRIABLE.has(outcome.kind)) return respond(i, { content: outcomeText(outcome) });
+      // What was typed (the language as written) waits in a new session for the button.
+      const again: DraftSession = {
+        forumId: session.forumId,
+        images: session.images,
+        notes,
+        title,
+        language: typed,
+      };
+      const id = await d.sessions.create(i.user.id, DRAFT_SESSION, again);
+      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(encodeId('writing', 'draft-retry', [id]))
+          .setLabel(s.tryAgain)
+          .setStyle(ButtonStyle.Secondary),
+      );
+      return respond(i, { content: outcomeText(outcome), components: [row] });
+    }
     const link =
       forum.linked && d.portalUrl
         ? `${d.portalUrl}/portal/chat/forum/${session.forumId}/new?draft=${outcome.draft.id}`
@@ -158,5 +204,18 @@ export function registerDraftHandlers(router: InteractionRouter, d: DraftHandler
     for (const content of reply.messages) {
       await i.followUp({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     }
+  });
+
+  router.component('writing:draft-retry', async (i, [sessionId = '']) => {
+    if (!i.isButton()) return;
+    const session = (await d.sessions.get(sessionId, i.user.id, DRAFT_SESSION)) as DraftSession | null;
+    if (!session) return respond(i, { content: s.formExpired });
+    await i.showModal(
+      draftModal(sessionId, {
+        notes: session.notes ?? '',
+        title: session.title ?? '',
+        language: session.language ?? '',
+      }),
+    );
   });
 }

@@ -47,6 +47,7 @@ function setup(over: Partial<DraftHandlerDeps> = {}, outcome: WriteOutcome = { k
   const write = vi.fn(async (_req: WriteRequest) => outcome);
   const sessions = {
     create: vi.fn(async () => SESSION),
+    get: vi.fn(async (): Promise<unknown> => null),
     claim: vi.fn(async () => ({
       forumId: FORUM,
       images: [{ url: 'https://cdn.discordapp.com/a/1.png', size: 16 }],
@@ -173,7 +174,7 @@ describe('/draft', () => {
   });
 
   it('says when the form expired or there is no draft', async () => {
-    const expired = setup({ sessions: { create: vi.fn(), claim: vi.fn(async () => null) } });
+    const expired = setup({ sessions: { create: vi.fn(), get: vi.fn(), claim: vi.fn(async () => null) } });
     const fake = submit();
     await expired.router.dispatch(fake.interaction);
     expect((fake.calls[1]?.payload as { content: string }).content).toBe(
@@ -185,5 +186,117 @@ describe('/draft', () => {
     expect((again.calls[1]?.payload as { content: string }).content).toContain(
       'The writing help is paused until',
     );
+  });
+
+  describe('Try again', () => {
+    const RETRY = '7a1b2c3d-1b2c-4d3e-8f40-516273849def';
+    const typed = { notes: 'bear trap at 12', language: 'Italiano', title: 'Trappola' };
+    const images = [{ url: 'https://cdn.discordapp.com/a/1.png', size: 16 }];
+    const buttonOf = (payload: unknown) =>
+      (
+        payload as { components: { toJSON(): { components: Record<string, unknown>[] } }[] }
+      ).components[0]?.toJSON().components[0];
+
+    it.each([
+      ['busy', { kind: 'busy' } as const, 'Your other draft is still being written: wait for it.'],
+      [
+        'limited',
+        { kind: 'limited', retryAfterSeconds: 600 } as const,
+        'You asked for many drafts in the last hour: try again in 10 min.',
+      ],
+      ['unavailable', { kind: 'unavailable' } as const, "The assistant didn't answer, try again."],
+    ])('keeps what was typed and offers Try again after %s', async (_name, outcome, text) => {
+      const { router, sessions } = setup({}, outcome);
+      sessions.create.mockResolvedValue(RETRY);
+      const fake = submit(typed);
+      await router.dispatch(fake.interaction);
+      expect(sessions.create).toHaveBeenCalledWith('m1', 'writing-draft', {
+        forumId: FORUM,
+        images,
+        ...typed,
+      });
+      const reply = fake.calls[1]?.payload as { content: string };
+      expect(reply.content).toBe(text);
+      expect(buttonOf(reply)).toMatchObject({
+        custom_id: `writing:draft-retry:v1:${RETRY}`,
+        label: 'Try again',
+        style: 2,
+      });
+    });
+
+    it('has no button after refused, invalid or budget, or an image error', async () => {
+      const outcomes: WriteOutcome[] = [
+        { kind: 'refused' },
+        { kind: 'invalid' },
+        { kind: 'budget', until: new Date('2027-01-01T00:00:00Z') },
+      ];
+      for (const outcome of outcomes) {
+        const { router, sessions } = setup({}, outcome);
+        const fake = submit(typed);
+        await router.dispatch(fake.interaction);
+        expect((fake.calls[1]?.payload as { components?: unknown[] }).components).toBeUndefined();
+        expect(sessions.create).not.toHaveBeenCalled();
+      }
+      const gone = setup({ download: vi.fn(async () => Promise.reject(new Error('gone'))) });
+      const fake = submit(typed);
+      await gone.router.dispatch(fake.interaction);
+      expect((fake.calls[1]?.payload as { components?: unknown[] }).components).toBeUndefined();
+      expect(gone.sessions.create).not.toHaveBeenCalled();
+    });
+
+    const retry = () =>
+      fakeInteraction({ kind: 'button', customId: `writing:draft-retry:v1:${RETRY}`, userId: 'm1' });
+
+    it('opens the form again with the three values, only the non-empty ones', async () => {
+      const { router, sessions } = setup();
+      sessions.get.mockResolvedValue({ forumId: FORUM, images, notes: 'n', title: '', language: 'Italiano' });
+      const fake = retry();
+      await router.dispatch(fake.interaction);
+      expect(sessions.get).toHaveBeenCalledWith(RETRY, 'm1', 'writing-draft');
+      expect(fake.calls.map((c) => c.method)).toEqual(['showModal']);
+      const json = (fake.calls[0]?.payload as ModalBuilder).toJSON();
+      expect(json.custom_id).toBe(`writing:draft-submit:v1:${RETRY}`);
+      const inputs = json.components.map(
+        (c) => (c as { component: { custom_id: string; value?: string } }).component,
+      );
+      expect(inputs.map((c) => [c.custom_id, c.value])).toEqual([
+        ['notes', 'n'],
+        ['language', 'Italiano'],
+        ['title', undefined],
+      ]);
+    });
+
+    it('says the form expired when the session is gone', async () => {
+      const { router } = setup();
+      const fake = retry();
+      await router.dispatch(fake.interaction);
+      expect(fake.calls[0]).toMatchObject({
+        method: 'reply',
+        payload: { content: 'This form expired: use /draft again.', flags: MessageFlags.Ephemeral },
+      });
+    });
+
+    it('lets the reopened form be sent once: the session is claimed as before', async () => {
+      const { router, sessions } = setup();
+      sessions.claim
+        .mockResolvedValueOnce({ forumId: FORUM, images: [] })
+        .mockResolvedValueOnce(null as never);
+      const send = () =>
+        fakeInteraction({
+          kind: 'modal',
+          customId: `writing:draft-submit:v1:${RETRY}`,
+          userId: 'm1',
+          fields: { notes: 'n', language: '', title: '' },
+        });
+      const first = send();
+      await router.dispatch(first.interaction);
+      expect(sessions.claim).toHaveBeenCalledWith(RETRY, 'm1', 'writing-draft');
+      expect(first.calls.map((c) => c.method)).toContain('followUp');
+      const second = send();
+      await router.dispatch(second.interaction);
+      expect((second.calls[1]?.payload as { content: string }).content).toBe(
+        'This form expired: use /draft again.',
+      );
+    });
   });
 });

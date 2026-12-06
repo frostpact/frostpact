@@ -22,6 +22,8 @@ All notable changes to Frostpact are listed here. The format follows
 
 - The questions and changes of the writing help are cut at 300 characters, so a reply of `/draft` fits a message of
   Discord.
+- When the assistant is busy, over its hourly limit or not answering, `/draft` offers Try again with the form filled
+  in, so the notes are not typed again.
 
 ## [0.2.0] - 2026-12-06
 
