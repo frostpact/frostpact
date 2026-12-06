@@ -189,12 +189,13 @@ The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat o
   one keeps its first message until its page is opened or it comes back. The events of the threads (`ThreadCreate`,
   `ThreadUpdate`, `ChannelUpdate`) keep them current, and `ForumSync` (`src/modules/bridge/forumSync.ts`) reads every
   forum again: completely at the start, the active posts and those archived since the last reading every 10 minutes
-  (job `bridge.sync_forums`). A post leaves the portal only when Discord says it is gone. The Chat shows a forum as one
-  entry with the sums of its posts; writing in a post needs Send Messages in Threads, a locked post is read-only, and a
+  (job `bridge.sync_forums`); each reading of a forum joins the active posts the bot is not in. A post leaves the
+  portal only when Discord says it is gone. The Chat shows a forum as one entry with the sums of its posts; writing in a post needs Send Messages in Threads, a locked post is read-only, and a
   closed post is opened before a message from the portal goes. The forum of #suggestions keeps its own page.
 - **Writing in forums.** `ForumPosting` writes the posts of the linked forums: a new post goes with the webhook of the
   forum (`thread_name`, `applied_tags`), is linked at once, with the person who wrote it in the portal as its author, and its first message
   becomes a message of the portal (`BridgeOutbox.adopt`); the rest of a long text goes through the outbox, in order.
+  If the answer of Discord to a new post is lost, the post is looked for before the portal says it was not made.
   Changes and deletes go to Discord first; the portal applies what Discord says afterwards (`getPost`, then
   `ForumSync.updated`, the same code the Discord events use). `portal_follows` keeps who follows a post or a forum; `FollowPushes`
   pushes the new messages and posts.
@@ -261,8 +262,8 @@ The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat o
 
 - **CSRF.** Every `POST`, `PUT`, `PATCH` and `DELETE` of the API and of Sign out needs the header `X-Admin: 1` (panel)
   or `X-Portal: 1` (portal) and an `Origin` equal to the public origin; a request without `Origin` is refused
-  (`csrfGuard`, `src/core/web/security.ts`). Bodies are JSON only, up to 64 KB in the panel and 16 KB in the portal; the
-  upload of an image is the one form, with its own limit.
+  (`csrfGuard`, `src/core/web/security.ts`). Bodies are JSON only, up to 64 KB in the panel and 16 KB in the portal (64 KB
+  for a new forum post and for the notes of the writing help); the upload of an image is the one form, with its own limit.
 - **Content Security Policy.** Panel: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;
   font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'none';
   form-action 'self'; frame-ancestors 'none'`. The portal adds `blob:` to `img-src` (previews of images about to be
@@ -319,7 +320,8 @@ The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat o
   messages and reactions skip the events of other servers.
 - The portal speaks English, German, French, Spanish, Brazilian Portuguese, Italian, Russian, Turkish and Simplified Chinese; the panel and the texts on Discord are in English.
 - Sizes: images from the portal 8 MB, Discord media 25 MB, a chat message 2000 characters (a reply 1700), JSON bodies
-  16 KB (portal) and 64 KB (panel), Ko-fi bodies 16 KB.
+  16 KB (portal; 64 KB for a new forum post and for the notes of the writing help) and 64 KB (panel), Ko-fi bodies
+  16 KB.
 - Times: 30 seconds per database statement (the migrations have no limit), 5 minutes before a stuck job of the chat
   stops holding its channel, 10 minutes to catch up one channel, 30 seconds to receive a request on the listeners of the
   panel and the portal (10 seconds on the webhook listener).
