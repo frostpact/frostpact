@@ -445,6 +445,28 @@ describe('Save keeps the messages of the post in place', () => {
     ]);
   });
 
+  it('says which messages of the post have images, and nothing for a new post or an unsaveable update', async () => {
+    const s = await setup();
+    const { w, askUpdate, draftOf, create } = s;
+    const postId = await postOf(s, 'Trap 1 at 12:00', [
+      { content: '', image: true },
+      { content: 'Map above' },
+    ]);
+    w.writer.queue.push(update(['Trap 1 at 12:00', '', 'Map above, Trap 2 at 20:00']));
+    const draft = await draftOf(await askUpdate(postId));
+    expect(draft.saveable).toBe(true);
+    expect(draft.currentFiles).toEqual([false, true, false]);
+    const fresh = await draftOf(await s.e.portalGet(`${DRAFTS}/${draft.id}`, s.cookie));
+    expect(fresh.currentFiles).toEqual([false, true, false]);
+
+    w.writer.queue.push(update(['Trap 1 at 12:00', 'Map above, Trap 2 at 20:00']));
+    const unsaveable = await draftOf(await askUpdate(postId));
+    expect(unsaveable.saveable).toBe(false);
+    expect(unsaveable.currentFiles).toBeNull();
+
+    expect((await draftOf(await create())).currentFiles).toBeNull();
+  });
+
   it('does not save an update that would empty a message of text or add an empty one', async () => {
     const s = await setup();
     const { w, askUpdate, draftOf, ownPost } = s;

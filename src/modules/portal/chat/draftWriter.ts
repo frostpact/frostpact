@@ -129,7 +129,7 @@ export class DraftWriter {
         current: null,
       });
       if (outcome.kind !== 'written') throw refusal(outcome);
-      return present(outcome.draft, false);
+      return present(outcome.draft, { saveable: false, currentFiles: null });
     }
     // Silenced: no call of the model (and no reading of the post on Discord) for an update Save could not write.
     await assertCanWrite(deps.db, viewer, now);
@@ -159,7 +159,10 @@ export class DraftWriter {
     const draft = await this.d.writing.draft(viewer.identityId, id);
     if (draft === null) throw notFound();
     if (draft === 'expired') throw expired();
-    return present(draft, draft.kind === 'update' ? await this.saveable(viewer, draft) : false);
+    return present(
+      draft,
+      draft.kind === 'update' ? await this.saveable(viewer, draft) : { saveable: false, currentFiles: null },
+    );
   }
 
   async save(who: PortalPerson, id: string): Promise<SavedWritingUpdate> {
@@ -256,8 +259,12 @@ export class DraftWriter {
     return { kind: 'ok', rows };
   }
 
-  private async saveable(viewer: Viewer, draft: WritingDraft): Promise<boolean> {
-    return (await this.state(viewer, draft)).kind === 'ok';
+  /** Whether Save can write the update, and which messages of the post have files (the ones Save leaves in place). */
+  private async saveable(viewer: Viewer, draft: WritingDraft): Promise<Saveable> {
+    const state = await this.state(viewer, draft);
+    if (state.kind !== 'ok') return { saveable: false, currentFiles: null };
+    const files = new Map(state.rows.map((r) => [String(r.id), r.attachments.length > 0]));
+    return { saveable: true, currentFiles: (draft.current ?? []).map((c) => files.get(c.id) ?? false) };
   }
 
   /** The screenshots of the person, uploaded within the hour and not used by a message, as the model reads them. */
@@ -276,7 +283,13 @@ export class DraftWriter {
   }
 }
 
-function present(draft: WritingDraft, saveable: boolean): PortalWritingDraft {
+/** What the portal shows of an update beside its texts. */
+interface Saveable {
+  saveable: boolean;
+  currentFiles: boolean[] | null;
+}
+
+function present(draft: WritingDraft, { saveable, currentFiles }: Saveable): PortalWritingDraft {
   return {
     id: draft.id,
     kind: draft.kind,
@@ -290,6 +303,7 @@ function present(draft: WritingDraft, saveable: boolean): PortalWritingDraft {
     questions: draft.questions,
     current: draft.current?.map((c) => c.content) ?? null,
     saveable,
+    currentFiles,
     expiresAt: draft.expiresAt.toISOString(),
   };
 }

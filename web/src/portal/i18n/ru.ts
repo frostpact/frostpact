@@ -541,6 +541,7 @@ export const ru = {
   'writing.changes': 'Что меняется',
   'writing.message': 'Сообщение {n}',
   'writing.unchanged': 'Без изменений',
+  'writing.hasFiles': 'Есть изображения',
   'writing.changed': 'Изменено',
   'writing.added': 'Новое',
   'writing.removed': 'Удалено',

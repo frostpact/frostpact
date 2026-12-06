@@ -24,6 +24,7 @@ All notable changes to Frostpact are listed here. The format follows
   Discord.
 - When the assistant is busy, over its hourly limit or not answering, `/draft` offers Try again with the form filled
   in, so the notes are not typed again.
+- Update with AI marks the messages of the post that have images, since Save leaves the images where they are.
 
 ## [0.2.0] - 2026-12-06
 

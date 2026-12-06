@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ImagePlus } from 'lucide-react';
+import { ImagePlus, Images } from 'lucide-react';
 import type { PortalForum, PortalForumPost, PortalLanguage, PortalWritingDraft } from '@api/portal';
 import { useSaveUpdate, useWriteDraft } from '@portal/api/writing';
 import { LANGUAGES, useT, type MessageKey } from '@portal/i18n';
@@ -155,7 +155,7 @@ const STATUS: Record<MessageChange['kind'], MessageKey> = {
   removed: 'writing.removed',
 };
 
-function UpdateResult({
+export function UpdateResult({
   forumId,
   postId,
   draft,
@@ -260,6 +260,12 @@ function UpdateResult({
               <span>{t('writing.message', { n: n + 1 })}</span>
               <span className="text-xs font-normal text-ink-muted">{t(STATUS[change.kind])}</span>
             </h3>
+            {draft.currentFiles?.[n] === true && (
+              <p className="mt-1 flex items-center gap-1 text-xs text-ink-muted">
+                <Images className="size-3.5" aria-hidden="true" />
+                {t('writing.hasFiles')}
+              </p>
+            )}
             <MessageDiff change={change} />
             {!draft.saveable && change.kind !== 'removed' && (
               <Button type="button" variant="outline" className="mt-2" onClick={() => copy(n)}>

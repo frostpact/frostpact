@@ -528,6 +528,7 @@ export const ptBR = {
   'writing.changes': 'O que muda',
   'writing.message': 'Mensagem {n}',
   'writing.unchanged': 'Sem mudanças',
+  'writing.hasFiles': 'Tem imagens',
   'writing.changed': 'Alterada',
   'writing.added': 'Nova',
   'writing.removed': 'Removida',

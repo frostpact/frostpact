@@ -496,6 +496,7 @@ export const en = {
   'writing.changes': 'What changes',
   'writing.message': 'Message {n}',
   'writing.unchanged': 'Unchanged',
+  'writing.hasFiles': 'Has images',
   'writing.changed': 'Changed',
   'writing.added': 'New',
   'writing.removed': 'Removed',
