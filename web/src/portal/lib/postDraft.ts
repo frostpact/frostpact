@@ -156,3 +156,14 @@ export function postReady(
     (!forum.requireTag || open.length > 0)
   );
 }
+
+/** The notes and the screenshots of the writing help, as the server takes them. */
+export const MAX_WRITING_NOTES = 8000;
+export const MAX_WRITING_IMAGES = 5;
+/** 3.75 MiB: 5 MiB once in base64, the most the assistant takes for one image. */
+export const MAX_WRITING_IMAGE_BYTES = 3_932_160;
+
+/** The messages of a draft as one text of the form: Post splits it again at the paragraphs. */
+export function draftText(messages: readonly string[]): string {
+  return messages.join('\n\n');
+}

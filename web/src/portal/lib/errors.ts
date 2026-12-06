@@ -32,6 +32,18 @@ export function portalErrorText(err: unknown, t: Translate): string {
       return t('upload.tooBig', { max: 8 });
     case 'unsupported':
       return t('upload.type');
+    case 'ai_paused':
+      return t('writing.paused', { date: String(err.params?.date ?? '') });
+    case 'ai_limit':
+      return t('writing.limit', { minutes: Number(err.params?.minutes ?? 60) });
+    case 'ai_refused':
+      return t('writing.refused');
+    case 'ai_invalid':
+      return t('writing.invalid');
+    case 'ai_unavailable':
+      return t('writing.unavailable');
+    case 'draft_expired':
+      return t('writing.expired');
     case 'rejected':
       return err.message;
     default:
