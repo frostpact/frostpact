@@ -209,7 +209,11 @@ function PostForm({ forum }: { forum: PortalForum }) {
           </details>
         )}
         {me.modules.writing && (
-          <HelpMeWrite forum={forum} onDraft={(draft) => applyDraft(draft, t('writing.filled'))} />
+          <HelpMeWrite
+            forum={forum}
+            title={title.trim()}
+            onDraft={(draft) => applyDraft(draft, t('writing.filled'))}
+          />
         )}
         <p role="status" className={notice !== null ? 'text-sm text-ink' : undefined}>
           {notice ?? ''}

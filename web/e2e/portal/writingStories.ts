@@ -12,20 +12,24 @@ export function describeWritingStories(): void {
     test.describe(`the writing help in the ${theme} theme`, () => {
       test.use({ colorScheme: theme, reducedMotion: 'reduce' });
 
-      test('Help me write fills the form, and the post goes with the draft', async ({ page }) => {
+      test('Help me write fills the form with the title given, and the post goes with the draft', async ({
+        page,
+      }) => {
         await signInToChat(page);
         await openForum(page, 'help');
         await page.getByRole('link', { name: 'New post' }).click();
+        // The title already in the form goes to the assistant, which keeps it.
+        await page.getByLabel('Title').fill('Rally tips');
         await page.getByRole('button', { name: 'Help me write' }).click();
         await page.getByLabel('Notes for the assistant').fill('Join every rally, be there at 12:00 UTC.');
         await checkPage(page, 'Help me write');
         await page.getByRole('button', { name: 'Write draft' }).click();
         await expect(page.getByRole('status').filter({ hasText: 'The draft is in the form' })).toBeVisible();
-        await expect(page.getByLabel('Title')).toHaveValue('Bear Trap tips');
+        await expect(page.getByLabel('Title')).toHaveValue('Rally tips');
         await expect(page.getByRole('heading', { name: 'Questions from the assistant' })).toBeVisible();
         await expect(page.getByText('At what time does it start?')).toBeVisible();
         await page.getByRole('button', { name: 'Post', exact: true }).click();
-        await expect(page.getByRole('heading', { name: 'Bear Trap tips', level: 1 })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Rally tips', level: 1 })).toBeVisible();
         await expect(
           page.getByRole('log').getByText('Join every rally, be there at 12:00 UTC.'),
         ).toBeVisible();
