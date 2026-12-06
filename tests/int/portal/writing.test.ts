@@ -292,6 +292,34 @@ describe('Update with AI', () => {
     expect(w.writer.calls).toHaveLength(0);
   });
 
+  it('writes the messages of an update once when two Saves of the same draft come together', async () => {
+    const { e, askUpdate, draftOf, ownPost, save, errorOf, onDiscord } = await setup();
+    const postId = await ownPost();
+    const draft = await draftOf(await askUpdate(postId));
+    expect(draft.saveable).toBe(true);
+    const [one, two] = await Promise.all([save(draft.id), save(draft.id)]);
+    await e.bridge.outbox.idle();
+    expect([one.status, two.status].sort()).toEqual([200, 422]);
+    const refused = one.status === 200 ? two : one;
+    expect((await errorOf(refused)).key).toBe('writing.postChanged');
+    expect(onDiscord(postId).filter((t) => t.includes('Trap 2 at 20:00'))).toHaveLength(1);
+    expect(onDiscord(postId)).toHaveLength(2);
+  });
+
+  it('refuses the second of two drafts of the same post saved together', async () => {
+    const { e, w, askUpdate, draftOf, ownPost, save, errorOf, onDiscord } = await setup();
+    const postId = await ownPost();
+    w.writer.queue.push(update([A, B, 'Trap 3 at 21:00']));
+    const first = await draftOf(await askUpdate(postId));
+    w.writer.queue.push(update([A, B, 'Trap 4 at 22:00']));
+    const second = await draftOf(await askUpdate(postId));
+    const [one, two] = await Promise.all([save(first.id), save(second.id)]);
+    await e.bridge.outbox.idle();
+    expect([one.status, two.status]).toEqual([200, 422]);
+    expect((await errorOf(two)).key).toBe('writing.postChanged');
+    expect(onDiscord(postId)).toEqual([A, B, 'Trap 3 at 21:00']);
+  });
+
   it('does not add a message after the answers of others, and adds it at the end when there are none', async () => {
     const { e, w, sasha, olgaCookie, askUpdate, draftOf, ownPost, say, save, onDiscord } = await setup();
     const answered = await ownPost();

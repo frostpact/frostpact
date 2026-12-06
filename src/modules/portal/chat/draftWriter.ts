@@ -3,6 +3,7 @@ import { ERROR_KEYS } from '../../../core/errorKeys.ts';
 import { UserFacingError } from '../../../core/errors.ts';
 import { ApiError, webStrings } from '../../../core/web/errors.ts';
 import { viewerOf, type Viewer } from '../../bridge/access.ts';
+import { KeyedQueue } from '../../bridge/queue.ts';
 import type { BridgeMessageRow } from '../../bridge/repo.ts';
 import type { BridgeServices } from '../../bridge/services.ts';
 import { MAX_DRAFT_MESSAGES } from '../../writing/answer.ts';
@@ -87,6 +88,8 @@ function refusal(outcome: Exclude<WriteOutcome, { kind: 'written' }>): ApiError 
 /** The writing help of the portal: who may ask, with what, and the Save of an update. */
 export class DraftWriter {
   private readonly d: DraftWriterDeps;
+  /** One Save at a time per post; the bot is one process, so a queue in memory is enough. */
+  private readonly saving = new KeyedQueue();
 
   constructor(d: DraftWriterDeps) {
     this.d = d;
@@ -165,15 +168,21 @@ export class DraftWriter {
     if (draft === null) throw notFound();
     if (draft === 'expired') throw expired();
     if (draft.kind !== 'update' || draft.postId === null) throw notFound();
-    const state = await this.state(viewer, draft);
-    if (state.kind === 'changed') {
-      throw new UserFacingError(portalStrings.writingPostChanged, { key: ERROR_KEYS.writingPostChanged });
-    }
-    if (state.kind === 'not_saveable') {
-      throw new UserFacingError(portalStrings.writingNotSaveable, { key: ERROR_KEYS.writingNotSaveable });
-    }
-    const done = await this.d.writer.applyUpdate(who, draft.postId, state.rows, draft.messages);
-    await this.d.writing.published(viewer.identityId, draft.id, draft.postId);
+    const postId = draft.postId;
+    // From the check of the post to the mark of the draft, one Save at a time per post: the second one reads the post
+    // again and finds it changed, instead of adding the new messages twice.
+    const done = await this.saving.run(postId, async () => {
+      const state = await this.state(viewer, draft);
+      if (state.kind === 'changed') {
+        throw new UserFacingError(portalStrings.writingPostChanged, { key: ERROR_KEYS.writingPostChanged });
+      }
+      if (state.kind === 'not_saveable') {
+        throw new UserFacingError(portalStrings.writingNotSaveable, { key: ERROR_KEYS.writingNotSaveable });
+      }
+      const applied = await this.d.writer.applyUpdate(who, postId, state.rows, draft.messages);
+      await this.d.writing.published(viewer.identityId, draft.id, postId);
+      return applied;
+    });
     return done.incomplete ? { incomplete: true } : {};
   }
 
