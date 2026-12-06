@@ -456,7 +456,7 @@ export class ChannelLinks {
         try {
           await this.deps.gateway().joinThread(info.id);
         } catch (err) {
-          // The post is saved anyway; the bot joins it when it is read again or comes back from archived.
+          // The post is saved anyway; the bot joins it at the next reading of the forum or when it comes back from archived.
           this.deps.logger.warn({ err, postId: info.id }, 'portal forums: could not join a post');
         }
       }

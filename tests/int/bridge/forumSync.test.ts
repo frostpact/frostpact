@@ -202,6 +202,43 @@ describe('the reading of the forums', () => {
     expect((await post(d))?.title).toBe('D');
   });
 
+  it('joins an active post whose join failed when it was linked, at the next reading', async () => {
+    const { e, guides, post } = await setup();
+    const a = e.post(guides.id, 'A');
+    e.gw.failOn = 'joinThread';
+    await e.linkForum(guides.id);
+    expect(await post(a)).not.toBeNull();
+    expect(e.gw.joined.has(a)).toBe(false);
+    await e.bridge.forumSync.sync('recent');
+    expect(e.gw.joined.has(a)).toBe(true);
+    e.gw.joined.delete(a);
+    await e.bridge.forumSync.sync('full');
+    expect(e.gw.joined.has(a)).toBe(true);
+  });
+
+  it('does not join again an active post the bot is already in', async () => {
+    const { e, guides } = await setup();
+    const a = e.post(guides.id, 'A');
+    await e.linkForum(guides.id);
+    expect(e.gw.joined.has(a)).toBe(true);
+    const join = vi.spyOn(e.gw, 'joinThread');
+    await e.bridge.forumSync.sync('recent');
+    await e.bridge.forumSync.sync('full');
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it('does not try to join an archived post', async () => {
+    const { e, guides, post } = await setup();
+    const a = e.post(guides.id, 'A', { archived: true, archivedAt: e.clock.now });
+    await e.linkForum(guides.id);
+    await e.bridge.forumSync.sync('full');
+    expect(await post(a)).not.toBeNull();
+    const join = vi.spyOn(e.gw, 'joinThread');
+    await e.bridge.forumSync.sync('full');
+    expect(join).not.toHaveBeenCalled();
+    expect(e.gw.joined.has(a)).toBe(false);
+  });
+
   it('at the start, takes a known post away only when Discord says it is gone', async () => {
     const { e, guides, post } = await setup();
     const a = e.post(guides.id, 'A');
