@@ -1,7 +1,7 @@
 import type { Interaction } from 'discord.js';
 
 export interface FakeCall {
-  method: 'reply' | 'editReply' | 'deferReply' | 'deferUpdate' | 'showModal';
+  method: 'reply' | 'editReply' | 'followUp' | 'deferReply' | 'deferUpdate' | 'showModal';
   payload: unknown;
 }
 
@@ -20,7 +20,10 @@ interface FakeOptions {
   deferred?: boolean;
   userId?: string;
   subcommand?: string;
-  /** Command options by name: strings, booleans, or `{ id }` for users. */
+  /**
+   * Command options by name: strings, booleans, numbers, `{ id }` for users and channels, `{ url, name, contentType, size }`
+   * for attachments.
+   */
   options?: Record<string, unknown>;
   /** Modal fields by custom id: text inputs are strings, select menus (user selects too) string arrays. */
   fields?: Record<string, string | string[]>;
@@ -89,6 +92,12 @@ export function fakeInteraction(opts: FakeOptions): { interaction: Interaction; 
         return typeof value === 'number' ? value : null;
       },
       getUser: (name: string) => options[name] ?? null,
+      getChannel: (name: string, required?: boolean) => {
+        const value = options[name];
+        if (value === undefined && required) throw new Error(`Missing option ${name}`);
+        return value ?? null;
+      },
+      getAttachment: (name: string) => options[name] ?? null,
     },
     fields: {
       getTextInputValue: (id: string) => field(id)[0] ?? '',
@@ -104,6 +113,9 @@ export function fakeInteraction(opts: FakeOptions): { interaction: Interaction; 
     },
     editReply: async (payload: unknown) => {
       calls.push({ method: 'editReply', payload });
+    },
+    followUp: async (payload: unknown) => {
+      calls.push({ method: 'followUp', payload });
     },
     deferReply: async (payload: unknown) => {
       calls.push({ method: 'deferReply', payload });

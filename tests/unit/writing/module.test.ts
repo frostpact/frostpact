@@ -1,5 +1,6 @@
 import type { Logger } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
+import { InteractionRouter } from '../../../src/core/interactions/router.ts';
 import { createAiServices } from '../../../src/core/ai/services.ts';
 import type { ModuleContext } from '../../../src/core/module.ts';
 import { UserDataRegistry } from '../../../src/core/userData.ts';
@@ -9,6 +10,7 @@ import { testIdentity } from '../../helpers/people.ts';
 function context(over: { anthropicApiKey?: string | undefined; configDir?: string } = {}) {
   const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } as unknown as Logger;
   const userData = new UserDataRegistry();
+  const router = new InteractionRouter(logger);
   const scheduler = { register: vi.fn(), registerRecurring: vi.fn(), enqueue: vi.fn(async () => undefined) };
   const notReady = () => {
     throw new Error('not ready');
@@ -27,7 +29,7 @@ function context(over: { anthropicApiKey?: string | undefined; configDir?: strin
     db: {},
     ai: createAiServices({ db: {} as never, audit: {} as never, logger, now: () => new Date() }),
     logger,
-    router: {},
+    router,
     scheduler,
     sessions: {},
     panels: {},
@@ -66,6 +68,17 @@ describe('writing module', () => {
       userLimitPerHour: 10,
       typicalTokens: { input: 4000, output: 1500 },
     });
+  });
+
+  it('has /draft with its forum and three images, and the router knows it and its form', () => {
+    const { ctx } = context();
+    const module = createWritingModule();
+    const draft = module.commands.find((c) => c.name === 'draft') as
+      { options?: { name: string }[] } | undefined;
+    expect(draft?.options?.map((o) => o.name)).toEqual(['forum', 'image1', 'image2', 'image3']);
+    module.register(ctx);
+    expect(() => ctx.router.command('draft', async () => undefined)).toThrow(/Duplicate/);
+    expect(() => ctx.router.component('writing:draft-submit', async () => undefined)).toThrow(/Duplicate/);
   });
 
   it('does not start without the key', () => {
