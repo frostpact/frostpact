@@ -18,6 +18,7 @@ export const writingStrings = {
   titleLabel: 'Title',
   titleHelp: 'The title you want, if you have one.',
   cannotPost: "You can't create posts in that forum.",
+  tryAgain: 'Try again',
   formExpired: 'This form expired: use /draft again.',
   noNotes: 'Write some notes for the assistant.',
   imageType: (n: number) => `Image ${n}: send a JPG, PNG, WebP or GIF image.`,
