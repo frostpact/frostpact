@@ -16,13 +16,13 @@ import { encodeId } from '../../../core/interactions/customId.ts';
 import { optionalTextValue } from '../../../core/interactions/modalFields.ts';
 import { deferEphemeral, respond } from '../../../core/interactions/respond.ts';
 import type { InteractionRouter } from '../../../core/interactions/router.ts';
-import type { SessionStore } from '../../../core/sessions.ts';
+import { SESSION_TTL_MS, type SessionStore } from '../../../core/sessions.ts';
 import type { MemberForum } from '../forumAccess.ts';
 import { attachmentRefusal, ImageTooBigError, imageOf, MAX_DRAFT_IMAGES } from '../images.ts';
 import { englishName, matchLanguage } from '../languages.ts';
 import { draftReply, outcomeText } from '../render.ts';
 import { writingStrings as s } from '../strings.ts';
-import type { WritingService } from '../writingService.ts';
+import type { WriteOutcome, WritingService } from '../writingService.ts';
 
 export const DRAFT_SESSION = 'writing-draft';
 const IMAGE_OPTIONS = ['image1', 'image2', 'image3'] as const;
@@ -40,7 +40,10 @@ interface DraftSession {
 }
 
 /** The outcomes where the same text may work a moment later. */
-const RETRIABLE = new Set(['busy', 'limited', 'unavailable']);
+const RETRIABLE: ReadonlySet<WriteOutcome['kind']> = new Set(['busy', 'limited', 'unavailable']);
+
+/** Try again is offered only if the form is still there when the wait ends (a minute to spare). */
+const RETRY_WINDOW_SECONDS = SESSION_TTL_MS / 1000 - 60;
 
 export const draftCommands = [
   (() => {
@@ -177,7 +180,10 @@ export function registerDraftHandlers(router: InteractionRouter, d: DraftHandler
       current: null,
     });
     if (outcome.kind !== 'written') {
-      if (!RETRIABLE.has(outcome.kind)) return respond(i, { content: outcomeText(outcome) });
+      const waitsTooLong = outcome.kind === 'limited' && outcome.retryAfterSeconds >= RETRY_WINDOW_SECONDS;
+      if (!RETRIABLE.has(outcome.kind) || waitsTooLong) {
+        return respond(i, { content: outcomeText(outcome) });
+      }
       // What was typed (the language as written) waits in a new session for the button.
       const again: DraftSession = {
         forumId: session.forumId,
@@ -193,7 +199,9 @@ export function registerDraftHandlers(router: InteractionRouter, d: DraftHandler
           .setLabel(s.tryAgain)
           .setStyle(ButtonStyle.Secondary),
       );
-      return respond(i, { content: outcomeText(outcome), components: [row] });
+      // Not through respond: it deletes private replies after 5 minutes, and the button must outlast the wait.
+      await i.editReply({ content: outcomeText(outcome), components: [row], allowedMentions: { parse: [] } });
+      return;
     }
     const link =
       forum.linked && d.portalUrl
