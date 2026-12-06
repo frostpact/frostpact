@@ -34,16 +34,23 @@ logs bodies.
 
 ## What leaves your server
 
-| Destination                                                       | What                                                                                                                | When                                  |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Discord                                                           | What the bot posts; the messages written in the chat of the portal, posted through webhooks with the author's name. | Always; the chat with `bridge`.       |
-| Anthropic                                                         | The text of a message someone asks to translate and the target language, with the glossary of `translate.yaml`.     | `translate`                           |
-| Whiteout Stats                                                    | Player IDs, to read the game data.                                                                                  | `members`                             |
-| The gift code service of the game                                 | Player IDs and gift codes.                                                                                          | `giftcodes` with `GIFTCODE_SIGN_KEY`  |
-| whiteoutsurvival.dev                                              | Nothing personal: the bot only reads the list of codes.                                                             | `giftcodes`                           |
-| Push services of the browsers (Google, Mozilla, Apple, Microsoft) | Encrypted notifications for the devices that subscribed.                                                            | `portal` with VAPID keys              |
-| Calendar apps                                                     | The events, through the personal calendar link of a member.                                                         | When a member subscribes to the link. |
-| Cloudflare                                                        | All the traffic of the panel, the portal and the webhooks.                                                          | With the Cloudflare Tunnel.           |
+| Destination                                                       | What                                                                                                                                             | When                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| Discord                                                           | What the bot posts; the messages written in the chat of the portal, posted through webhooks with the author's name.                              | Always; the chat with `bridge`.       |
+| Anthropic                                                         | The text of a message someone asks to translate and the target language, with the glossary of `translate.yaml`.                                  | `translate`                           |
+| Anthropic (writing help)                                          | The notes and the screenshots a person gives it and, for an update, the text of the messages of the post, with the glossary of `translate.yaml`. | `writing`                             |
+| Whiteout Stats                                                    | Player IDs, to read the game data.                                                                                                               | `members`                             |
+| The gift code service of the game                                 | Player IDs and gift codes.                                                                                                                       | `giftcodes` with `GIFTCODE_SIGN_KEY`  |
+| whiteoutsurvival.dev                                              | Nothing personal: the bot only reads the list of codes.                                                                                          | `giftcodes`                           |
+| Push services of the browsers (Google, Mozilla, Apple, Microsoft) | Encrypted notifications for the devices that subscribed.                                                                                         | `portal` with VAPID keys              |
+| Calendar apps                                                     | The events, through the personal calendar link of a member.                                                                                      | When a member subscribes to the link. |
+| Cloudflare                                                        | All the traffic of the panel, the portal and the webhooks.                                                                                       | With the Cloudflare Tunnel.           |
+
+The writing help sends to Anthropic the notes and the screenshots a person gives it and, for an update, the text of
+the messages of the post. The draft it answers stays in the database for 24 hours and only the person who asked opens
+it; the notes are not kept. `ai_calls` keeps for 13 months who asked for a draft, when, with how many screenshots and
+questions, what it cost and whether it was published, never the text; the Admins read it in AI usage. Delete my data
+deletes the drafts of the person and unlinks them from the rows of `ai_calls`, which stay for the costs.
 
 The bot sends pushes only to `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com` and the
 hosts under `notify.windows.com`. Whoever has a calendar link sees the events in it; Profile → New calendar link makes a new link and
@@ -57,7 +64,7 @@ deletes:
 
 - the registration and the game accounts;
 - their votes on suggestions, their answers to events and their attendance marks, their place in tickets, their gift
-  code redemptions, their translations and translation requests;
+  code redemptions, their translations and translation requests, their drafts of the writing help;
 - their link to the rows of the log of the AI requests: the rows stay, without the person, for the costs;
 - in the portal: sessions (also those of the staff panel opened from the portal), push subscriptions, the calendar link,
   notifications, personal links, preferences and pending requests to link Discord;
@@ -90,6 +97,7 @@ What stays:
 | Sessions of the portal              | 90 days without use.                                       |
 | Images sent from the portal         | Until they reach Discord; an unused one, an hour.          |
 | Translations                        | 30 days.                                                   |
+| Drafts of the writing help          | 24 hours.                                                  |
 | Log of the AI requests (`ai_calls`) | 13 months.                                                 |
 | Cache of Discord media              | Until the cap of `PORTAL_MEDIA_CACHE_MB`.                  |
 | Backups made by the compose file    | 7 days.                                                    |
@@ -104,6 +112,6 @@ What stays:
 ## Your checklist
 
 - Tell your members which modules you run and what they send out (the table above).
-- Give the Anthropic key a spend limit and keep the monthly budget of the translations low (`TRANSLATE_MONTHLY_BUDGET_USD`, or Settings → AI in the panel).
+- Give the Anthropic key a spend limit and keep the monthly budgets of the translations and of the writing help low (`TRANSLATE_MONTHLY_BUDGET_USD`, `WRITING_MONTHLY_BUDGET_USD`, or Settings → AI in the panel).
 - Keep `.env.production` and `backups/` readable only by you, and copy the backups to a safe place.
 - Serve the panel and the portal over HTTPS only.

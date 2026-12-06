@@ -76,10 +76,19 @@ start is also in [install.md](install.md#modules).
 | `suggestions` | The forum of suggestions and its votes. | a Community server | |
 | `giftcodes` | Reads the public list of codes every 20 minutes and announces the new ones; redeems them only with `GIFTCODE_SIGN_KEY`. | `members` | `giftcodes.poll_source`, `giftcodes.redeem_batch` |
 | `translate` | Translations on request, with the model, the effort, the monthly budget and the hourly limit of Settings → AI. | `ANTHROPIC_API_KEY` | `translate.delete_reply`, `translate.purge_cache` (daily) |
+| `writing` | Writing help for forum posts: Help me write and Update with AI in the portal, `/draft` on Discord. | `ANTHROPIC_API_KEY`; the portal part needs `portal` and `bridge` | `writing.purge_drafts` (hourly) |
 | `donations` | Ko-fi webhooks and their announcements. | `KOFI_VERIFICATION_TOKEN` | `POST /webhooks/kofi` on `HTTP_PORT`, `donations.announce` |
 | `admin` | The staff panel and its API. | `members`, `DISCORD_CLIENT_SECRET`, `ADMIN_PUBLIC_URL` | `ADMIN_PORT` |
 | `portal` | The members' portal and its API. | `admin`, `members`, `DISCORD_CLIENT_SECRET`, `PORTAL_PUBLIC_URL` | `PORTAL_PORT`, `portal.purge_links` (daily), `portal.purge_notifications` (daily) |
 | `bridge` | The chat of the portal, linked to Discord channels. | `members`, `DISCORD_CLIENT_SECRET`, a writable `PORTAL_MEDIA_DIR` | `bridge.purge_uploads` (every 10 minutes), `bridge.trim_media` (hourly), `bridge.delete_on_discord` |
+
+The writing help (`src/modules/writing`) drafts forum posts. `ClaudeWriter` sends the notes, the screenshots (base64)
+and, for an update, the messages of the post, with a cached system prompt and a structured answer; `WritingService`
+applies the settings of Settings → AI, the monthly budget and its alerts (`AiAlerts`, shared with the translations),
+the hourly limit of the person (counted on `ai_calls`) and one request at a time per person, checks the answer
+against the rules of a post (`checkAnswer`) and keeps the draft in `writing_drafts` for 24 hours. `/draft` and the
+portal (`DraftWriter`) are its two ways in; Save of an update writes the messages through the outbox of the chat
+(`ChatWriter.applyUpdate`). The model never posts.
 
 The core registers two more jobs for every installation: `web.purge_sessions` (daily) and `ai.purge_calls` (daily: the rows of `ai_calls` older than 13 months).
 
@@ -316,7 +325,7 @@ The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat o
   panel and the portal (10 seconds on the webhook listener).
 - Edits and deletes made on Discord while the bot is off are not recovered: the catch-up reads new messages only.
 - The rate limits, the queues of the chat and the live bus live in memory: one process per installation.
-- External services: Whiteout Stats (`members`), Anthropic (`translate`), Ko-fi (`donations`), the public list of gift
+- External services: Whiteout Stats (`members`), Anthropic (`translate`, `writing`), Ko-fi (`donations`), the public list of gift
   codes and, with a key, the gift code service of the game (`giftcodes`), the push services of the browsers (`portal`),
   the Discord CDN (`bridge`). What leaves the server is listed in [PRIVACY.md](../PRIVACY.md).
 
