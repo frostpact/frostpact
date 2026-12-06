@@ -68,6 +68,21 @@ describe('portalErrorText', () => {
     expect(portalErrorText(err, t)).not.toContain('2026-11-28T10:00');
   });
 
+  it('writes the texts of the writing help codes', () => {
+    const paused = new ApiError(503, 'ai_paused', 'server text', { params: { date: '2027-01-01' } });
+    expect(portalErrorText(paused, t)).toBe('The writing help is paused until 2027-01-01.');
+    const limit = new ApiError(429, 'ai_limit', 'server text', { params: { minutes: 5 } });
+    expect(portalErrorText(limit, t)).toBe('You asked for many drafts in the last hour: try again in 5 min.');
+    expect(portalErrorText(new ApiError(422, 'ai_refused', 'x'), t)).toBe(
+      "The assistant couldn't help with this text.",
+    );
+    expect(portalErrorText(new ApiError(422, 'ai_invalid', 'x'), t)).toBe('Try again with shorter notes.');
+    expect(portalErrorText(new ApiError(503, 'ai_unavailable', 'x'), t)).toBe(
+      "The assistant didn't answer, try again.",
+    );
+    expect(portalErrorText(new ApiError(410, 'draft_expired', 'x'), t)).toBe('This draft expired.');
+  });
+
   it('shows the message of the server for a rejected request without a key', () => {
     expect(portalErrorText(new ApiError(422, 'rejected', 'Pick another alliance.'), t)).toBe(
       'Pick another alliance.',

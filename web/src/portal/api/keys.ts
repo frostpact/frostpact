@@ -35,4 +35,5 @@ export const keys = {
     ['portal', 'chat', 'forum', forumId, 'posts', filters] as const,
   forumPost: (forumId: string, postId: string) =>
     ['portal', 'chat', 'forum', forumId, 'post', postId] as const,
+  writingDraft: (id: string) => ['portal', 'writing', 'draft', id] as const,
 };
