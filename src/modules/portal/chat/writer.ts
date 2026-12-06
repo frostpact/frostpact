@@ -287,7 +287,9 @@ export class ChatWriter {
     const viewer = viewerOf(who);
     const place = await this.writable(viewer, postId);
     try {
+      // Read once, for the first message added, and kept for the others.
       let username: string | null = null;
+      let ctx: MentionContext | null = null;
       for (const [i, text] of messages.entries()) {
         const content = text.trimEnd();
         const row = rows[i];
@@ -296,7 +298,8 @@ export class ChatWriter {
           continue;
         }
         username ??= webhookUsername(await this.authorName(who));
-        const resolved = await resolveMentions(content, await this.mentionContext(postId));
+        ctx ??= await this.mentionContext(postId);
+        const resolved = await resolveMentions(content, ctx);
         await bridge.outbox.send(
           {
             approvedOnly: true,

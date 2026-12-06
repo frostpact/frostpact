@@ -6,13 +6,13 @@ import { viewerOf, type Viewer } from '../../bridge/access.ts';
 import type { BridgeMessageRow } from '../../bridge/repo.ts';
 import type { BridgeServices } from '../../bridge/services.ts';
 import { MAX_DRAFT_MESSAGES } from '../../writing/answer.ts';
-import { imageOf } from '../../writing/images.ts';
+import { imageOf, MAX_PORTAL_IMAGES } from '../../writing/images.ts';
 import { englishName } from '../../writing/languages.ts';
 import type { WriteOutcome, WritingDraft, WritingService } from '../../writing/writingService.ts';
 import type { PortalWritingDraft, SavedWritingUpdate, WritingDraftBody } from '../api/types.ts';
 import type { PortalPerson } from '../auth/portalAuth.ts';
 import type { PortalDeps } from '../deps.ts';
-import { activeTimeout, assertCanWrite } from '../silence.ts';
+import { activeTimeout, assertCanWrite, writeBlockedUntil } from '../silence.ts';
 import { portalStrings } from '../strings.ts';
 import { postAbilities } from './forumList.ts';
 import type { ChatWriter } from './writer.ts';
@@ -83,11 +83,12 @@ export class DraftWriter {
     const now = deps.now();
     const found = await bridge.access.inForum(viewer, body.forumId);
     if (!found) throw notFound();
-    const images = await this.images(viewer, body.uploadIds ?? [], now);
     const notes = body.notes.trim();
+    // The screenshots are read only once every check passed: a refused request reads no file.
     if (body.kind === 'create') {
       if (!found.forum.createPost || activeTimeout(viewer, now) !== null) throw forbidden();
       await assertCanWrite(deps.db, viewer, now);
+      const images = await this.images(viewer, body.uploadIds ?? [], now);
       const info = deps.gateway().forumInfo(body.forumId);
       const tags = (info?.tags ?? [])
         .filter((t) => !t.moderated || found.forum.moderate)
@@ -112,7 +113,10 @@ export class DraftWriter {
       if (outcome.kind !== 'written') throw refusal(outcome);
       return present(outcome.draft, false);
     }
+    // Silenced: no call of the model (and no reading of the post on Discord) for an update Save could not write.
+    await assertCanWrite(deps.db, viewer, now);
     const { rows } = await this.post(viewer, body.forumId, body.postId);
+    const images = await this.images(viewer, body.uploadIds ?? [], now);
     const outcome = await writing.write({
       identityId: viewer.identityId,
       origin: 'portal',
@@ -168,7 +172,10 @@ export class DraftWriter {
     if (!found || !row) throw notFound();
     const can = postAbilities(row, viewer, found.forum, activeTimeout(viewer, deps.now()) !== null);
     if (!can.edit) throw forbidden();
-    if (!row.historyLoaded) await bridge.links.loadHistory(postId);
+    // The body is read from the messages of the portal: without the history of the post they could be only its first.
+    if (!row.historyLoaded && !(await bridge.links.loadHistory(postId))) {
+      throw new ApiError(503, 'discord_unavailable', portalStrings.discordUnavailable);
+    }
     const all = await bridge.repo.after([postId], 0, viewer.identityId, READ_POST);
     const rows = postBody(all);
     if (rows.length === 0) throw notFound();
@@ -192,8 +199,17 @@ export class DraftWriter {
     let read: { rows: BridgeMessageRow[]; answered: boolean };
     try {
       read = await this.post(viewer, draft.forumId, draft.postId);
-    } catch {
-      return { kind: 'not_saveable' };
+    } catch (err) {
+      // The body grew past what a draft holds: the post changed. Gone, or no longer the person's to edit: not saveable.
+      // Anything else (the database, Discord) is an error, not an answer.
+      if (err instanceof UserFacingError && err.detail?.key === ERROR_KEYS.writingPostTooLong) {
+        return { kind: 'changed' };
+      }
+      if (err instanceof UserFacingError) return { kind: 'not_saveable' };
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+        return { kind: 'not_saveable' };
+      }
+      throw err;
     }
     const { rows, answered } = read;
     const same =
@@ -208,6 +224,10 @@ export class DraftWriter {
     const place = await this.d.bridge.access.inChannel(viewer, draft.postId);
     const grows = draft.messages.length > rows.length;
     if (!own || !place?.can.write || (grows && answered)) return { kind: 'not_saveable' };
+    // Silenced, or in a timeout of Discord: Save would be refused.
+    if ((await writeBlockedUntil(this.d.deps.db, viewer, this.d.deps.now())) !== null) {
+      return { kind: 'not_saveable' };
+    }
     return { kind: 'ok', rows };
   }
 
@@ -219,7 +239,7 @@ export class DraftWriter {
   private async images(viewer: Viewer, ids: readonly string[], now: Date): Promise<WritingImage[]> {
     if (ids.length === 0) return [];
     const { uploads } = this.d.bridge;
-    await uploads.check(viewer.identityId, ids, now);
+    await uploads.check(viewer.identityId, ids, now, MAX_PORTAL_IMAGES);
     const files = await uploads.filesOf(viewer.identityId, ids);
     return files.map((f) => {
       const image = imageOf(f.data);

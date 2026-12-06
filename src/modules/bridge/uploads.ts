@@ -81,11 +81,19 @@ export class UploadStore implements OutboxFiles {
     return { id, mime, size: clean.length };
   }
 
-  /** The uploads exist, are the person's, are not used and are younger than an hour; else `chat.uploadGone`. */
-  async check(identityId: IdentityId, ids: readonly string[], now: Date = this.deps.now()): Promise<void> {
+  /**
+   * The uploads exist, are the person's, are not used and are younger than an hour; else `chat.uploadGone`. `max`: the
+   * images of a message; the writing help reads more screenshots than a message carries.
+   */
+  async check(
+    identityId: IdentityId,
+    ids: readonly string[],
+    now: Date = this.deps.now(),
+    max: number = MAX_IMAGES,
+  ): Promise<void> {
     const gone = () => new UserFacingError(bridgeStrings.uploadGone, { key: ERROR_KEYS.chatUploadGone });
     if (ids.length === 0) return;
-    if (ids.length > MAX_IMAGES || new Set(ids).size !== ids.length || !ids.every((id) => UUID.test(id))) {
+    if (ids.length > max || new Set(ids).size !== ids.length || !ids.every((id) => UUID.test(id))) {
       throw gone();
     }
     const rows = await this.deps.db
