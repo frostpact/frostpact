@@ -207,3 +207,37 @@ describe('AiLedger', () => {
     expect((await ledger.usage('2026-12-01', 'translate'))?.costUsd).toBe(0.0004);
   });
 });
+
+describe('AiLedger.recentCalls and markPublished', () => {
+  it('counts the calls of a person to a feature since a time, without the stopped requests', async () => {
+    const ledger = new AiLedger(db);
+    const at = (min: number) => new Date(AT.getTime() + min * 60_000);
+    const writing = (over: Partial<AiCallRecord>) =>
+      call({ feature: 'writing', model: 'claude-sonnet-5-5', effort: 'high', ...over });
+    await ledger.record(writing({ at: at(-61) }));
+    await ledger.record(writing({ at: at(-50) }));
+    await ledger.record(writing({ at: at(-10), outcome: 'invalid' }));
+    await ledger.record(writing({ at: at(-5), outcome: 'budget', usage: null }));
+    await ledger.record(writing({ at: at(-4), outcome: 'rate_limited', usage: null }));
+    await ledger.record(writing({ at: at(-3), identityId: testIdentity('u2') }));
+    await ledger.record(call({ at: at(-2) }));
+    expect(await ledger.recentCalls('writing', testIdentity('u1'), at(-60))).toEqual({
+      count: 2,
+      oldest: at(-50),
+    });
+    expect(await ledger.recentCalls('writing', testIdentity('u3'), at(-60))).toEqual({
+      count: 0,
+      oldest: null,
+    });
+  });
+
+  it('marks the call of a draft as published, keeping its other details', async () => {
+    const ledger = new AiLedger(db);
+    const { callId } = await ledger.record(
+      call({ feature: 'writing', details: { origin: 'portal', questions: 2 } }),
+    );
+    await ledger.markPublished(callId);
+    const [row] = await db.select().from(aiCalls).where(eq(aiCalls.id, callId));
+    expect(row?.details).toEqual({ origin: 'portal', questions: 2, published: true });
+  });
+});

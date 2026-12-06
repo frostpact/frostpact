@@ -1,19 +1,10 @@
 import type { TranslationResult } from '../../adapters/translation.ts';
+import { AiAlerts, type CallHealth } from '../../core/ai/alerts.ts';
 import type { AiCallDetails, AiOutcome } from '../../core/ai/ledger.ts';
 import type { AiFeatureSettings } from '../../core/ai/settings.ts';
 import type { IdentityId } from '../../core/identity/types.ts';
 import type { TranslateDeps } from './deps.ts';
-import {
-  cacheCutoff,
-  CONFIG_ALERT_EVERY_MS,
-  hasWords,
-  HOUR_MS,
-  monthOf,
-  OUTAGE_ALERT_MS,
-  reachedWarnShare,
-  sourceHash,
-  usd,
-} from './rules.ts';
+import { cacheCutoff, hasWords, HOUR_MS, sourceHash } from './rules.ts';
 import { translateStrings as s } from './strings.ts';
 import type { TranslateOutcome, TranslateRequest } from './types.ts';
 
@@ -73,14 +64,22 @@ export function callOutcome(result: TranslationResult): AiOutcome {
 export class TranslateService {
   private readonly deps: TranslateDeps;
   private readonly stopwatch: () => number;
-  /** The first failure of the current outage of the service; null while it answers. */
-  private unavailableSince: Date | null = null;
-  private outageReported = false;
-  private configReportedAt: Date | null = null;
+  private readonly alerts: AiAlerts;
 
   constructor(deps: TranslateDeps) {
     this.deps = deps;
     this.stopwatch = deps.stopwatch ?? (() => performance.now());
+    this.alerts = new AiAlerts({
+      feature: FEATURE,
+      ledger: deps.ledger,
+      audit: deps.audit,
+      texts: {
+        budgetWarning: s.budgetWarning,
+        budgetReached: s.budgetReached,
+        misconfigured: s.misconfigured,
+        outage: s.outage,
+      },
+    });
   }
 
   async translate(req: TranslateRequest): Promise<TranslateOutcome> {
@@ -99,7 +98,7 @@ export class TranslateService {
         return this.done(req, outcome);
       }
     }
-    if (!(await this.withinBudget(settings.monthlyBudgetUsd, now))) {
+    if (!(await this.alerts.withinBudget(settings.monthlyBudgetUsd, now))) {
       await this.log(req, settings, now, 'budget');
       return this.done(req, { kind: 'budget' });
     }
@@ -118,7 +117,7 @@ export class TranslateService {
     const durationMs = Math.round(this.stopwatch() - started);
     // The model answered or failed: whatever fails from here on, the user still gets the answer.
     await this.afterCall('cost', result, () => this.spend(req, settings, result, durationMs, now));
-    await this.afterCall('alerts', result, () => this.watch(result, now));
+    await this.afterCall('alerts', result, () => this.alerts.watch(healthOf(result), now));
     const { message } = req;
     if (message && (result.kind === 'translated' || result.kind === 'already_in_target')) {
       await this.afterCall('cache', result, () =>
@@ -146,15 +145,6 @@ export class TranslateService {
   /** Delete my data and /unregister (members module). */
   async eraseUser(identityId: IdentityId): Promise<void> {
     await this.deps.repo.eraseUser(identityId);
-  }
-
-  /** False once the month's spending of the translations reached the budget; #bot-log hears it once. */
-  private async withinBudget(budgetUsd: number, now: Date): Promise<boolean> {
-    const month = monthOf(now);
-    const spent = (await this.deps.ledger.usage(month, FEATURE))?.costUsd ?? 0;
-    if (spent < budgetUsd) return true;
-    await this.reportExhausted(month, budgetUsd, now);
-    return false;
   }
 
   /** How a request was asked and its languages: never its text. */
@@ -209,58 +199,7 @@ export class TranslateService {
       durationMs,
       details: this.details(req, source, false),
     });
-    if (!month) return;
-    const budgetUsd = settings.monthlyBudgetUsd;
-    if (
-      reachedWarnShare(month.costUsd, budgetUsd) &&
-      (await this.deps.ledger.markWarned(month.month, FEATURE, now))
-    ) {
-      await this.alert(month.month, 'warned', now, s.budgetWarning(usd(month.costUsd), usd(budgetUsd)));
-    }
-    if (month.costUsd >= budgetUsd) await this.reportExhausted(month.month, budgetUsd, now);
-  }
-
-  /**
-   * The "budget spent" alert goes out once a month and in the background: every ask refused for the budget comes
-   * here, and none waits for #bot-log (up to 10 s) or posts it again, also when #bot-log did not take it (notify
-   * logs that).
-   */
-  private async reportExhausted(month: string, budgetUsd: number, now: Date): Promise<void> {
-    if (await this.deps.ledger.markExhausted(month, FEATURE, now)) {
-      void this.deps.audit.notify(s.budgetReached(usd(budgetUsd)));
-    }
-  }
-
-  /**
-   * Posts an alert of the budget already marked for the month. When #bot-log does not take it, the mark goes and the
-   * next use tries again. Hypothesis, not reproduced: the sink of the app gives up after 10 s while Discord may still
-   * deliver the post, and the alert then shows twice.
-   */
-  private async alert(month: string, alert: 'warned' | 'exhausted', at: Date, text: string): Promise<void> {
-    if (!(await this.deps.audit.notify(text))) await this.deps.ledger.releaseAlert(month, FEATURE, alert, at);
-  }
-
-  /** #bot-log hears of a rejected configuration (at most once an hour) and of an outage longer than 15 minutes. */
-  private async watch(result: TranslationResult, now: Date): Promise<void> {
-    const { audit } = this.deps;
-    if (result.kind === 'misconfigured') {
-      const last = this.configReportedAt;
-      if (last === null || now.getTime() - last.getTime() >= CONFIG_ALERT_EVERY_MS) {
-        this.configReportedAt = now;
-        await audit.notify(s.misconfigured(result.reason));
-      }
-      return;
-    }
-    if (result.kind !== 'unavailable') {
-      this.unavailableSince = null;
-      this.outageReported = false;
-      return;
-    }
-    this.unavailableSince ??= now;
-    if (!this.outageReported && now.getTime() - this.unavailableSince.getTime() > OUTAGE_ALERT_MS) {
-      this.outageReported = true;
-      await audit.notify(s.outage);
-    }
+    await this.alerts.spent(month, settings.monthlyBudgetUsd, now);
   }
 
   /**
@@ -317,4 +256,11 @@ export class TranslateService {
     );
     return outcome;
   }
+}
+
+/** What the alerts need of a translation: an answer, a configuration the API rejected, or no answer. */
+function healthOf(result: TranslationResult): CallHealth {
+  if (result.kind === 'misconfigured') return { kind: 'misconfigured', reason: result.reason };
+  if (result.kind === 'unavailable') return { kind: 'unavailable' };
+  return { kind: 'answered' };
 }

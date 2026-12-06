@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, count, eq, gte, isNull, lt, min, notInArray, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { aiCalls, aiUsage, type AI_OUTCOMES } from '../db/schema.ts';
 import type { IdentityId } from '../identity/types.ts';
@@ -141,6 +141,37 @@ export class AiLedger {
       .from(aiUsage)
       .where(and(eq(aiUsage.month, month), eq(aiUsage.feature, feature)));
     return row ?? null;
+  }
+
+  /**
+   * The calls of a person to a feature since a time, and the oldest of them: the hourly limit of a feature that keeps
+   * no table of its own. A request the budget or the limit stopped does not count.
+   */
+  async recentCalls(
+    feature: AiFeature,
+    identityId: IdentityId,
+    since: Date,
+  ): Promise<{ count: number; oldest: Date | null }> {
+    const [row] = await this.db
+      .select({ count: count(), oldest: min(aiCalls.at) })
+      .from(aiCalls)
+      .where(
+        and(
+          eq(aiCalls.feature, feature),
+          eq(aiCalls.identityId, identityId),
+          gte(aiCalls.at, since),
+          notInArray(aiCalls.outcome, ['budget', 'rate_limited']),
+        ),
+      );
+    return { count: row?.count ?? 0, oldest: row?.oldest ?? null };
+  }
+
+  /** A draft written by this call was published: `details.published`, the other details kept. */
+  async markPublished(callId: number): Promise<void> {
+    await this.db
+      .update(aiCalls)
+      .set({ details: sql`${aiCalls.details} || '{"published": true}'::jsonb` })
+      .where(eq(aiCalls.id, callId));
   }
 
   /** True only for the first caller: the 80% alert goes out once a month for each feature. */
