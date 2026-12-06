@@ -26,10 +26,12 @@ sister alliances and an academy.
   assistant asks what is missing and never posts.
 - **Donations.** Ko-fi donations announced on the server, with a monthly goal.
 - **Staff panel.** A web app for the R4, the R5 and the Admins: members and requests, diplomats, events and attendance,
-  gift codes, donations, alliances, the channels of the portal chat, activity.
+  gift codes, donations, alliances, the channels and forums of the portal chat, the settings and the usage of the AI,
+  activity.
 - **Members' portal.** A web app members can install on their phone, in English, German, French, Spanish, Brazilian Portuguese, Italian, Russian, Turkish and Simplified Chinese:
   sign-in with Discord or with a personal link (no Discord account needed), events with a calendar link, push
-  notifications, tickets, suggestions, gift codes (with `GIFTCODE_SIGN_KEY`), donations, and a chat linked both ways to Discord channels.
+  notifications, tickets, suggestions, gift codes (with `GIFTCODE_SIGN_KEY`), donations, and a chat linked both ways to Discord channels
+  and forums, where members read, write and follow forum posts.
 
 Every part is a module that you turn on with `ENABLED_MODULES`: see [docs/install.md](docs/install.md#modules).
 
@@ -70,8 +72,8 @@ The whole path, from the Discord application to the portal, is in [docs/install.
 - [docs/configuration.md](docs/configuration.md): the server template, the event presets, the translation settings.
 - [docs/architecture.md](docs/architecture.md): modules, identities, the chat bridge, sessions, security, limits.
 - [deploy/README.md](deploy/README.md): everyday commands with Docker Compose.
-- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md),
-  [CHANGELOG.md](CHANGELOG.md).
+- [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md),
+  [PRIVACY.md](PRIVACY.md), [ACCESSIBILITY.md](ACCESSIBILITY.md), [CHANGELOG.md](CHANGELOG.md).
 
 ## Gift codes
 
