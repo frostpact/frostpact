@@ -34,6 +34,8 @@ import type { TicketRepo } from '../tickets/ticketRepo.ts';
 import { TicketService } from '../tickets/ticketService.ts';
 import { translateParts } from '../translate/shared.ts';
 import type { TranslateService } from '../translate/translateService.ts';
+import { writingParts } from '../writing/shared.ts';
+import type { WritingService } from '../writing/writingService.ts';
 import { admission } from './auth/portalAuth.ts';
 import type { PortalEnv } from './auth/session.ts';
 import { PortalLinkService } from './links.ts';
@@ -95,6 +97,8 @@ export interface PortalDeps {
   chat: BridgeServices | null;
   /** Translate for the messages of the chat; null without the translate module: the translate route answers 404. */
   translate: TranslateService | null;
+  /** The writing help (module writing), or null when it is off. */
+  writing: WritingService | null;
   /** What the bot changed and what the chat publishes: the stream listens to it. */
   live: LiveBus;
   /** Shorter stream timings for the tests; the bot uses the defaults of SseHub. */
@@ -241,6 +245,7 @@ export function createPortalDeps(
     suggestions: portalSuggestions(ctx),
     chat: enabled.includes('bridge') ? bridgeServices(ctx) : null,
     translate: enabled.includes('translate') ? translateParts(ctx).service : null,
+    writing: enabled.includes('writing') ? writingParts(ctx).service : null,
     live: ctx.live,
     guildId: ctx.config.guildId,
     backfillDays: ctx.config.giftcodeBackfillDays,

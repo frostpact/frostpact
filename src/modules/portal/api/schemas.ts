@@ -6,6 +6,8 @@ import { MAX_RSVP_OPTIONS } from '../../events/presets.ts';
 import { MAX_POST_TAGS, MAX_POST_TEXT, MAX_POST_TITLE } from '../../bridge/payload.ts';
 import { MAX_IMAGES } from '../../bridge/uploads.ts';
 import { membersStrings } from '../../members/strings.ts';
+import { MAX_PORTAL_NOTES } from '../../writing/answer.ts';
+import { MAX_PORTAL_IMAGES } from '../../writing/images.ts';
 import type { PortalChoice, PortalLanguage } from './types.ts';
 
 /** Every language of the portal. */
@@ -120,6 +122,7 @@ export const createPostBody = z
     tags: z.array(snowflake).max(MAX_POST_TAGS),
     content: z.string().max(MAX_POST_TEXT * 2),
     uploadIds: z.array(z.string().uuid()).max(MAX_IMAGES).optional(),
+    draftId: z.string().uuid().optional(),
   })
   .strict();
 /** The new text. */
@@ -295,3 +298,25 @@ export const changePostBody = z
   .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to change.' });
 /** A post or a forum followed or not. */
 export const followBody = z.object({ followed: z.boolean() }).strict();
+
+const draftRequest = {
+  notes: z.string().trim().min(1).max(MAX_PORTAL_NOTES),
+  language: portalLanguage,
+  uploadIds: z.array(z.string().uuid()).max(MAX_PORTAL_IMAGES).optional(),
+};
+
+/** A request to the writing help: a new post of a forum, or an update of a post. */
+export const writingDraftBody = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('create'),
+      forumId: snowflake,
+      title: z.string().trim().max(MAX_POST_TITLE).optional(),
+      ...draftRequest,
+    })
+    .strict(),
+  z.object({ kind: z.literal('update'), forumId: snowflake, postId: snowflake, ...draftRequest }).strict(),
+]);
+
+/** A draft in the path; an id that is not a uuid reads as an expired draft. */
+export const draftParam = z.object({ id: z.string().min(1).max(64) });

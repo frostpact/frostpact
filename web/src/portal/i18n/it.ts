@@ -511,4 +511,8 @@ export const it = {
   'forums.lock': 'Blocca post',
   'forums.unlock': 'Sblocca post',
   'forums.postMenu': 'Opzioni del post',
+  'writing.imageTooBig': "Un'immagine per l'assistente può arrivare a 3,75 MB.",
+  'writing.postTooLong': "Questo post ha troppi messaggi per l'assistente.",
+  'writing.postChanged': "Il post è cambiato dopo la bozza: chiedi di nuovo l'aggiornamento.",
+  'writing.notSaveable': 'Questo aggiornamento non si può salvare dal portale: copialo.',
 } satisfies Catalog;

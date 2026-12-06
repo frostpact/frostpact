@@ -509,4 +509,8 @@ export const es = {
   'forums.lock': 'Bloquear publicación',
   'forums.unlock': 'Desbloquear publicación',
   'forums.postMenu': 'Opciones de la publicación',
+  'writing.imageTooBig': 'Una imagen para el asistente puede tener como máximo 3,75 MB.',
+  'writing.postTooLong': 'Esta publicación tiene demasiados mensajes para el asistente.',
+  'writing.postChanged': 'La publicación cambió desde el borrador: vuelve a pedir la actualización.',
+  'writing.notSaveable': 'Esta actualización no se puede guardar desde el portal: cópiala.',
 } satisfies Catalog;

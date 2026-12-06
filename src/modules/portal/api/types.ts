@@ -28,7 +28,15 @@ export interface PortalMe {
   language: PortalLanguage | null;
   /** PORTAL_OPEN: false shows "The portal isn't open yet." to everyone but the Admins. */
   open: boolean;
-  modules: { giftcodes: boolean; events: boolean; chat: boolean; tickets: boolean; suggestions: boolean };
+  modules: {
+    giftcodes: boolean;
+    events: boolean;
+    chat: boolean;
+    tickets: boolean;
+    suggestions: boolean;
+    /** The writing help of the forum posts (Help me write, Update with AI). */
+    writing: boolean;
+  };
   /** Channels that are not muted and have unread messages. */
   unread: number;
   /** The silence of the portal or the timeout of Discord, until when. */
@@ -657,6 +665,8 @@ export interface CreatePostBody {
   content: string;
   /** Images on the first message (POST /api/portal/uploads with the id of the forum). */
   uploadIds?: Id[];
+  /** The draft of the writing help the post comes from. */
+  draftId?: Id;
 }
 
 /** The answer of POST /api/portal/forums/:id/posts (201). */
@@ -688,4 +698,33 @@ export interface FollowBody {
 /** The data of the event `forum` of the stream. */
 export interface ForumEventData {
   forumId: Id;
+}
+
+/** A request to the writing help: a new post of a forum, or an update of a post. */
+export type WritingDraftBody =
+  | { kind: 'create'; forumId: Id; notes: string; language: PortalLanguage; title?: string; uploadIds?: Id[] }
+  | { kind: 'update'; forumId: Id; postId: Id; notes: string; language: PortalLanguage; uploadIds?: Id[] };
+
+/** A draft of the writing help, for the person who asked for it, for 24 hours. */
+export interface PortalWritingDraft {
+  id: Id;
+  kind: 'create' | 'update';
+  forumId: Id;
+  postId: Id | null;
+  language: PortalLanguage;
+  title: string | null;
+  tagIds: Id[];
+  messages: string[];
+  changes: string[];
+  questions: string[];
+  /** An update: the post as the model got it, a message per entry. */
+  current: string[] | null;
+  /** An update Save can write: every message of the post is the person's, from the portal, unchanged since. */
+  saveable: boolean;
+  expiresAt: string;
+}
+
+/** Save of an update: `incomplete` when it stopped halfway (the messages written stay). */
+export interface SavedWritingUpdate {
+  incomplete?: boolean;
 }

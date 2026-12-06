@@ -476,6 +476,10 @@ export const en = {
   'forums.lock': 'Lock post',
   'forums.unlock': 'Unlock post',
   'forums.postMenu': 'Post options',
+  'writing.imageTooBig': 'An image for the assistant can be up to 3.75 MB.',
+  'writing.postTooLong': 'This post has too many messages for the assistant.',
+  'writing.postChanged': 'The post changed since the draft: ask for the update again.',
+  'writing.notSaveable': 'This update cannot be saved from the portal: copy it.',
 } as const;
 
 /** The shape of the other catalogs: every key of English, a text or the forms of a plural. */

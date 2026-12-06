@@ -21,6 +21,12 @@ export type ApiErrorCode =
   | 'silenced'
   | 'discord_unavailable'
   | 'link_expired'
+  | 'ai_paused'
+  | 'ai_limit'
+  | 'ai_refused'
+  | 'ai_invalid'
+  | 'ai_unavailable'
+  | 'draft_expired'
   | 'error';
 export interface ApiErrorBody {
   error: {

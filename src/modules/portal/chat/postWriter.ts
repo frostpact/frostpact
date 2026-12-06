@@ -22,6 +22,7 @@ import {
 } from '../../bridge/posting.ts';
 import { NotApprovedError } from '../../bridge/repo.ts';
 import type { BridgeServices } from '../../bridge/services.ts';
+import type { WritingService } from '../../writing/writingService.ts';
 import type { ChangePostBody, CreatePostBody, CreatedPost } from '../api/types.ts';
 import type { PortalPerson } from '../auth/portalAuth.ts';
 import type { PortalDeps } from '../deps.ts';
@@ -102,6 +103,8 @@ export interface PostWriterDeps {
   bridge: BridgeServices;
   /** The names and the mentions, as the chat writes them. */
   writer: ChatWriter;
+  /** The writing help: a post made from a draft marks it. */
+  writing?: Pick<WritingService, 'published'> | null;
 }
 
 /** What a person writes in the forums an Admin linked, within what Discord would allow. */
@@ -181,7 +184,7 @@ export class PostWriter {
     } catch (err) {
       // On Discord already: the person must not make it again.
       if (err instanceof PostIncompleteError) {
-        return { postId: err.postId, tagsApplied: true, incomplete: true };
+        return this.fromDraft(viewer, body, { postId: err.postId, tagsApplied: true, incomplete: true });
       }
       if (err instanceof PostNotCreatedError) {
         throw new UserFacingError(portalStrings.postNotCreated, { key: ERROR_KEYS.forumPostNotCreated });
@@ -212,10 +215,20 @@ export class PostWriter {
           { err, postId: created.postId },
           'portal forums: a later message of a post was not sent',
         );
-        return { postId: created.postId, tagsApplied: created.tagsApplied, incomplete: true };
+        return this.fromDraft(viewer, body, {
+          postId: created.postId,
+          tagsApplied: created.tagsApplied,
+          incomplete: true,
+        });
       }
     }
-    return { postId: created.postId, tagsApplied: created.tagsApplied };
+    return this.fromDraft(viewer, body, { postId: created.postId, tagsApplied: created.tagsApplied });
+  }
+
+  /** The post exists: the draft it came from, if any, says so (best effort, never in the way of the post). */
+  private async fromDraft(viewer: Viewer, body: CreatePostBody, made: CreatedPost): Promise<CreatedPost> {
+    if (body.draftId) await this.d.writing?.published(viewer.identityId, body.draftId, made.postId);
+    return made;
   }
 
   /** The forum, the post (of that forum) and what the person may do to it; 404 alike for what is not there or not seen. */

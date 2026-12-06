@@ -25,12 +25,26 @@ describe('presentation helpers', () => {
   it('opens Gift codes without chat and events, and Profile without any of the three', () => {
     expect(
       homePath({
-        modules: { giftcodes: true, events: false, chat: false, tickets: false, suggestions: false },
+        modules: {
+          giftcodes: true,
+          events: false,
+          chat: false,
+          tickets: false,
+          suggestions: false,
+          writing: false,
+        },
       }),
     ).toBe('/giftcodes');
     expect(
       homePath({
-        modules: { giftcodes: false, events: false, chat: false, tickets: false, suggestions: false },
+        modules: {
+          giftcodes: false,
+          events: false,
+          chat: false,
+          tickets: false,
+          suggestions: false,
+          writing: false,
+        },
       }),
     ).toBe('/profile');
   });
@@ -38,12 +52,26 @@ describe('presentation helpers', () => {
   it('opens Events when the chat is off and events are on', () => {
     expect(
       homePath({
-        modules: { giftcodes: true, events: true, chat: false, tickets: false, suggestions: false },
+        modules: {
+          giftcodes: true,
+          events: true,
+          chat: false,
+          tickets: false,
+          suggestions: false,
+          writing: false,
+        },
       }),
     ).toBe('/events');
     expect(
       homePath({
-        modules: { giftcodes: false, events: true, chat: false, tickets: false, suggestions: false },
+        modules: {
+          giftcodes: false,
+          events: true,
+          chat: false,
+          tickets: false,
+          suggestions: false,
+          writing: false,
+        },
       }),
     ).toBe('/events');
   });
@@ -51,12 +79,26 @@ describe('presentation helpers', () => {
   it('opens the chat first when the module is on, then Events, Gift codes, then Profile', () => {
     expect(
       homePath({
-        modules: { giftcodes: true, events: true, chat: true, tickets: false, suggestions: false },
+        modules: {
+          giftcodes: true,
+          events: true,
+          chat: true,
+          tickets: false,
+          suggestions: false,
+          writing: false,
+        },
       }),
     ).toBe('/chat');
     expect(
       homePath({
-        modules: { giftcodes: false, events: false, chat: true, tickets: false, suggestions: false },
+        modules: {
+          giftcodes: false,
+          events: false,
+          chat: true,
+          tickets: false,
+          suggestions: false,
+          writing: false,
+        },
       }),
     ).toBe('/chat');
   });

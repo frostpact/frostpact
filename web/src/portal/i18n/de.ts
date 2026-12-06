@@ -492,4 +492,9 @@ export const de = {
   'forums.lock': 'Beitrag sperren',
   'forums.unlock': 'Beitrag entsperren',
   'forums.postMenu': 'Beitragsoptionen',
+  'writing.imageTooBig': 'Ein Bild für den Assistenten darf höchstens 3,75 MB groß sein.',
+  'writing.postTooLong': 'Dieser Beitrag hat zu viele Nachrichten für den Assistenten.',
+  'writing.postChanged':
+    'Der Beitrag hat sich seit dem Entwurf geändert: Fordere die Aktualisierung noch einmal an.',
+  'writing.notSaveable': 'Diese Aktualisierung kann nicht im Portal gespeichert werden: Kopier sie.',
 } satisfies Catalog;

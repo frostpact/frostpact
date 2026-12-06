@@ -33,6 +33,16 @@ export const portalStrings = {
   webhook: 'a webhook',
   replyGone: 'The message you are replying to was deleted.',
   personGone: 'This person can no longer be picked. Search again.',
+  writingPaused: 'The writing help is paused until the 1st of next month.',
+  writingLimit: 'You asked for many drafts in the last hour.',
+  writingRefused: "The assistant couldn't help with this text.",
+  writingInvalid: 'Try again with shorter notes.',
+  writingUnavailable: "The assistant didn't answer, try again.",
+  draftExpired: 'This draft expired.',
+  writingImageTooBig: 'An image for the assistant can be up to 3.75 MB.',
+  writingPostTooLong: 'This post has too many messages for the assistant.',
+  writingPostChanged: 'The post changed since the draft: ask for the update again.',
+  writingNotSaveable: 'This update cannot be saved from the portal: copy it.',
   linkReply: (url: string, unixTs: number) =>
     `🔑 Your personal link to the portal: <${url}>\nIt works once and expires <t:${unixTs}:R>. Don't share it: whoever opens it signs in as you.`,
 } as const;

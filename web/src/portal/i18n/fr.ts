@@ -518,4 +518,8 @@ export const fr = {
   'forums.lock': 'Verrouiller la publication',
   'forums.unlock': 'Déverrouiller la publication',
   'forums.postMenu': 'Options de la publication',
+  'writing.imageTooBig': "Une image pour l'assistant peut faire 3,75\u00a0Mo au maximum.",
+  'writing.postTooLong': "Cette publication a trop de messages pour l'assistant.",
+  'writing.postChanged': 'La publication a changé depuis le brouillon\u00a0: redemande la mise à jour.',
+  'writing.notSaveable': 'Cette mise à jour ne peut pas être enregistrée depuis le portail\u00a0: copie-la.',
 } satisfies Catalog;

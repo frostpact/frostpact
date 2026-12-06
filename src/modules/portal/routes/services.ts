@@ -2,6 +2,7 @@ import type { SseHub } from '../../../core/web/sse.ts';
 import { ApiError } from '../../../core/web/errors.ts';
 import type { BridgeServices } from '../../bridge/services.ts';
 import type { CalendarService } from '../calendar/calendar.ts';
+import type { DraftWriter } from '../chat/draftWriter.ts';
 import type { ChatNames } from '../chat/names.ts';
 import type { ForumReader } from '../chat/forumReader.ts';
 import type { ChatReader } from '../chat/reader.ts';
@@ -30,6 +31,8 @@ export interface ChatServices {
   writer: ChatWriter;
   /** Posts of the linked forums. */
   posts: PostWriter;
+  /** The writing help of the posts; null without the writing module. */
+  drafts: DraftWriter | null;
   stream: ChatStream;
 }
 

@@ -70,6 +70,10 @@ export const ERROR_KEYS = {
   forumPostNotCreated: 'forums.notCreated',
   forumPinFailed: 'forums.pinFailed',
   forumRefused: 'forums.refused',
+  writingImageTooBig: 'writing.imageTooBig',
+  writingPostTooLong: 'writing.postTooLong',
+  writingPostChanged: 'writing.postChanged',
+  writingNotSaveable: 'writing.notSaveable',
 } as const;
 
 export type ErrorKey = (typeof ERROR_KEYS)[keyof typeof ERROR_KEYS];

@@ -508,4 +508,8 @@ export const ptBR = {
   'forums.lock': 'Bloquear publicação',
   'forums.unlock': 'Desbloquear publicação',
   'forums.postMenu': 'Opções da publicação',
+  'writing.imageTooBig': 'Uma imagem para o assistente pode ter no máximo 3,75 MB.',
+  'writing.postTooLong': 'Esta publicação tem mensagens demais para o assistente.',
+  'writing.postChanged': 'A publicação mudou desde o rascunho: peça a atualização de novo.',
+  'writing.notSaveable': 'Esta atualização não pode ser salva pelo portal: copie-a.',
 } satisfies Catalog;

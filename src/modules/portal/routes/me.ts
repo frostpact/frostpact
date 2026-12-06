@@ -67,6 +67,7 @@ export function mountMeRoutes(app: Hono<PortalEnv>, s: PortalServices): void {
         chat: s.chat !== null,
         tickets: deps.tickets !== null && s.chat !== null,
         suggestions: deps.suggestions !== null,
+        writing: s.chat?.drafts != null,
       },
       unread,
       silencedUntil: blockedUntil?.toISOString() ?? null,
