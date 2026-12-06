@@ -128,6 +128,11 @@ export interface ClaudeRequest {
   effort: Effort;
   maxTokens: number;
   system: string;
+  /**
+   * The system prompt as one block cached for 5 minutes (`cache_control`): for a prompt longer than the minimum of a
+   * cache entry, asked again within minutes. A cache write costs 1.25× the input, a read 0.1×.
+   */
+  cacheSystem?: boolean;
   messages: Anthropic.MessageParam[];
   format: Anthropic.JSONOutputFormat;
 }
@@ -147,7 +152,9 @@ export function sendToClaude(
     model: req.model,
     max_tokens: req.maxTokens,
     output_config: { effort: req.effort, format: req.format },
-    system: req.system,
+    system: req.cacheSystem
+      ? [{ type: 'text' as const, text: req.system, cache_control: { type: 'ephemeral' as const } }]
+      : req.system,
     messages: req.messages,
   };
   return modelInfo(req.model).serverFallback
@@ -233,11 +240,14 @@ export function readAnswer(message: ClaudeMessage, requested: AiModelId): Transl
   return { kind: 'translated', text: parsed.translation, sourceLanguage, usage };
 }
 
+/** A call that got no answer: no usage, nothing to pay. */
+export type CallFailure = { kind: 'unavailable'; reason: string } | { kind: 'misconfigured'; reason: string };
+
 /**
  * Maps what the SDK throws, from the most specific class: the abort of the deadline and the connection errors are
  * APIErrors too. Anything else (an answer that is not a message, for instance) is `unavailable` as well.
  */
-export function failure(err: unknown): TranslationResult {
+export function failure(err: unknown): CallFailure {
   // The deadline (DEADLINE_MS) is the only signal of the request, and the SDK turns the timeout of an attempt into
   // APIConnectionTimeoutError, so an abort here is the deadline.
   if (err instanceof APIUserAbortError || (err instanceof Error && err.name === 'AbortError')) {
@@ -266,7 +276,7 @@ export function failure(err: unknown): TranslationResult {
 }
 
 /** The SDK logs through the bot's logger, message only, and never above warn (no request details). */
-function sdkLogger(logger: Logger): NonNullable<ClientOptions['logger']> {
+export function sdkLogger(logger: Logger): NonNullable<ClientOptions['logger']> {
   const at = (level: 'error' | 'warn' | 'info' | 'debug') => (message: string) =>
     logger[level]({ sdk: 'anthropic' }, String(message));
   return { error: at('error'), warn: at('warn'), info: at('info'), debug: at('debug') };

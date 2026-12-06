@@ -6,6 +6,7 @@ import {
   failure,
   FALLBACK_BETA,
   MAX_TOKENS,
+  sendToClaude,
   systemPrompt,
   usageOf,
   userTurn,
@@ -583,5 +584,47 @@ describe('usageOf', () => {
       servedModel: 'claude-sonnet-5',
       fallback: true,
     });
+  });
+});
+
+describe('sendToClaude', () => {
+  async function bodyOf(cacheSystem: boolean | undefined) {
+    let body: Record<string, unknown> = {};
+    const fetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return json(message());
+    });
+    const client = new Anthropic({
+      apiKey: 'test-key',
+      maxRetries: 0,
+      fetch: fetch as unknown as typeof globalThis.fetch,
+    });
+    await sendToClaude(
+      client,
+      {
+        model: 'claude-haiku-5-5',
+        effort: 'low',
+        maxTokens: 100,
+        system: 'The rules.',
+        ...(cacheSystem !== undefined && { cacheSystem }),
+        messages: [{ role: 'user', content: 'Hi' }],
+        format: {
+          type: 'json_schema',
+          schema: { type: 'object', properties: {}, additionalProperties: false },
+        },
+      },
+      AbortSignal.timeout(5000),
+    );
+    return body;
+  }
+
+  it('sends the system prompt as one cached block when asked', async () => {
+    expect((await bodyOf(true)).system).toEqual([
+      { type: 'text', text: 'The rules.', cache_control: { type: 'ephemeral' } },
+    ]);
+  });
+
+  it('sends the system prompt as text otherwise, as the translations do', async () => {
+    expect((await bodyOf(undefined)).system).toBe('The rules.');
   });
 });
