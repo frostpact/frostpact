@@ -44,16 +44,17 @@ export function postBody(rows: readonly BridgeMessageRow[]): BridgeMessageRow[] 
 
 /**
  * Whether Save, which writes message N of the update over message N of the body, keeps what it cannot write: a
- * message of only images stays empty in its place, an empty message of the update is only such a one (Discord takes
- * no message without text or files, and the portal empties none), and a message Save would delete has no files.
- * An edit changes only the text: the files of an edited message stay.
+ * message of only images stays empty in its place, and an empty message of the update is only such a one (Discord
+ * takes no message without text or files, and the portal empties none). An edit changes only the text and the files
+ * of an edited message stay, so a body with files keeps its number of messages: one fewer or one more shifts the text
+ * after it onto the files of another message, and a message Save deletes would take its files with it.
  */
 function keepsInPlace(rows: readonly BridgeMessageRow[], messages: readonly string[]): boolean {
   const blank = (i: number) => rows[i]?.content.trim() === '';
   for (let i = 0; i < Math.max(rows.length, messages.length); i++) {
     if (blank(i) !== (messages[i] === '')) return false;
   }
-  return rows.slice(messages.length).every((r) => r.attachments.length === 0);
+  return messages.length === rows.length || rows.every((r) => r.attachments.length === 0);
 }
 
 const notFound = () => new ApiError(404, 'not_found', webStrings.notFound);

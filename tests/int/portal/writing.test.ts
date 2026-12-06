@@ -427,6 +427,24 @@ describe('Save keeps the messages of the post in place', () => {
     expect((await draftOf(await askUpdate(postId))).saveable).toBe(false);
   });
 
+  it('does not shift the messages of a post with files, and shifts those of a post of only text', async () => {
+    const s = await setup();
+    const { w, askUpdate, draftOf } = s;
+    const withMap = await postOf(s, 'Trap 1 at 12:00', [
+      { content: 'The map', image: true },
+      { content: 'Trap 2 at 20:00' },
+    ]);
+    w.writer.queue.push(update(['Trap 1 at 12:00', 'Trap 2 at 21:00']));
+    expect((await draftOf(await askUpdate(withMap))).saveable).toBe(false);
+
+    const textOnly = await postOf(s, 'Trap 1 at 12:00', [
+      { content: 'The map' },
+      { content: 'Trap 2 at 20:00' },
+    ]);
+    w.writer.queue.push(update(['Trap 1 at 12:00', 'Trap 2 at 21:00']));
+    expect((await draftOf(await askUpdate(textOnly))).saveable).toBe(true);
+  });
+
   it('does not save an update that would delete a message with files', async () => {
     const s = await setup();
     const { e, w, askUpdate, draftOf, save, errorOf } = s;
