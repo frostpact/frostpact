@@ -42,6 +42,20 @@ export function postBody(rows: readonly BridgeMessageRow[]): BridgeMessageRow[] 
   return out;
 }
 
+/**
+ * Whether Save, which writes message N of the update over message N of the body, keeps what it cannot write: a
+ * message of only images stays empty in its place, an empty message of the update is only such a one (Discord takes
+ * no message without text or files, and the portal empties none), and a message Save would delete has no files.
+ * An edit changes only the text: the files of an edited message stay.
+ */
+function keepsInPlace(rows: readonly BridgeMessageRow[], messages: readonly string[]): boolean {
+  const blank = (i: number) => rows[i]?.content.trim() === '';
+  for (let i = 0; i < Math.max(rows.length, messages.length); i++) {
+    if (blank(i) !== (messages[i] === '')) return false;
+  }
+  return rows.slice(messages.length).every((r) => r.attachments.length === 0);
+}
+
 const notFound = () => new ApiError(404, 'not_found', webStrings.notFound);
 const forbidden = () => new ApiError(403, 'forbidden', portalStrings.forbidden);
 const expired = () => new ApiError(410, 'draft_expired', portalStrings.draftExpired);
@@ -188,8 +202,8 @@ export class DraftWriter {
 
   /**
    * Whether Save can write this update now: every message of the body is the person's, from the portal and on
-   * Discord; the body is the one the model got; the person may still write in the post; and no new message would go
-   * after the answers of others.
+   * Discord; the body is the one the model got; the update keeps the messages Save cannot write in place
+   * (`keepsInPlace`); the person may still write in the post; and no new message would go after the answers of others.
    */
   private async state(
     viewer: Viewer,
@@ -221,9 +235,10 @@ export class DraftWriter {
     const own = rows.every(
       (r) => r.viaPortal && r.authorIdentityId === viewer.identityId && r.discordMessageId !== null,
     );
+    if (!own || !keepsInPlace(rows, draft.messages)) return { kind: 'not_saveable' };
     const place = await this.d.bridge.access.inChannel(viewer, draft.postId);
     const grows = draft.messages.length > rows.length;
-    if (!own || !place?.can.write || (grows && answered)) return { kind: 'not_saveable' };
+    if (!place?.can.write || (grows && answered)) return { kind: 'not_saveable' };
     // Silenced, or in a timeout of Discord: Save would be refused.
     if ((await writeBlockedUntil(this.d.deps.db, viewer, this.d.deps.now())) !== null) {
       return { kind: 'not_saveable' };

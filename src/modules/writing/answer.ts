@@ -1,4 +1,5 @@
 import type { WritingAnswer, WritingTag } from '../../adapters/writing.ts';
+import { MAX_TEXT } from '../bridge/payload.ts';
 import { splitText } from '../portal/chat/split.ts';
 
 /** The prompt asks for messages up to 1,900 characters: one fits a message of Discord with the fence of /draft. */
@@ -37,17 +38,32 @@ export function cutTitle(title: string): string {
   return (space >= MAX_DRAFT_TITLE / 2 ? out.slice(0, space) : out).trimEnd();
 }
 
-/**
- * The answer of the model within the rules of a post, or null when it cannot be one: the messages cleaned and split
- * again above 1,900 characters (1 to 10 of them), at most 5 questions and 10 changes; a new post with a title (the
- * model's, else the author's) and only tags the person may choose.
- */
-export function checkAnswer(answer: WritingAnswer, limits: AnswerLimits): WritingAnswer | null {
-  const messages = answer.messages
+/** The messages of a new post: cleaned, the empty ones out, split again above 1,900 characters (the fence of /draft). */
+function postMessages(messages: readonly string[]): string[] {
+  return messages
     .map((m) => m.trim())
     .filter((m) => m !== '')
     .flatMap((m) => (m.length > DRAFT_MESSAGE_MAX ? splitText(m, DRAFT_MESSAGE_MAX) : [m]));
-  if (messages.length === 0 || messages.length > MAX_DRAFT_MESSAGES) return null;
+}
+
+/**
+ * The messages of an update, in the places of the messages of the post they replace: an empty one stays (a message
+ * of only images has no text), and one is split again only above what a message of Discord holds, as a message of the
+ * post may be up to that long.
+ */
+function updateMessages(messages: readonly string[]): string[] {
+  return messages.map((m) => m.trim()).flatMap((m) => (m.length > MAX_TEXT ? splitText(m, MAX_TEXT) : [m]));
+}
+
+/**
+ * The answer of the model within the rules of a post, or null when it cannot be one: 1 to 10 messages with some text
+ * (a new post without empty ones and split again above 1,900 characters, an update with its messages in place), at
+ * most 5 questions and 10 changes; a new post with a title (the model's, else the author's) and only tags the person
+ * may choose.
+ */
+export function checkAnswer(answer: WritingAnswer, limits: AnswerLimits): WritingAnswer | null {
+  const messages = answer.kind === 'update' ? updateMessages(answer.messages) : postMessages(answer.messages);
+  if (!messages.some((m) => m !== '') || messages.length > MAX_DRAFT_MESSAGES) return null;
   const questions = lines(answer.questions, MAX_QUESTIONS);
   if (answer.kind === 'update') {
     return { kind: 'update', messages, changes: lines(answer.changes, MAX_CHANGES), questions };
