@@ -224,6 +224,17 @@ describe('/draft', () => {
       });
     });
 
+    it('offers no button when the wait is longer than the form lasts', async () => {
+      const { router, sessions } = setup({}, { kind: 'limited', retryAfterSeconds: 3600 });
+      const fake = submit(typed);
+      await router.dispatch(fake.interaction);
+      expect((fake.calls[1]?.payload as { content: string }).content).toBe(
+        'You asked for many drafts in the last hour: try again in 60 min.',
+      );
+      expect((fake.calls[1]?.payload as { components?: unknown[] }).components).toBeUndefined();
+      expect(sessions.create).not.toHaveBeenCalled();
+    });
+
     it('has no button after refused, invalid or budget, or an image error', async () => {
       const outcomes: WriteOutcome[] = [
         { kind: 'refused' },
