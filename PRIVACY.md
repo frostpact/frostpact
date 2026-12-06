@@ -13,7 +13,8 @@ In its PostgreSQL database:
   read from Whiteout Stats (nickname, furnace level, state, alliance); their farm accounts;
 - events, answers and attendance; tickets (the answers of their form; the transcript is not in the database, see below); suggestions and votes; gift code redemptions;
 - translations, kept 30 days as a cache;
-- a log of the requests to the AI (`ai_calls`): who asked, when, the feature, the model, the tokens, the cost and the outcome, with the languages of a translation and never its text; it is kept 13 months, and the Admins see it in AI usage and can download it as CSV, with the id of the person and not the name;
+- a log of the requests to the AI (`ai_calls`): who asked, when, the feature, the model, the tokens, the cost and the outcome, with the languages of a translation and, for a draft of the writing help, whether it was new or an update, where it was asked (the portal or `/draft`), how many screenshots and questions it had and whether it was published, and never the text; it is kept 13 months, and the Admins see it in AI usage and can download it as CSV, with the id of the person and not the name;
+- the drafts of the writing help (`writing_drafts`): the title, tags, messages and questions the assistant answered and, for an update, the messages of the post that were given to it; only the person who asked opens a draft, and it is deleted after 24 hours. The notes and the screenshots are not kept;
 - Ko-fi donations: the name and the message the donor chose to show, the amount, the currency and the tier (not the
   e-mail address);
 - for the portal: sessions and personal links (only SHA-256 hashes of their tokens), push subscriptions, the calendar
