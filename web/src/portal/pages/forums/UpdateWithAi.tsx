@@ -191,7 +191,14 @@ function UpdateResult({
   const [live, setLive] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const announcement = done ?? live;
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const frame = useRef(0);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
 
   function copy(n: number) {
     setError(null);
@@ -203,7 +210,10 @@ function UpdateResult({
         setCopied(n);
         // Cleared first, then set: a second copy is announced again.
         setLive('');
-        requestAnimationFrame(() => setLive(`${t('writing.message', { n: n + 1 })}: ${t('writing.copied')}`));
+        cancelAnimationFrame(frame.current);
+        frame.current = requestAnimationFrame(() =>
+          setLive(`${t('writing.message', { n: n + 1 })}: ${t('writing.copied')}`),
+        );
         clearTimeout(timer.current);
         timer.current = setTimeout(() => {
           setCopied(null);
@@ -216,6 +226,7 @@ function UpdateResult({
   return (
     <div
       ref={top}
+      role="group"
       tabIndex={-1}
       aria-label={t('writing.updateWithAi')}
       className="space-y-4 p-4 outline-none"
