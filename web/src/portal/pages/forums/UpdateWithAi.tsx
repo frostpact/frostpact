@@ -188,16 +188,38 @@ function UpdateResult({
     requestAnimationFrame(() => closeButton.current?.focus());
   }
 
-  const announcement = done ?? (copied !== null ? t('writing.copied') : '');
+  const [live, setLive] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const announcement = done ?? live;
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   function copy(n: number) {
+    setError(null);
     const text = draft.messages[n] ?? '';
     const write = navigator.clipboard?.writeText(text);
-    write?.then(() => setCopied(n)).catch(() => setError(t('error.generic')));
+    if (!write) return setError(t('error.generic'));
+    write
+      .then(() => {
+        setCopied(n);
+        // Cleared first, then set: a second copy is announced again.
+        setLive('');
+        requestAnimationFrame(() => setLive(`${t('writing.message', { n: n + 1 })}: ${t('writing.copied')}`));
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+          setCopied(null);
+          setLive('');
+        }, 3000);
+      })
+      .catch(() => setError(t('error.generic')));
   }
 
   return (
-    <div ref={top} tabIndex={-1} className="space-y-4 p-4 outline-none">
+    <div
+      ref={top}
+      tabIndex={-1}
+      aria-label={t('writing.updateWithAi')}
+      className="space-y-4 p-4 outline-none"
+    >
       {draft.changes.length > 0 && (
         <section>
           <h3 className="text-sm font-semibold text-ink">{t('writing.changes')}</h3>
@@ -246,12 +268,13 @@ function UpdateResult({
           type="button"
           className="w-full"
           loading={save.isPending}
-          onClick={() =>
+          onClick={() => {
+            setError(null);
             save.mutate(draft.id, {
               onSuccess: (r) => saved(r.incomplete),
               onError: (err) => setError(portalErrorText(err, t)),
-            })
-          }
+            });
+          }}
         >
           {t('writing.save')}
         </Button>
