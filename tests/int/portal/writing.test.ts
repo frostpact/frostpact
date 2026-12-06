@@ -315,9 +315,14 @@ describe('Update with AI', () => {
     const second = await draftOf(await askUpdate(postId));
     const [one, two] = await Promise.all([save(first.id), save(second.id)]);
     await e.bridge.outbox.idle();
-    expect([one.status, two.status]).toEqual([200, 422]);
-    expect((await errorOf(two)).key).toBe('writing.postChanged');
-    expect(onDiscord(postId)).toEqual([A, B, 'Trap 3 at 21:00']);
+    // Both reach the queue after their own await: either one may go first.
+    expect([one.status, two.status].sort()).toEqual([200, 422]);
+    const refused = one.status === 200 ? two : one;
+    expect((await errorOf(refused)).key).toBe('writing.postChanged');
+    const onPost = onDiscord(postId);
+    expect(onPost.slice(0, 2)).toEqual([A, B]);
+    expect(onPost).toHaveLength(3);
+    expect(['Trap 3 at 21:00', 'Trap 4 at 22:00']).toContain(onPost[2]);
   });
 
   it('does not add a message after the answers of others, and adds it at the end when there are none', async () => {
