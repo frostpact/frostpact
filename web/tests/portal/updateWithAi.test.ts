@@ -47,6 +47,8 @@ describe('the comparison of an update with AI', () => {
     expect(html(draft({ currentFiles: null, saveable: false }))).not.toContain('Has images');
   });
 
+  // Defensive: with images in the post the server keeps the same number of messages (else `currentFiles` is null),
+  // so a removed or added message with images does not come from it; the page must still not misreport one.
   it('marks the message that Save would remove, and leaves the added ones unmarked', () => {
     const removed = html(
       draft({
