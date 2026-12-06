@@ -94,7 +94,8 @@ function PostForm({ forum }: { forum: PortalForum }) {
   const [params, setParams] = useSearchParams();
   const linked = useWritingDraft(params.get('draft'));
   const questionsId = useId();
-  const linkedApplied = useRef(false);
+  const linkedFor = useRef<string | null>(null);
+  const draftParam = params.get('draft');
 
   /** A draft of the assistant fills the form: title, tags the person may choose, text; the questions above. */
   function applyDraft(draft: PortalWritingDraft, text: string) {
@@ -117,15 +118,17 @@ function PostForm({ forum }: { forum: PortalForum }) {
   // the response of the server once, so the state is set from the effect.
   /* oxlint-disable react/set-state-in-effect */
   useEffect(() => {
-    if (linkedApplied.current || (!linked.data && !linked.error)) return;
-    linkedApplied.current = true;
+    if (draftParam === null || linkedFor.current === draftParam) return;
+    if (!linked.data && !linked.error) return;
+    if (linked.data && linked.data.id !== draftParam) return;
+    linkedFor.current = draftParam;
     if (linked.data) {
       if (linked.data.kind === 'create' && linked.data.forumId === forum.id) {
         apply.current(linked.data, t('writing.fromDiscord'));
       } else setError(t('writing.otherForum'));
     } else setError(portalErrorText(linked.error, t));
     setParams({}, { replace: true });
-  }, [linked.data, linked.error, forum.id, t, setParams]);
+  }, [draftParam, linked.data, linked.error, forum.id, t, setParams]);
   /* oxlint-enable react/set-state-in-effect */
   const limit = postTextLimit(forum);
   const count = messageCount(box.content);
@@ -208,11 +211,9 @@ function PostForm({ forum }: { forum: PortalForum }) {
         {me.modules.writing && (
           <HelpMeWrite forum={forum} onDraft={(draft) => applyDraft(draft, t('writing.filled'))} />
         )}
-        {notice !== null && (
-          <p role="status" className="text-sm text-ink">
-            {notice}
-          </p>
-        )}
+        <p role="status" className={notice !== null ? 'text-sm text-ink' : undefined}>
+          {notice ?? ''}
+        </p>
         {questions.length > 0 && (
           <section aria-labelledby={questionsId} className="card p-3">
             <h2 id={questionsId} className="text-sm font-semibold text-ink">

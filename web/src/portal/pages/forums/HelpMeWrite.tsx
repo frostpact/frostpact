@@ -31,6 +31,7 @@ export function HelpMeWrite({
     maxBytes: MAX_WRITING_IMAGE_BYTES,
   });
   const picker = useRef<HTMLInputElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const notesId = useId();
   const languageId = useId();
@@ -50,6 +51,8 @@ export function HelpMeWrite({
         onSuccess: (draft) => {
           onDraft(draft);
           setOpen(false);
+          // The panel hides with the focus in it: the focus goes back to the button that opened it.
+          requestAnimationFrame(() => toggle.current?.focus());
         },
         onError: (err) => setError(portalErrorText(err, t)),
       },
@@ -59,6 +62,7 @@ export function HelpMeWrite({
   return (
     <section className="card p-3">
       <Button
+        ref={toggle}
         type="button"
         variant="outline"
         icon={Sparkles}
@@ -129,11 +133,9 @@ export function HelpMeWrite({
           </select>
         </div>
         <Alert text={error ?? undefined} />
-        {write.isPending && (
-          <p role="status" className="text-sm text-ink-muted">
-            {t('writing.working')}
-          </p>
-        )}
+        <p role="status" className={write.isPending ? 'text-sm text-ink-muted' : undefined}>
+          {write.isPending ? t('writing.working') : ''}
+        </p>
         <Button
           type="button"
           className="w-full"
