@@ -6,6 +6,14 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The questions and changes of the writing help are cut at 300 characters, so a reply of `/draft` fits a message of
+  Discord.
+- When the assistant is busy, over its hourly limit or not answering, `/draft` offers Try again with the form filled
+  in, so the notes are not typed again.
+- Update with AI marks the messages of the post that have images, since Save leaves the images where they are.
+
 ### Fixed
 
 - A message sent from the portal to a closed forum post that moderators had locked meanwhile could reopen it: the lock is
@@ -17,14 +25,6 @@ All notable changes to Frostpact are listed here. The format follows
   a duplicate post: the portal now finds the post that was made.
 - Two Saves of an AI update at the same time could add the new messages twice; now one runs at a time per post and the
   second finds the post changed.
-
-### Changed
-
-- The questions and changes of the writing help are cut at 300 characters, so a reply of `/draft` fits a message of
-  Discord.
-- When the assistant is busy, over its hourly limit or not answering, `/draft` offers Try again with the form filled
-  in, so the notes are not typed again.
-- Update with AI marks the messages of the post that have images, since Save leaves the images where they are.
 
 ## [0.2.0] - 2026-12-06
 
