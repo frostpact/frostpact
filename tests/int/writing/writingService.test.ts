@@ -1,0 +1,195 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import type { CreateRequest, WritingResult } from '../../../src/adapters/writing.ts';
+import { AiLedger } from '../../../src/core/ai/ledger.ts';
+import { aiCalls, writingDrafts } from '../../../src/core/db/schema.ts';
+import { WritingDrafts } from '../../../src/modules/writing/drafts.ts';
+import { WritingService, type WriteRequest } from '../../../src/modules/writing/writingService.ts';
+import { FakeWriter } from '../../fakes/fakeWriter.ts';
+import { usage } from '../../fakes/fakeTranslator.ts';
+import { portalPerson } from '../../helpers/people.ts';
+import { aiEnv, WRITING_TEST_DEFAULTS } from '../helpers/aiEnv.ts';
+import { openTestDb, truncateAll } from '../helpers/db.ts';
+
+const handle = openTestDb();
+const { db } = handle;
+afterAll(() => handle.close());
+beforeEach(() => truncateAll(db));
+
+const FORUM = '310000000000000001';
+const input: CreateRequest = {
+  kind: 'create',
+  language: 'English',
+  title: null,
+  tags: [{ id: '11', name: 'Events' }],
+  tagRequired: false,
+  notes: 'bear trap at 12:00 UTC, join every rally',
+  images: [{ mediaType: 'image/png', data: new Uint8Array([1]) }],
+};
+
+async function env() {
+  const ai = aiEnv(db);
+  ai.settings.register('writing', WRITING_TEST_DEFAULTS);
+  const writer = new FakeWriter();
+  const ledger = new AiLedger(db);
+  const service = new WritingService({
+    writer,
+    drafts: new WritingDrafts(db),
+    ledger,
+    audit: ai.audit,
+    logger: ai.logger,
+    settings: () => ai.settings.get('writing'),
+    clock: () => ai.clock.now,
+    stopwatch: () => 0,
+  });
+  const sasha = await portalPerson(db, 'sasha');
+  const req = (over: Partial<WriteRequest> = {}): WriteRequest => ({
+    identityId: sasha.id,
+    origin: 'portal',
+    forumId: FORUM,
+    postId: null,
+    language: 'en',
+    input,
+    current: null,
+    ...over,
+  });
+  return { ...ai, writer, ledger, service, sasha, req };
+}
+
+describe('WritingService.write', () => {
+  it('keeps the checked draft for a day and logs the call without any text', async () => {
+    const e = await env();
+    const out = await e.service.write(e.req());
+    expect(out).toMatchObject({
+      kind: 'written',
+      draft: { kind: 'create', origin: 'portal', title: 'Bear Trap tips', tagIds: ['11'], language: 'en' },
+    });
+    if (out.kind !== 'written') throw new Error('not written');
+    expect(e.writer.calls[0]?.call).toEqual({ model: 'claude-sonnet-5-5', effort: 'high' });
+    const [call] = await db.select().from(aiCalls);
+    expect(call).toMatchObject({ feature: 'writing', outcome: 'ok', identityId: e.sasha.id });
+    expect(call?.details).toEqual({
+      origin: 'portal',
+      kind: 'create',
+      screenshots: 1,
+      questions: 1,
+      draft: out.draft.id,
+    });
+    const [row] = await db.select().from(writingDrafts);
+    expect(row).toMatchObject({ id: out.draft.id, callId: call?.id });
+    expect(row!.expiresAt.getTime() - row!.createdAt.getTime()).toBe(86_400_000);
+  });
+
+  it('refuses an answer the rules do not take, and keeps no draft', async () => {
+    const e = await env();
+    e.writer.queue.push({
+      kind: 'written',
+      answer: { kind: 'create', title: 'T', tagIds: [], messages: Array(11).fill('m'), questions: [] },
+      usage: usage(0.02),
+    });
+    expect(await e.service.write(e.req())).toEqual({ kind: 'invalid' });
+    expect((await db.select().from(aiCalls))[0]).toMatchObject({ outcome: 'invalid' });
+    expect(await db.select().from(writingDrafts)).toEqual([]);
+  });
+
+  it('maps refusals, cut answers and failures', async () => {
+    const e = await env();
+    const results: [WritingResult, string][] = [
+      [{ kind: 'refused', category: null, usage: usage(0.01) }, 'refused'],
+      [{ kind: 'truncated', usage: usage(0.01) }, 'invalid'],
+      [{ kind: 'unavailable', reason: 'timeout' }, 'unavailable'],
+      [{ kind: 'misconfigured', reason: 'AuthenticationError (HTTP 401)' }, 'unavailable'],
+    ];
+    for (const [result, kind] of results) {
+      e.writer.queue.push(result);
+      expect(await e.service.write(e.req())).toEqual({ kind });
+    }
+    expect((await db.select().from(aiCalls)).map((c) => c.outcome)).toEqual([
+      'refused',
+      'truncated',
+      'error',
+      'error',
+    ]);
+    expect(e.posted.some((p) => p.includes('The writing help is failing'))).toBe(true);
+  });
+
+  it('stops at the budget of the month, with the day it comes back, without calling the model', async () => {
+    const e = await env();
+    await e.ledger.record({
+      at: e.clock.now,
+      feature: 'writing',
+      model: 'claude-sonnet-5-5',
+      effort: 'high',
+      identityId: e.sasha.id,
+      outcome: 'ok',
+      usage: usage(10),
+      durationMs: 1,
+      details: {},
+    });
+    expect(await e.service.write(e.req())).toEqual({
+      kind: 'budget',
+      until: new Date('2027-01-01T00:00:00Z'),
+    });
+    expect(e.writer.calls).toHaveLength(0);
+    expect((await db.select().from(aiCalls)).map((c) => c.outcome)).toEqual(['ok', 'budget']);
+  });
+
+  it('stops at the hourly limit of the person, with the seconds to wait', async () => {
+    const e = await env();
+    const at = e.clock.now.getTime();
+    for (let i = 0; i < 10; i++) {
+      e.clock.now = new Date(at + i * 60_000);
+      expect((await e.service.write(e.req())).kind).toBe('written');
+    }
+    e.clock.now = new Date(at + 30 * 60_000);
+    expect(await e.service.write(e.req())).toEqual({ kind: 'limited', retryAfterSeconds: 1800 });
+    expect(e.writer.calls).toHaveLength(10);
+  });
+
+  it('takes one request at a time for a person', async () => {
+    const e = await env();
+    let answer!: (r: WritingResult) => void;
+    e.writer.queue.push(new Promise((resolve) => (answer = resolve)));
+    const first = e.service.write(e.req());
+    expect(await e.service.write(e.req())).toEqual({ kind: 'busy' });
+    answer({ kind: 'unavailable', reason: 'timeout' });
+    expect(await first).toEqual({ kind: 'unavailable' });
+    expect((await e.service.write(e.req())).kind).toBe('written');
+  });
+});
+
+describe('WritingService drafts', () => {
+  it('opens a draft only for its person, and says when it expired', async () => {
+    const e = await env();
+    const out = await e.service.write(e.req());
+    if (out.kind !== 'written') throw new Error('not written');
+    const olga = await portalPerson(db, 'olga');
+    expect(await e.service.draft(e.sasha.id, out.draft.id)).toMatchObject({ id: out.draft.id });
+    expect(await e.service.draft(olga.id, out.draft.id)).toBeNull();
+    expect(await e.service.draft(e.sasha.id, 'nope')).toBe('expired');
+    e.clock.now = new Date(e.clock.now.getTime() + 86_400_000);
+    expect(await e.service.draft(e.sasha.id, out.draft.id)).toBe('expired');
+  });
+
+  it('marks a published draft and its call, only for its person', async () => {
+    const e = await env();
+    const out = await e.service.write(e.req());
+    if (out.kind !== 'written') throw new Error('not written');
+    const olga = await portalPerson(db, 'olga');
+    await e.service.published(olga.id, out.draft.id, '310000000000000009');
+    expect((await db.select().from(writingDrafts))[0]?.publishedPostId).toBeNull();
+    await e.service.published(e.sasha.id, out.draft.id, '310000000000000009');
+    expect((await db.select().from(writingDrafts))[0]?.publishedPostId).toBe('310000000000000009');
+    expect((await db.select().from(aiCalls))[0]?.details).toMatchObject({ published: true });
+  });
+
+  it('purges the old drafts and erases those of a person', async () => {
+    const e = await env();
+    await e.service.write(e.req());
+    await e.service.eraseUser(e.sasha.id);
+    expect(await db.select().from(writingDrafts)).toEqual([]);
+    await e.service.write(e.req());
+    await e.service.purge(new Date(e.clock.now.getTime() + 86_400_001));
+    expect(await db.select().from(writingDrafts).where(eq(writingDrafts.identityId, e.sasha.id))).toEqual([]);
+  });
+});

@@ -1,0 +1,76 @@
+import type { Logger } from 'pino';
+import { describe, expect, it, vi } from 'vitest';
+import { createAiServices } from '../../../src/core/ai/services.ts';
+import type { ModuleContext } from '../../../src/core/module.ts';
+import { UserDataRegistry } from '../../../src/core/userData.ts';
+import { createWritingModule } from '../../../src/modules/writing/index.ts';
+import { testIdentity } from '../../helpers/people.ts';
+
+function context(over: { anthropicApiKey?: string | undefined; configDir?: string } = {}) {
+  const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } as unknown as Logger;
+  const userData = new UserDataRegistry();
+  const scheduler = { register: vi.fn(), registerRecurring: vi.fn(), enqueue: vi.fn(async () => undefined) };
+  const notReady = () => {
+    throw new Error('not ready');
+  };
+  const ctx = {
+    config: {
+      enabledModules: ['structure', 'writing'],
+      guildId: 'guild-1',
+      configDir: over.configDir ?? 'config',
+      anthropicApiKey: 'anthropicApiKey' in over ? over.anthropicApiKey : 'sk-ant-test',
+      writingModel: 'claude-sonnet-5-5',
+      writingEffort: 'high',
+      writingMonthlyBudgetUsd: 10,
+      writingUserLimitPerHour: 10,
+    },
+    db: {},
+    ai: createAiServices({ db: {} as never, audit: {} as never, logger, now: () => new Date() }),
+    logger,
+    router: {},
+    scheduler,
+    sessions: {},
+    panels: {},
+    audit: {},
+    managed: {},
+    actors: {},
+    identities: { forDiscord: async (id: string) => testIdentity(id) },
+    setup: {},
+    alliances: {},
+    userData,
+    profileSections: {},
+    gateway: notReady,
+    guild: notReady,
+  } as unknown as ModuleContext;
+  return { ctx, scheduler, userData };
+}
+
+describe('writing module', () => {
+  it('registers the job that purges the drafts and the eraser of Delete my data', () => {
+    const { ctx, scheduler, userData } = context();
+    createWritingModule().register(ctx);
+    expect(scheduler.registerRecurring.mock.calls.map((c) => [c[0], c[1]])).toEqual([
+      ['writing.purge_drafts', 3_600_000],
+    ]);
+    expect(() => userData.onErase('writing', async () => undefined)).toThrow(/Duplicate/);
+  });
+
+  it('registers the writing settings of the AI with the values of the environment', () => {
+    const { ctx } = context();
+    createWritingModule().register(ctx);
+    expect(ctx.ai.settings.defaultsOf('writing')).toEqual({
+      model: 'claude-sonnet-5-5',
+      effort: 'high',
+      efforts: ['low', 'medium', 'high'],
+      monthlyBudgetUsd: 10,
+      userLimitPerHour: 10,
+      typicalTokens: { input: 4000, output: 1500 },
+    });
+  });
+
+  it('does not start without the key', () => {
+    expect(() => createWritingModule().register(context({ anthropicApiKey: undefined }).ctx)).toThrow(
+      'The writing module needs ANTHROPIC_API_KEY',
+    );
+  });
+});

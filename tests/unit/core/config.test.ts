@@ -36,6 +36,10 @@ describe('loadConfig', () => {
       translatePublicTtlMin: 10,
       translateModel: 'claude-haiku-5-5',
       translateEffort: 'low',
+      writingMonthlyBudgetUsd: 10,
+      writingUserLimitPerHour: 10,
+      writingModel: 'claude-sonnet-5-5',
+      writingEffort: 'high',
       kofiVerificationToken: undefined,
       httpPort: 8080,
       discordClientSecret: undefined,
@@ -241,6 +245,49 @@ describe('loadConfig', () => {
       /TRANSLATE_USER_LIMIT_PER_HOUR/,
     );
     expect(() => loadConfig({ ...base, TRANSLATE_PUBLIC_TTL_MIN: '61' })).toThrow(/TRANSLATE_PUBLIC_TTL_MIN/);
+  });
+
+  it('requires ANTHROPIC_API_KEY when the writing module is enabled', () => {
+    expect(() =>
+      loadConfig({ ...base, ANTHROPIC_API_KEY: undefined, ENABLED_MODULES: 'structure,writing' }),
+    ).toThrow(/ANTHROPIC_API_KEY: required when the writing module is enabled/);
+    expect(
+      loadConfig({ ...base, ANTHROPIC_API_KEY: 'sk-ant-test', ENABLED_MODULES: 'structure,writing' })
+        .enabledModules,
+    ).toEqual(['structure', 'writing']);
+  });
+
+  it('reads the WRITING_ variables: Sonnet 5.5, high, $10 and 10 an hour by default', () => {
+    expect(
+      loadConfig({
+        ...base,
+        WRITING_MODEL: '',
+        WRITING_EFFORT: '',
+        WRITING_MONTHLY_BUDGET_USD: '',
+        WRITING_USER_LIMIT_PER_HOUR: '',
+      }),
+    ).toMatchObject({
+      writingModel: 'claude-sonnet-5-5',
+      writingEffort: 'high',
+      writingMonthlyBudgetUsd: 10,
+      writingUserLimitPerHour: 10,
+    });
+    expect(
+      loadConfig({
+        ...base,
+        WRITING_MODEL: 'claude-opus-5-5',
+        WRITING_MONTHLY_BUDGET_USD: '3.5',
+        WRITING_USER_LIMIT_PER_HOUR: '4',
+      }),
+    ).toMatchObject({
+      writingModel: 'claude-opus-5-5',
+      writingMonthlyBudgetUsd: 3.5,
+      writingUserLimitPerHour: 4,
+    });
+    expect(() => loadConfig({ ...base, WRITING_EFFORT: 'max' })).toThrow(/WRITING_EFFORT/);
+    expect(() => loadConfig({ ...base, WRITING_MONTHLY_BUDGET_USD: '0' })).toThrow(
+      /WRITING_MONTHLY_BUDGET_USD/,
+    );
   });
 
   it('reads the model and the effort of the translations: Haiku 5.5 and low by default', () => {

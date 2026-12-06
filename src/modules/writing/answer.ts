@@ -1,0 +1,58 @@
+import type { WritingAnswer, WritingTag } from '../../adapters/writing.ts';
+import { splitText } from '../portal/chat/split.ts';
+
+/** The prompt asks for messages up to 1,900 characters: one fits a message of Discord with the fence of /draft. */
+export const DRAFT_MESSAGE_MAX = 1900;
+export const MAX_DRAFT_MESSAGES = 10;
+export const MAX_QUESTIONS = 5;
+export const MAX_CHANGES = 10;
+export const MAX_DRAFT_TITLE = 100;
+/** The most tags a post of Discord takes. */
+export const MAX_DRAFT_TAGS = 5;
+
+/** What the answer may use: the tags the person may choose, the title the author gave. */
+export interface AnswerLimits {
+  tags: readonly WritingTag[];
+  title: string | null;
+}
+
+function lines(list: readonly string[], max: number): string[] {
+  return list
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+    .slice(0, max);
+}
+
+/** A title within 100 UTF-16 units, as Discord and the portal count it: cut at a word when one ends after half of it. */
+export function cutTitle(title: string): string {
+  let out = '';
+  for (const ch of title) {
+    if (out.length + ch.length > MAX_DRAFT_TITLE) break;
+    out += ch;
+  }
+  if (out.length === title.length) return title;
+  const space = out.lastIndexOf(' ');
+  return (space >= MAX_DRAFT_TITLE / 2 ? out.slice(0, space) : out).trimEnd();
+}
+
+/**
+ * The answer of the model within the rules of a post, or null when it cannot be one: the messages cleaned and split
+ * again above 1,900 characters (1 to 10 of them), at most 5 questions and 10 changes; a new post with a title (the
+ * model's, else the author's) and only tags the person may choose.
+ */
+export function checkAnswer(answer: WritingAnswer, limits: AnswerLimits): WritingAnswer | null {
+  const messages = answer.messages
+    .map((m) => m.trim())
+    .filter((m) => m !== '')
+    .flatMap((m) => (m.length > DRAFT_MESSAGE_MAX ? splitText(m, DRAFT_MESSAGE_MAX) : [m]));
+  if (messages.length === 0 || messages.length > MAX_DRAFT_MESSAGES) return null;
+  const questions = lines(answer.questions, MAX_QUESTIONS);
+  if (answer.kind === 'update') {
+    return { kind: 'update', messages, changes: lines(answer.changes, MAX_CHANGES), questions };
+  }
+  const title = cutTitle(answer.title.trim() || (limits.title ?? '').trim());
+  if (title === '') return null;
+  const allowed = new Set(limits.tags.map((t) => t.id));
+  const tagIds = [...new Set(answer.tagIds)].filter((id) => allowed.has(id)).slice(0, MAX_DRAFT_TAGS);
+  return { kind: 'create', title, tagIds, messages, questions };
+}

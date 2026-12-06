@@ -240,7 +240,8 @@ export function createAdminDeps(ctx: ModuleContext, loginMethods: readonly Login
       donations: enabled.includes('donations'),
       portal: enabled.includes('portal'),
       chat: enabled.includes('bridge'),
-      ai: enabled.includes('translate'),
+      // Settings → AI and AI usage, for the translations and the writing help.
+      ai: enabled.includes('translate') || enabled.includes('writing'),
     },
     portalPublicUrl: enabled.includes('portal') ? (ctx.config.portalPublicUrl ?? null) : null,
     loginMethods,

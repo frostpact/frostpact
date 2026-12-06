@@ -1,5 +1,5 @@
 import { AuditLog } from '../../../src/core/audit.ts';
-import { TRANSLATE_EFFORTS, type AiModel } from '../../../src/core/ai/models.ts';
+import { TRANSLATE_EFFORTS, WRITING_EFFORTS, type AiModel } from '../../../src/core/ai/models.ts';
 import { AiSettings, type AiFeatureDefaults } from '../../../src/core/ai/settings.ts';
 import type { Db } from '../../../src/core/db/client.ts';
 import { IdentityRepo } from '../../../src/core/identity/identityRepo.ts';
@@ -15,6 +15,16 @@ export const TRANSLATE_TEST_DEFAULTS: AiFeatureDefaults = {
   monthlyBudgetUsd: 20,
   userLimitPerHour: 30,
   typicalTokens: { input: 700, output: 300 },
+};
+
+/** The values of the environment of the writing help in the tests: the defaults of the bot. */
+export const WRITING_TEST_DEFAULTS: AiFeatureDefaults = {
+  model: 'claude-sonnet-5-5',
+  effort: 'high',
+  efforts: WRITING_EFFORTS,
+  monthlyBudgetUsd: 10,
+  userLimitPerHour: 10,
+  typicalTokens: { input: 4000, output: 1500 },
 };
 
 export const AI_ADMIN: Actor = {

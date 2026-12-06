@@ -10,6 +10,7 @@ import { createStructureModule } from './structure/index.ts';
 import { createSuggestionsModule } from './suggestions/index.ts';
 import { createTicketsModule } from './tickets/index.ts';
 import { createTranslateModule } from './translate/index.ts';
+import { createWritingModule } from './writing/index.ts';
 
 export const AVAILABLE_MODULES: Record<string, () => BotModule> = {
   structure: createStructureModule,
@@ -19,6 +20,7 @@ export const AVAILABLE_MODULES: Record<string, () => BotModule> = {
   suggestions: createSuggestionsModule,
   giftcodes: createGiftcodesModule,
   translate: createTranslateModule,
+  writing: createWritingModule,
   donations: createDonationsModule,
   admin: createAdminModule,
   portal: createPortalModule,
