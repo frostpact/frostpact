@@ -10,6 +10,7 @@ All notable changes to Frostpact are listed here. The format follows
 
 - A message sent from the portal to a closed forum post that moderators had locked meanwhile could reopen it: the lock is
   now read from Discord, not from a cached copy of the post.
+- A new forum post of 10,000 characters in Chinese, Japanese or Korean was refused as too large.
 
 ## [0.2.0] - 2026-12-06
 
