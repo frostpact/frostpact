@@ -6,6 +6,13 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+The forums of Discord in the portal, the writing help of forum posts, the settings and the usage of the AI in the staff
+panel, and five more languages of the portal. Migrations `0020` to `0024` run when the bot starts: back up the database
+before the update. The new variables (`TRANSLATE_MODEL`, `TRANSLATE_EFFORT` and the four `WRITING_` ones) are optional;
+to set them, take the new `docker-compose.prod.yml` (see [deploy/README.md](deploy/README.md#updates)).
+
 ### Added
 
 - The members' portal in German, French, Spanish, Brazilian Portuguese and Italian, picked from the language of the
@@ -39,12 +46,29 @@ All notable changes to Frostpact are listed here. The format follows
   effort, budget and hourly limit (`WRITING_MODEL`, default `claude-sonnet-5-5`; `WRITING_EFFORT`, default `high`;
   `WRITING_MONTHLY_BUDGET_USD`, default 10; `WRITING_USER_LIMIT_PER_HOUR`, default 10); AI usage counts its requests.
   Drafts stay 24 hours. Migration `0024` (additive): `writing_drafts`.
+- A link to the chat of the portal in the staff panel, in More and on Portal channels, when `portal` and `bridge` are
+  on: the chat is only in the portal.
+- An accessibility statement (`ACCESSIBILITY.md`, WCAG 2.2 level AA as the target) and a code of conduct
+  (`CODE_OF_CONDUCT.md`, the Contributor Covenant 2.1).
+- axe in the end-to-end stories of the CI: the pages of the panel and of the portal, in both themes, on a phone and on a
+  desktop.
 
 ### Changed
 
 - The portal loads the texts of a language other than English only when it needs them: a smaller first page.
 - Translations on Claude Sonnet 5.5 or Opus 5.5 ask Anthropic for its fallback model when the model refuses.
 - Portal channels lists the forum of the suggestions, switched off: its own page shows it in the portal.
+- Sign out asks first for a member without Discord, who can come back only with a new personal link; Sign in says to
+  ask the staff of the alliance for one.
+- The panel and the portal follow the reduced motion setting of the system, and start from its light or dark theme
+  until a theme is chosen.
+
+### Fixed
+
+- Accessibility of the panel and the portal: the contrast of the text colours in both themes (WCAG AA), names of the
+  controls that contain their visible text, a focused control no longer hidden under the bars fixed over the page,
+  links of the chat that say they open a new tab, and the descriptions of Discord images as their alt text in the chat.
+- The GIF of a donation on Discord has a text alternative, and its embed shows the monthly goal in words.
 
 ## [0.1.0] - 2026-12-02
 
@@ -64,5 +88,6 @@ The first public release.
 - The Docker image `ghcr.io/frostpact/frostpact` and a Docker Compose setup in `deploy/`.
 - Documentation: installation, configuration, architecture and privacy notes for operators.
 
-[Unreleased]: https://github.com/frostpact/frostpact/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/frostpact/frostpact/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/frostpact/frostpact/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/frostpact/frostpact/releases/tag/v0.1.0
