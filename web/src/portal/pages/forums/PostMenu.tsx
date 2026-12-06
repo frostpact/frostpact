@@ -12,6 +12,7 @@ import Button from '@shared/ui/Button';
 import Input from '@shared/ui/Input';
 import { BottomSheet } from '../chat/MessageMenu';
 import { TagChooser } from './ForumFilters';
+import { UpdateWithAiSheet } from './UpdateWithAi';
 
 const ROW =
   'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-base hover:bg-surface-muted';
@@ -26,16 +27,18 @@ export function PostMenu({
   onClose,
   onError,
   onDeleted,
+  writing,
 }: {
   forum: PortalForum;
   detail: PortalForumPostDetail;
+  writing: boolean;
   onClose: () => void;
   onError: (text: string) => void;
   onDeleted: () => void;
 }) {
   const t = useT();
   const { post, can } = detail;
-  const [step, setStep] = useState<'menu' | 'edit' | 'delete'>('menu');
+  const [step, setStep] = useState<'menu' | 'edit' | 'delete' | 'writeUpdate'>('menu');
   const change = useChangePost(forum.id, post.id);
   const follow = useSetFollowed(post.id, forum.id);
   const mute = useSetMuted(post.id);
@@ -43,6 +46,7 @@ export function PostMenu({
     reportRefusal(promise, (err) => onError(portalErrorText(err, t)));
   if (step === 'edit')
     return <EditPostSheet forum={forum} post={post} moderate={can.moderate} onClose={onClose} />;
+  if (step === 'writeUpdate') return <UpdateWithAiSheet forum={forum} post={post} onClose={onClose} />;
   if (step === 'delete')
     return (
       <DeletePostSheet
@@ -55,7 +59,7 @@ export function PostMenu({
     );
 
   function run(action: PostAction) {
-    if (action === 'edit' || action === 'delete') return setStep(action);
+    if (action === 'edit' || action === 'delete' || action === 'writeUpdate') return setStep(action);
     onClose();
     switch (action) {
       case 'follow':
@@ -78,7 +82,7 @@ export function PostMenu({
 
   return (
     <BottomSheet title={plainText(post.title)} onClose={onClose}>
-      {postActions(post, can).map((action) => (
+      {postActions(post, can, writing).map((action) => (
         <button
           key={action}
           type="button"

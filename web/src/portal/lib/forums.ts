@@ -110,6 +110,7 @@ export type PostAction =
   | 'edit'
   | 'close'
   | 'reopen'
+  | 'writeUpdate'
   | 'pin'
   | 'unpin'
   | 'lock'
@@ -120,9 +121,11 @@ export type PostAction =
 export function postActions(
   post: Pick<PortalForumPost, 'followed' | 'muted' | 'archived' | 'pinned' | 'locked'>,
   can: { edit: boolean; moderate: boolean },
+  writing = false,
 ): PostAction[] {
   const out: PostAction[] = [post.followed ? 'unfollow' : 'follow', post.muted ? 'unmute' : 'mute'];
   if (can.edit) out.push('edit', post.archived ? 'reopen' : 'close');
+  if (writing && can.edit) out.push('writeUpdate');
   if (can.moderate) out.push(post.pinned ? 'unpin' : 'pin', post.locked ? 'unlock' : 'lock', 'delete');
   return out;
 }
@@ -135,6 +138,7 @@ export const POST_ACTION_LABEL: Record<PostAction, MessageKey> = {
   edit: 'forums.edit',
   close: 'forums.closePost',
   reopen: 'forums.reopenPost',
+  writeUpdate: 'writing.updateWithAi',
   pin: 'forums.pin',
   unpin: 'forums.unpin',
   lock: 'forums.lock',

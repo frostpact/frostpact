@@ -153,6 +153,13 @@ describe('the menu of a post', () => {
     ]);
   });
 
+  it('offers Update with AI to who may edit the post, when the writing help is on', () => {
+    expect(postActions(post, { edit: true, moderate: false }, true)).toContain('writeUpdate');
+    expect(postActions(post, { edit: true, moderate: false })).not.toContain('writeUpdate');
+    expect(postActions(post, { edit: false, moderate: false }, true)).not.toContain('writeUpdate');
+    expect(POST_ACTION_LABEL.writeUpdate).toBe('writing.updateWithAi');
+  });
+
   it('turns each one around when it is on', () => {
     const on = { followed: true, muted: true, archived: true, pinned: true, locked: true };
     expect(postActions(on, { edit: true, moderate: true })).toEqual([

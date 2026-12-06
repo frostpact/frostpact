@@ -115,6 +115,7 @@ function OnePost({ forumId, postId, me }: { forumId: string; postId: string; me:
           onClose={() => setMenu(false)}
           onError={setError}
           onDeleted={() => navigate(forumPath(forumId), { replace: true })}
+          writing={me.modules.writing}
         />
       )}
     </>
