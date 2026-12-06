@@ -85,7 +85,7 @@ export function permanent(err: unknown): boolean {
 }
 
 /** The answer may have been lost after Discord took the message (a network error, a timeout, a 5xx). */
-function ambiguous(err: unknown): boolean {
+export function ambiguous(err: unknown): boolean {
   if (permanent(err) || err instanceof WebhookGoneError || err instanceof ChannelGoneError) return false;
   const status = statusOf(err);
   return status === undefined || status >= 500;

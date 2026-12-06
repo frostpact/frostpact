@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WebhookPayload } from '../../../src/core/gateway/types.ts';
 import { bridgeMessages, portalUploads } from '../../../src/core/db/schema.ts';
 import { webhookUsername } from '../../../src/modules/bridge/payload.ts';
 import {
@@ -146,6 +147,115 @@ describe('ForumPosting.create', () => {
     );
     expect(await e.bridge.repo.forumPosts.ofForum(guides.id)).toEqual([]);
     expect(await db.select().from(portalUploads)).toHaveLength(1);
+  });
+
+  describe('when the answer of Discord is lost', () => {
+    /** Discord makes the post (the payload as `change` leaves it) and the answer never arrives. */
+    function loseAnswer(
+      e: Awaited<ReturnType<typeof setup>>['e'],
+      error: Error = new Error('socket hang up'),
+      change: (p: WebhookPayload) => WebhookPayload = (p) => p,
+    ) {
+      const real = e.gw.executeWebhook.bind(e.gw);
+      return vi.spyOn(e.gw, 'executeWebhook').mockImplementation(async (h, p) => {
+        await real(h, change(p));
+        throw error;
+      });
+    }
+
+    it('finds the post Discord made and answers as for a post that was made', async () => {
+      const { e, guides, sasha, post } = await setup();
+      const spy = loseAnswer(e);
+      const { postId, first } = await e.bridge.posting.create(post());
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(first).toMatchObject({
+        channelId: postId,
+        discordMessageId: postId,
+        authorIdentityId: sasha.id,
+        status: 'sent',
+        content: 'Rally at 20:00',
+      });
+      expect(await e.bridge.repo.forumPosts.get(postId)).toMatchObject({ ownerIdentityId: sasha.id });
+      expect((await e.bridge.repo.follows.followed(sasha.id)).has(postId)).toBe(true);
+      expect((await e.gw.listActiveThreads()).filter((t) => t.forumId === guides.id)).toHaveLength(1);
+    });
+
+    it('takes the post the event of Discord linked first', async () => {
+      const { e, sasha, post } = await setup();
+      const real = e.gw.executeWebhook.bind(e.gw);
+      vi.spyOn(e.gw, 'executeWebhook').mockImplementation(async (h, p) => {
+        const sent = await real(h, p);
+        const info = await e.gw.getPost(sent.channelId);
+        if (!info) throw new Error('no post');
+        await e.bridge.forumSync.created(info);
+        throw new Error('socket hang up');
+      });
+      const { postId } = await e.bridge.posting.create(post());
+      expect(await e.bridge.repo.forumPosts.get(postId)).toMatchObject({ ownerIdentityId: sasha.id });
+      const rows = await db.select().from(bridgeMessages).where(eq(bridgeMessages.channelId, postId));
+      expect(rows).toHaveLength(1);
+    });
+
+    it('does not look for anything when Discord refused', async () => {
+      const { e, guides, post } = await setup();
+      loseAnswer(e, Object.assign(new Error('Missing Access'), { status: 403 }));
+      const look = vi.spyOn(e.gw, 'listActiveThreads');
+      await expect(e.bridge.posting.create(post())).rejects.toBeInstanceOf(PostNotCreatedError);
+      expect(look).not.toHaveBeenCalled();
+      expect(await e.bridge.repo.forumPosts.ofForum(guides.id)).toEqual([]);
+    });
+
+    it('stays "not created" when Discord made no post', async () => {
+      const { e, guides, post } = await setup();
+      vi.spyOn(e.gw, 'executeWebhook').mockRejectedValue(new Error('socket hang up'));
+      await expect(e.bridge.posting.create(post())).rejects.toBeInstanceOf(PostNotCreatedError);
+      expect(await e.bridge.repo.forumPosts.ofForum(guides.id)).toEqual([]);
+    });
+
+    it('does not take a post made before the request, by another author, or with another text or name', async () => {
+      const { e, guides, post } = await setup();
+      const forum = await e.bridge.repo.channel(guides.id);
+      if (!forum) throw new Error('no forum');
+      const sent = post();
+      // Same webhook, name and text, but a minute before the request.
+      await e.bridge.outbox.createPost(forum, {
+        content: sent.content,
+        username: sent.username,
+        files: [],
+        allowedMentions: sent.allowedMentions,
+        post: { title: sent.title, tagIds: [] },
+      });
+      e.clock.now = new Date(e.clock.now.getTime() + 60_000);
+      // Another author (not the webhook) with the same title and text.
+      await e.gw.createPost(guides.id, {
+        name: sent.title,
+        message: { content: sent.content, allowedMentions: { parse: [] } },
+        tagIds: [],
+      });
+      vi.spyOn(e.gw, 'executeWebhook').mockRejectedValue(new Error('socket hang up'));
+      await expect(e.bridge.posting.create(sent)).rejects.toBeInstanceOf(PostNotCreatedError);
+      vi.restoreAllMocks();
+      // The webhook, but another text, and then another name.
+      loseAnswer(e, undefined, (p) => ({ ...p, content: 'Another text' }));
+      await expect(e.bridge.posting.create(sent)).rejects.toBeInstanceOf(PostNotCreatedError);
+      vi.restoreAllMocks();
+      loseAnswer(e, undefined, (p) => ({ ...p, username: webhookUsername('Someone else') }));
+      await expect(e.bridge.posting.create(sent)).rejects.toBeInstanceOf(PostNotCreatedError);
+    });
+
+    it('does not take a post the portal already finished for someone', async () => {
+      const { e, sasha, post } = await setup();
+      const real = e.gw.executeWebhook.bind(e.gw);
+      vi.spyOn(e.gw, 'executeWebhook').mockImplementation(async (h, p) => {
+        const sent = await real(h, p);
+        const info = await e.gw.getPost(sent.channelId);
+        if (!info) throw new Error('no post');
+        await e.bridge.forumSync.created(info);
+        await e.bridge.repo.forumPosts.setOwner(sent.channelId, sasha.id);
+        throw new Error('socket hang up');
+      });
+      await expect(e.bridge.posting.create(post())).rejects.toBeInstanceOf(PostNotCreatedError);
+    });
   });
 
   it('sends the images of the person with the first message, in the order given, and lets them go', async () => {

@@ -7,9 +7,12 @@ import type { ForumPostRow } from './forumPosts.ts';
 import type { ForumSync } from './forumSync.ts';
 import type { ChannelLinks } from './links.ts';
 import { forumEvent } from './live.ts';
-import type { BridgeOutbox } from './outbox.ts';
+import { ambiguous, type BridgeOutbox } from './outbox.ts';
 import { NotApprovedError, type BridgeMessageRow, type BridgeRepo } from './repo.ts';
 import type { UploadStore } from './uploads.ts';
+
+/** How far before the request a post may be dated: the clock of Discord is not ours. */
+const POST_CLOCK_MARGIN_MS = 5_000;
 
 /** Discord did not make the post (a refusal, or no answer): nothing is in the portal. */
 export class PostNotCreatedError extends Error {
@@ -105,6 +108,7 @@ export class ForumPosting {
     }
     const files = await uploads.filesOf(p.authorIdentityId, p.uploadIds);
     let sent: DiscordChatMessage;
+    const since = deps.now();
     try {
       // The row keeps the text as resolved; what goes to Discord is masked, as the outbox does for a message.
       sent = await outbox.createPost(forum, {
@@ -116,7 +120,19 @@ export class ForumPosting {
       });
     } catch (err) {
       deps.logger.warn({ err, forumId: p.forumId }, 'portal forums: Discord did not create a post');
-      throw new PostNotCreatedError(err);
+      // The answer may have been lost after Discord made the post: a second request would make a second post, so look
+      // for the first one (never after a refusal).
+      const found = ambiguous(err)
+        ? await this.findCreated(p, since).catch((lookErr: unknown) => {
+            deps.logger.warn(
+              { err: lookErr, forumId: p.forumId },
+              'portal forums: could not look for the post that was made',
+            );
+            return null;
+          })
+        : null;
+      if (!found) throw new PostNotCreatedError(err);
+      sent = found;
     }
     const postId = sent.channelId;
     // Discord has the post: from here a failure must not invite a second one.
@@ -176,6 +192,39 @@ export class ForumPosting {
       );
       throw new PostIncompleteError(postId, err);
     }
+  }
+
+  /**
+   * The post of this request whose answer was lost: an active post of the forum with this title, made since `since`
+   * (with a margin for the clocks) whose first message is of the webhook of the forum, with the name and the text sent
+   * (as in the outbox, name and text identify the message). A post the portal already finished for someone is not
+   * ours. The most recent wins; null when Discord made none.
+   */
+  private async findCreated(p: NewPost, since: Date): Promise<DiscordChatMessage | null> {
+    const { deps, repo } = this.d;
+    // The webhook may have been made again during the request.
+    const forum = await repo.channel(p.forumId);
+    if (!forum) return null;
+    const title = neutralizeIdentityTokens(p.title).trim();
+    const content = neutralizeIdentityTokens(p.content).trim();
+    const from = since.getTime() - POST_CLOCK_MARGIN_MS;
+    const candidates = (await deps.gateway().listActiveThreads())
+      .filter((t) => t.forumId === p.forumId && t.title.trim() === title && t.createdAt.getTime() >= from)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    for (const t of candidates) {
+      if ((await repo.forumPosts.get(t.id))?.ownerIdentityId) continue;
+      // The first message of a post has the id of the post.
+      const first = await deps.gateway().chatMessage(t.id, t.id);
+      if (
+        first &&
+        first.webhookId === forum.webhookId &&
+        first.authorName === p.username &&
+        first.content.trim() === content
+      ) {
+        return first;
+      }
+    }
+    return null;
   }
 
   /**
