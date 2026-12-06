@@ -216,25 +216,35 @@ export class WritingService {
       logger.info({ result: result.kind, origin: req.origin }, 'writing: no draft from the answer');
       return { kind: 'invalid' };
     }
-    const row = await drafts.create({
-      id,
-      identityId: req.identityId,
-      kind: checked.kind,
-      origin: req.origin,
-      forumId: req.forumId,
-      postId: req.postId,
-      payload: {
-        language: req.language,
-        title: checked.kind === 'create' ? checked.title : null,
-        tagIds: checked.kind === 'create' ? checked.tagIds : [],
-        messages: checked.messages,
-        changes: checked.kind === 'update' ? checked.changes : [],
-        questions: checked.questions,
-        current: req.current,
-      },
-      callId: call.id,
-      createdAt: now,
-    });
+    let row: DraftRow;
+    try {
+      row = await drafts.create({
+        id,
+        identityId: req.identityId,
+        kind: checked.kind,
+        origin: req.origin,
+        forumId: req.forumId,
+        postId: req.postId,
+        payload: {
+          language: req.language,
+          title: checked.kind === 'create' ? checked.title : null,
+          tagIds: checked.kind === 'create' ? checked.tagIds : [],
+          messages: checked.messages,
+          changes: checked.kind === 'update' ? checked.changes : [],
+          questions: checked.questions,
+          current: req.current,
+        },
+        callId: call.id,
+        createdAt: now,
+      });
+    } catch (err) {
+      // Never the error itself: it can carry the query, which holds the text of the draft.
+      logger.warn(
+        { errName: err instanceof Error ? err.name : typeof err, draft: id, origin: req.origin },
+        'writing: could not save the draft',
+      );
+      return { kind: 'unavailable' };
+    }
     const usage = 'usage' in result ? result.usage : undefined;
     logger.info(
       {

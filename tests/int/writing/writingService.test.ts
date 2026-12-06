@@ -158,6 +158,33 @@ describe('WritingService.write', () => {
   });
 });
 
+describe('WritingService when the draft cannot be saved', () => {
+  it('is an outcome, not an error: the call is still logged and no draft is kept', async () => {
+    const e = await env();
+    class FailingDrafts extends WritingDrafts {
+      override async create(): Promise<never> {
+        throw new Error('insert failed with the text of the draft');
+      }
+    }
+    const service = new WritingService({
+      writer: e.writer,
+      drafts: new FailingDrafts(db),
+      ledger: e.ledger,
+      audit: e.audit,
+      logger: e.logger,
+      settings: () => e.settings.get('writing'),
+      clock: () => e.clock.now,
+      stopwatch: () => 0,
+    });
+    expect(await service.write(e.req())).toEqual({ kind: 'unavailable' });
+    expect((await db.select().from(aiCalls)).map((c) => c.outcome)).toEqual(['ok']);
+    expect(await db.select().from(writingDrafts)).toEqual([]);
+    expect(e.lines.join('\n')).toContain('writing: could not save the draft');
+    expect(e.lines.join('\n')).not.toContain('text of the draft');
+    expect((await service.write(e.req())).kind).toBe('unavailable');
+  });
+});
+
 describe('WritingService drafts', () => {
   it('opens a draft only for its person, and says when it expired', async () => {
     const e = await env();
