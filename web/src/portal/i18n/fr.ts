@@ -538,6 +538,7 @@ export const fr = {
   'writing.changes': 'Ce qui change',
   'writing.message': 'Message {n}',
   'writing.unchanged': 'Inchangé',
+  'writing.hasFiles': 'Contient des images',
   'writing.changed': 'Modifié',
   'writing.added': 'Nouveau',
   'writing.removed': 'Supprimé',

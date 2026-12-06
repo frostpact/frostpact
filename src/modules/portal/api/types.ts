@@ -721,6 +721,8 @@ export interface PortalWritingDraft {
   current: string[] | null;
   /** An update Save can write: every message of the post is the person's, from the portal, unchanged since. */
   saveable: boolean;
+  /** An update Save can write: whether each message of `current` has files now (Save leaves them in place). */
+  currentFiles: boolean[] | null;
   expiresAt: string;
 }
 

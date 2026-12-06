@@ -491,6 +491,7 @@ export const tr = {
   'writing.changes': 'Neler değişiyor',
   'writing.message': 'Mesaj {n}',
   'writing.unchanged': 'Değişmedi',
+  'writing.hasFiles': 'Görseller var',
   'writing.changed': 'Değişti',
   'writing.added': 'Yeni',
   'writing.removed': 'Kaldırıldı',

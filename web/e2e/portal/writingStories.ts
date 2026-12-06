@@ -49,6 +49,7 @@ export function describeWritingStories(): void {
         await page.getByRole('button', { name: 'Write update' }).click();
         await expect(page.getByRole('heading', { name: /Message 1/ })).toContainText('Changed');
         await expect(page.locator('ins')).toContainText('Trap 2 at 21:00 UTC.');
+        await expect(page.getByText('Has images')).toHaveCount(0);
         await checkPage(page, 'Update with AI');
         await page.getByRole('button', { name: 'Save' }).click();
         await expect(page.getByRole('status').filter({ hasText: 'The post is updated.' })).toBeVisible();

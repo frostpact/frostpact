@@ -531,6 +531,7 @@ export const it = {
   'writing.changes': 'Cosa cambia',
   'writing.message': 'Messaggio {n}',
   'writing.unchanged': 'Uguale',
+  'writing.hasFiles': 'Ha immagini',
   'writing.changed': 'Cambiato',
   'writing.added': 'Nuovo',
   'writing.removed': 'Tolto',

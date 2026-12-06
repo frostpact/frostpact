@@ -512,6 +512,7 @@ export const de = {
   'writing.changes': 'Was sich ändert',
   'writing.message': 'Nachricht {n}',
   'writing.unchanged': 'Unverändert',
+  'writing.hasFiles': 'Enthält Bilder',
   'writing.changed': 'Geändert',
   'writing.added': 'Neu',
   'writing.removed': 'Entfernt',

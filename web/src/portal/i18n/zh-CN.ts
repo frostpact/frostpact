@@ -474,6 +474,7 @@ export const zhCN = {
   'writing.changes': '改动内容',
   'writing.message': '消息 {n}',
   'writing.unchanged': '未改动',
+  'writing.hasFiles': '含图片',
   'writing.changed': '已修改',
   'writing.added': '新增',
   'writing.removed': '已删除',
