@@ -6,6 +6,11 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-07
+
+Fixes to the forums in the portal and to the writing help. No migration and no new variable: pull the new image
+(`latest`, or `0.2.1` to stay on this release) and recreate the bot, or let watchtower do it.
+
 ### Changed
 
 - The questions and changes of the writing help are cut at 300 characters, so a reply of `/draft` fits a message of
@@ -108,6 +113,7 @@ The first public release.
 - The Docker image `ghcr.io/frostpact/frostpact` and a Docker Compose setup in `deploy/`.
 - Documentation: installation, configuration, architecture and privacy notes for operators.
 
-[Unreleased]: https://github.com/frostpact/frostpact/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/frostpact/frostpact/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/frostpact/frostpact/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/frostpact/frostpact/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/frostpact/frostpact/releases/tag/v0.1.0
