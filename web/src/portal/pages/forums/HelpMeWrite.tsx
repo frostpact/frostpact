@@ -10,14 +10,17 @@ import Button from '@shared/ui/Button';
 import { PickedImages, useImageUploads } from '../chat/useImageUploads';
 
 /**
- * Help me write: notes, screenshots and the language go to the assistant, and its draft fills the form of the page
- * (`onDraft`). Closed by default; the post is still written and published by the person.
+ * Help me write: notes, screenshots, the language and the title already in the form (`title`, trimmed) go to the
+ * assistant, and its draft fills the form of the page (`onDraft`). Closed by default; the post is still written and
+ * published by the person.
  */
 export function HelpMeWrite({
   forum,
+  title,
   onDraft,
 }: {
   forum: PortalForum;
+  title: string;
   onDraft: (draft: PortalWritingDraft) => void;
 }) {
   const t = useT();
@@ -45,6 +48,7 @@ export function HelpMeWrite({
         forumId: forum.id,
         notes: notes.trim(),
         language,
+        ...(title !== '' && { title }),
         ...(shots.ready.length > 0 && { uploadIds: shots.ready.map((i) => i.uploadId!) }),
       },
       {
