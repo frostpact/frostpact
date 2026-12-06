@@ -99,6 +99,28 @@ describe('the forums in the Chat', () => {
     expect((await channels()).find((c) => c.name === 'elm-chat')).toMatchObject({ unread: 1, mentions: 1 });
   });
 
+  it('counts the unread messages and the mentions of each post in the list of the forum', async () => {
+    const { e, guides, cookie } = await setup();
+    const bear = e.post(guides.id, 'Bear Trap', { content: 'Rally' });
+    const hero = e.post(guides.id, 'Hero Skill List', { content: 'Skills' });
+    await e.linkForum(guides.id);
+    // Only what comes after the link counts: two messages in Bear Trap (one mentions Sasha), one in Hero Skill List.
+    e.clock.now = new Date(e.clock.now.getTime() + 60_000);
+    for (const [post, text] of [
+      [bear, 'Bring heroes'],
+      [bear, 'See you there, @Sasha'],
+      [hero, 'Updated for the new patch'],
+    ] as const) {
+      const id = e.gw.addChatMessage(post, PERSONAS.vik.id, text);
+      await e.bridge.inbox.created(e.gw.chatOf(id));
+    }
+    const res = await e.portalGet(`/api/portal/forums/${guides.id}/posts`, cookie);
+    expect(res.status).toBe(200);
+    const { posts } = (await res.json()) as { posts: { id: string; unread: number; mentions: number }[] };
+    expect(posts.find((p) => p.id === bear)).toMatchObject({ unread: 2, mentions: 1 });
+    expect(posts.find((p) => p.id === hero)).toMatchObject({ unread: 1, mentions: 0 });
+  });
+
   it('counts a forum once on the tab of the Chat, and not when it is muted', async () => {
     const { e, guides, cookie, channels, me } = await setup();
     await e.linkForum(guides.id);
