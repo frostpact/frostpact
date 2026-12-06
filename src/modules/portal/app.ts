@@ -43,7 +43,7 @@ import { mountAccountRoutes } from './routes/accounts.ts';
 import { mountCalendarFeed, mountCalendarRoutes } from './routes/calendar.ts';
 import { mountChannelStateRoutes } from './routes/channelState.ts';
 import { mountChatRoutes } from './routes/chat.ts';
-import { mountForumRoutes } from './routes/forums.ts';
+import { FORUM_POSTS_PATH, mountForumRoutes } from './routes/forums.ts';
 import { mountDeleteMeRoutes } from './routes/deleteMe.ts';
 import { mountDeviceRoutes } from './routes/devices.ts';
 import { mountEventRoutes } from './routes/events.ts';
@@ -205,10 +205,12 @@ export function createPortalApp(deps: PortalDeps): {
 
   // The API: CSRF and body rules on every change, then the person of the session.
   app.use('/api/*', csrfGuard(deps.publicUrl, 'X-Portal'));
-  // JSON of 16 KB everywhere but the upload of an image, which has its own limit and form, and the notes of the writing
-  // help: 8,000 characters of up to 4 bytes each, and the JSON around them.
-  app.use('/api/*', except([UPLOAD_PATH, WRITING_DRAFTS_PATH], ...jsonBodyOnly(16 * 1024)));
+  // JSON of 16 KB everywhere but the upload of an image, which has its own limit and form, the notes of the writing
+  // help (8,000 characters of up to 4 bytes each, and the JSON around them) and a new forum post (10,000 characters of
+  // up to 4 bytes each, and the JSON around them).
+  app.use('/api/*', except([UPLOAD_PATH, WRITING_DRAFTS_PATH, FORUM_POSTS_PATH], ...jsonBodyOnly(16 * 1024)));
   app.use(WRITING_DRAFTS_PATH, ...jsonBodyOnly(64 * 1024));
+  app.use(FORUM_POSTS_PATH, ...jsonBodyOnly(64 * 1024));
   app.use('/api/portal/*', async (_c, next) => {
     if (!deps.ready()) throw new ApiError(503, 'starting', webStrings.starting);
     // Every audit row written inside a portal request gets via: portal.

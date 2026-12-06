@@ -12,6 +12,9 @@ import {
 import { requireApproved, type PortalEnv } from '../auth/session.ts';
 import { requireChat, type PortalServices } from './services.ts';
 
+/** The path that makes a post: its JSON may be larger than the 16 KB of the other routes (see app.ts). */
+export const FORUM_POSTS_PATH = '/api/portal/forums/:id/posts';
+
 /** The forums an Admin linked: a forum, the page of its posts, a post. Their messages go through the chat routes. */
 export function mountForumRoutes(app: Hono<PortalEnv>, s: PortalServices): void {
   // Without the bridge every route of the forums is the same 404, before any validation or permission.
@@ -46,7 +49,7 @@ export function mountForumRoutes(app: Hono<PortalEnv>, s: PortalServices): void 
   );
 
   app.post(
-    '/api/portal/forums/:id/posts',
+    FORUM_POSTS_PATH,
     zValidator('param', forumParam, invalidHook),
     zValidator('json', createPostBody, invalidHook),
     async (c) => {

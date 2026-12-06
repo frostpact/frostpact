@@ -82,6 +82,26 @@ describe('POST /api/portal/forums/:id/posts', () => {
     });
   });
 
+  it('takes 10,000 characters of 3 bytes each (30 KB of JSON), and refuses a body over 64 KB with 413', async () => {
+    const { town, create, body } = await setup();
+    const ok = await create(town.id, body({ content: '漢'.repeat(10_000) }));
+    expect(ok.status).toBe(201);
+    const big = await create(town.id, body({ content: 'x'.repeat(65 * 1024) }));
+    expect(big.status).toBe(413);
+  });
+
+  it('keeps the other routes of a post at 16 KB of JSON', async () => {
+    const { town, cookie, e, create, body } = await setup();
+    const { postId } = (await (await create(town.id, body())).json()) as CreatedPost;
+    const res = await e.portalSend(
+      'PATCH',
+      `/api/portal/forums/${town.id}/posts/${postId}`,
+      { pad: 'x'.repeat(20 * 1024) },
+      cookie,
+    );
+    expect(res.status).toBe(413);
+  });
+
   it('splits a long text into messages of Discord, in order, at the paragraphs', async () => {
     const { e, town, create, body, sasha } = await setup();
     const p = (c: string) => `${c} `.repeat(450).trim();
