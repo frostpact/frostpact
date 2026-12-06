@@ -142,6 +142,14 @@ export class ForumSync {
       if (this.stopping) return;
       await this.quietly(forumId, post.id, () => this.d.links.linkPost(forumId, post));
     }
+    // A known active post the bot is not in (its join failed, or it was removed) gets no events of its messages.
+    const linking = new Set(plan.link.map((p) => p.id));
+    for (const post of active) {
+      if (this.stopping) return;
+      if (post.archived || post.joined !== false || linking.has(post.id)) continue;
+      if (!known.some((k) => k.threadId === post.id)) continue;
+      await this.quietly(forumId, post.id, () => this.d.deps.gateway().joinThread(post.id));
+    }
     for (const post of plan.update) await this.quietly(forumId, post.id, () => this.updated(post));
     for (const id of plan.check) {
       await this.quietly(forumId, id, async () => {

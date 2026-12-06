@@ -235,6 +235,8 @@ export interface PostInfo {
   pinned: boolean;
   /** When Discord archived it; null while it is active. */
   archivedAt: Date | null;
+  /** Whether the bot is a member of the thread; only `listActiveThreads` fills it. */
+  joined?: boolean;
 }
 
 /** What updatePost changes; a field left out stays as it is, but `archived` left out is false (the edit opens the post). */

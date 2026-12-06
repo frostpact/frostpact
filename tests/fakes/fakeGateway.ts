@@ -504,7 +504,9 @@ export class FakeGateway implements GuildGateway {
 
   async listActiveThreads(): Promise<PostInfo[]> {
     this.maybeFail('listActiveThreads');
-    return [...this.posts.values()].filter((p) => !p.archived).map((p) => this.postInfo(p));
+    return [...this.posts.values()]
+      .filter((p) => !p.archived)
+      .map((p) => ({ ...this.postInfo(p), joined: this.joined.has(p.id) }));
   }
 
   async listArchivedPosts(

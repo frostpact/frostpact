@@ -513,7 +513,7 @@ export class DiscordGuildGateway implements GuildGateway {
 
   async listActiveThreads(): Promise<PostInfo[]> {
     const { threads } = await this.guild.channels.fetchActiveThreads();
-    return [...threads.values()].map(toPostInfo);
+    return [...threads.values()].map((t) => ({ ...toPostInfo(t), joined: t.joined }));
   }
 
   async listArchivedPosts(
