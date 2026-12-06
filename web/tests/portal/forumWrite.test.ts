@@ -4,6 +4,7 @@ import { POST_ACTION_LABEL, newPostPath, postActions, reportRefusal, tagIdsOf } 
 import {
   choosableTags,
   clearPostDraft,
+  draftText,
   messageCount,
   postReady,
   postTextLimit,
@@ -187,5 +188,12 @@ describe('the refusal of a write', () => {
     reportRefusal(Promise.resolve(1), (e) => seen.push(e));
     await Promise.resolve();
     expect(seen).toEqual([]);
+  });
+});
+
+describe('the text of a draft of the assistant', () => {
+  it('joins the messages with an empty line, so Post splits them again at the paragraphs', () => {
+    expect(draftText(['# Bear Trap\nAt 12:00.', '## Rallies'])).toBe('# Bear Trap\nAt 12:00.\n\n## Rallies');
+    expect(messageCount(draftText(['a'.repeat(1900), 'b'.repeat(1900)]))).toBe(2);
   });
 });
