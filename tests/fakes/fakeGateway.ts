@@ -130,6 +130,8 @@ export class FakeGateway implements GuildGateway {
   readonly media = new Set<string>();
   /** The settings of the forums beyond their tags (forumInfo). */
   readonly forumSettings = new Map<string, FakeForumSettings>();
+  /** The ids of the posts read with `fresh: true` (from Discord, not from the cache). */
+  readonly freshPostReads: string[] = [];
   /** The posts the bot joined. */
   readonly joined = new Set<string>();
   /** The archived posts a page of listArchivedPosts holds at most (Discord: 100; a test makes it smaller). */
@@ -457,7 +459,8 @@ export class FakeGateway implements GuildGateway {
     return id;
   }
 
-  async getPost(postId: string): Promise<PostInfo | null> {
+  async getPost(postId: string, opts?: { fresh?: boolean }): Promise<PostInfo | null> {
+    if (opts?.fresh) this.freshPostReads.push(postId);
     const p = this.posts.get(postId);
     return p ? this.postInfo(p) : null;
   }

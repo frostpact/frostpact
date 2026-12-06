@@ -174,6 +174,8 @@ describe('the forums in the Chat', () => {
     expect(open.mock.invocationCallOrder[0]).toBeLessThan(execute.mock.invocationCallOrder[0] ?? 0);
     expect((await e.gw.getPost(join))?.archived).toBe(false);
     expect(e.gw.messagesIn(join).map((m) => m.content)).toEqual(['Where?', 'Tap the flag']);
+    // discord.js keeps an archived post in its cache for hours: the lock is read from Discord, not from the cache.
+    expect(e.gw.freshPostReads).toContain(join);
   });
 
   it('does not open a closed post Discord locked meanwhile: the message fails and the post stays closed', async () => {
