@@ -169,6 +169,13 @@
       "when": 1796489785794,
       "tag": "0023_portal_follows",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796539610726,
+      "tag": "0024_writing_drafts",
+      "breakpoints": true
     }
   ]
 }

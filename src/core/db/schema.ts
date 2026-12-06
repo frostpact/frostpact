@@ -658,6 +658,57 @@ export const aiCalls = pgTable(
   ],
 );
 
+export const WRITING_KINDS = ['create', 'update'] as const;
+export const WRITING_ORIGINS = ['portal', 'draft'] as const;
+
+/** What a draft of the writing help holds: the answer of the model, checked, for 24 hours. */
+export interface WritingDraftPayload {
+  /** A language code of the portal (en, it, pt-BR…). */
+  language: string;
+  title: string | null;
+  tagIds: string[];
+  messages: string[];
+  changes: string[];
+  questions: string[];
+  /** An update: the messages of the post the model was given (row ids of bridge_messages and texts), which Save checks again. */
+  current: { id: string; content: string }[] | null;
+}
+
+/**
+ * The drafts of the writing help (the portal and /draft), one per answer of the model: the person who asked opens it
+ * for 24 hours (the hourly job writing.purge_drafts), and its post when it was published. The text of the notes is
+ * never kept, only the draft.
+ */
+export const writingDrafts = pgTable(
+  'writing_drafts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    identityId: uuid('identity_id')
+      .notNull()
+      .references(() => identities.id, { onDelete: 'cascade' })
+      .$type<IdentityId>(),
+    kind: text('kind', { enum: WRITING_KINDS }).notNull(),
+    origin: text('origin', { enum: WRITING_ORIGINS }).notNull(),
+    /** The forum (or media channel) of the post. */
+    forumId: text('forum_id').notNull(),
+    /** An update: the post. */
+    postId: text('post_id'),
+    payload: jsonb('payload').$type<WritingDraftPayload>().notNull(),
+    /** The row of ai_calls of the answer; null once that row is purged (13 months). */
+    callId: bigint('call_id', { mode: 'number' }).references(() => aiCalls.id, { onDelete: 'set null' }),
+    createdAt: tz('created_at').notNull().defaultNow(),
+    expiresAt: tz('expires_at').notNull(),
+    /** The post made or saved from this draft. */
+    publishedPostId: text('published_post_id'),
+  },
+  (t) => [
+    index('writing_drafts_expires').on(t.expiresAt),
+    index('writing_drafts_identity').on(t.identityId),
+    check('writing_drafts_kind', textIn(t.kind, WRITING_KINDS)),
+    check('writing_drafts_origin', textIn(t.origin, WRITING_ORIGINS)),
+  ],
+);
+
 /** One row per call to the model, for the hourly limit of each user; the daily cleanup removes the old ones. */
 export const translationRequests = pgTable(
   'translation_requests',
