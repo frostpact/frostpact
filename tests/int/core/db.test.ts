@@ -122,6 +122,7 @@ describe('schema', () => {
       'translation_requests',
       'translations',
       'web_sessions',
+      'writing_drafts',
     ]);
   });
 
