@@ -39,7 +39,7 @@ manage the members. This file says what is in place today, what is missing and h
   that the browser brings a control that takes the focus into the part of the screen they leave free (WCAG 2.4.11).
 - The CI checks the main pages of the panel (Settings → AI and AI usage among them) and of the portal (the page
   of a forum, of a post and of a media channel, and the New post page of a forum, among them) with axe-core (through `@axe-core/playwright`), signed
-  out and signed in, in the light and in the dark theme, on a desktop and on a phone viewport, with the rules tagged
+  out and signed in, with the Help me write panel of the New post page and the differences of Update with AI open, in the light and in the dark theme, on a desktop and on a phone viewport, with the rules tagged
   `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` and `wcag22aa`: any violation fails the build. No rule is turned off.
 
 ## Supported environments
@@ -53,7 +53,8 @@ manage the members. This file says what is in place today, what is missing and h
 
 - The web apps have not had an accessibility audit, and screen reader testing is not part of the release checks.
 - Automated checks find only a part of the barriers. axe checks the main pages as they open: dialogs, menus, forms with
-  errors and the other states of a page, and the pages left out of the list, are not checked automatically.
+  errors and the other states of a page, and the pages left out of the list, are not checked automatically, except the
+  Help me write panel and the differences of Update with AI.
 - In the portal, the close button of the Sign out and Delete my data dialogs is named in English, whatever the
   language of the member.
 - The staff panel is available only in English.

@@ -11,7 +11,7 @@ the YAML files are described in [configuration.md](configuration.md), and how th
 - A Linux host with Docker Engine and the Compose plugin.
 - For the staff panel, the portal and Ko-fi: public HTTPS addresses, through the Cloudflare Tunnel or your own reverse
   proxy (section 7).
-- The keys of the services of the modules you turn on: Whiteout Stats (`members`), Anthropic (`translate`), Ko-fi
+- The keys of the services of the modules you turn on: Whiteout Stats (`members`), Anthropic (`translate`, `writing`), Ko-fi
   (`donations`).
 
 ## 2. The Discord application
@@ -119,12 +119,16 @@ All of them come from `src/core/config.ts`. "Required with" names the module tha
 | `GIFTCODE_CANARY_FID` | no | the first account with gift codes on | The Player ID (6 to 12 digits) a new code is tried on first. |
 | `GIFTCODE_DELAY_MS` | no | `2000` | The shortest pause between two redemption requests, 1000 to 60000 ms. |
 | `GIFTCODE_BACKFILL_DAYS` | no | `14` | A new account gets the active codes up to this many days old, 0 to 60. |
-| `ANTHROPIC_API_KEY` | with `translate` | | The key of the Anthropic API (secret). |
+| `ANTHROPIC_API_KEY` | with `translate` or `writing` | | The key of the Anthropic API (secret). |
 | `TRANSLATE_MONTHLY_BUDGET_USD` | no | `20` | The spending on translations allowed in a calendar month (UTC), in US dollars, up to 1000. The starting value: Settings → AI in the panel can change it. |
 | `TRANSLATE_USER_LIMIT_PER_HOUR` | no | `30` | The calls to the model one user can cause in an hour, 1 to 1000. The starting value: Settings → AI in the panel can change it. |
 | `TRANSLATE_MODEL` | no | `claude-haiku-5-5` | The model of the translations: `claude-haiku-5-5`, `claude-sonnet-5-5` or `claude-opus-5-5`. The starting value: Settings → AI in the panel can change it. |
 | `TRANSLATE_EFFORT` | no | `low` | How much the model thinks on a translation: `low`, `medium` or `high` (`xhigh` and `max` take too long for the 30-second limit of a request). The starting value: Settings → AI in the panel can change it. |
 | `TRANSLATE_PUBLIC_TTL_MIN` | no | `10` | The minutes a public translation (a flag reaction) stays before the bot deletes it, 1 to 60. |
+| `WRITING_MONTHLY_BUDGET_USD` | no | `10` | The spending on the writing help allowed in a calendar month (UTC), in US dollars, up to 1000. The starting value: Settings → AI in the panel can change it. |
+| `WRITING_USER_LIMIT_PER_HOUR` | no | `10` | The drafts one person can ask for in an hour, 1 to 1000. The starting value: Settings → AI in the panel can change it. |
+| `WRITING_MODEL` | no | `claude-sonnet-5-5` | The model of the writing help: `claude-haiku-5-5`, `claude-sonnet-5-5` or `claude-opus-5-5`. The starting value: Settings → AI in the panel can change it. |
+| `WRITING_EFFORT` | no | `high` | How much the model thinks on a draft: `low`, `medium` or `high`. The starting value: Settings → AI in the panel can change it. |
 | `KOFI_VERIFICATION_TOKEN` | with `donations` | | The verification token of the Ko-fi webhooks (secret). |
 | `HTTP_PORT` | no | `8080` | The port of the webhook listener (Ko-fi). |
 | `DISCORD_CLIENT_SECRET` | with `admin`, `portal`, `bridge` | | The OAuth2 client secret (secret). The bot also derives from it the keys of the sign-in state and of the stored chat webhooks: after a change, sign-ins in progress fail once and the bot creates the webhooks again. |
@@ -151,6 +155,7 @@ All of them come from `src/core/config.ts`. "Required with" names the module tha
 | `suggestions` | A forum of suggestions with votes and statuses. | A Community server |
 | `giftcodes` | Announces new gift codes; redeems them only with a signing key (README, "Gift codes"). | `members` |
 | `translate` | Translations of messages on request: a flag reaction or "Translate to my language". | `ANTHROPIC_API_KEY`, `config/translate.yaml`, Message Content Intent |
+| `writing` | Writing help for forum posts: Help me write and Update with AI in the portal, `/draft` on Discord. | `ANTHROPIC_API_KEY`, `config/translate.yaml` (its glossary); the portal part needs `portal` and `bridge` |
 | `donations` | Ko-fi donations announced in `#supporters`, with a monthly goal. | `KOFI_VERIFICATION_TOKEN`, a public address for the webhook |
 | `admin` | The staff panel for the R4, the R5 and the Admins. | `members`, `DISCORD_CLIENT_SECRET`, `ADMIN_PUBLIC_URL`, a public address |
 | `portal` | The members' portal, an installable web app in English, German, French, Spanish, Brazilian Portuguese, Italian, Russian, Turkish and Simplified Chinese. | `admin`, `members`, `PORTAL_PUBLIC_URL`, `DISCORD_CLIENT_SECRET`, a public address |
@@ -227,13 +232,19 @@ and `x-ratelimit-remaining-day`, waits 90 seconds when the limit of the minute i
 than 500 requests are left for the day. The sync checks up to 150 accounts per run, 1.5 seconds apart; a main account is
 checked again after 20 hours, a farm after 6 days.
 
-### Anthropic (`translate`)
+### Anthropic (`translate`, `writing`)
 
 Create an API key in the Anthropic Console, preferably in a workspace of its own with a spend limit, and put it in
 `ANTHROPIC_API_KEY`. The bot keeps its own budget too: `TRANSLATE_MONTHLY_BUDGET_USD` per calendar month (UTC), with a
 note in `#bot-log` at 80% and when the budget is spent; translations stop until the first day of the next month. The flags
 and the glossary of the game are in `config/translate.yaml`.
-The Admins can change the model, the effort, the monthly budget and the hourly limit in the panel, Settings → AI: a value saved there wins over the variable, and the bot reads it within 30 seconds. The effort of a translation is `low`, `medium` or `high`: with `xhigh` a long message nears the 30-second limit of a request, and with `max` it fails. Sonnet 5.5 and Opus 5.5 cost more than Haiku 5.5 (the page shows the prices and an estimate of a request). AI usage shows what the translations cost; every request stays 13 months in the log `ai_calls`.
+The Admins can change the model, the effort, the monthly budget and the hourly limit in the panel, Settings → AI: a value saved there wins over the variable, and the bot reads it within 30 seconds. The effort of a translation is `low`, `medium` or `high`: with `xhigh` a long message nears the 30-second limit of a request, and with `max` it fails. Sonnet 5.5 and Opus 5.5 cost more than Haiku 5.5 (the page shows the prices and an estimate of a request). AI usage shows what the translations and the drafts cost; every request stays 13 months in the log `ai_calls`.
+
+The writing help uses the same key, with its own budget (`WRITING_MONTHLY_BUDGET_USD`, alerts in `#bot-log` at 80% and
+when it is spent) and hourly limit per person, and the glossary of `config/translate.yaml`. Its default model is
+Claude Sonnet 5.5 at effort `high`, the best of a comparison of the three models on real notes and screenshots: Haiku
+5.5 misread numbers in screenshots, Opus 5.5 cost more without reading them better. A draft with a screenshot costs
+about $0.03 with the default. A draft stays 24 hours; the person who asked is the only one who opens it.
 
 ### Ko-fi (`donations`)
 

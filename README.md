@@ -22,6 +22,8 @@ sister alliances and an academy.
 - **Gift codes.** New codes are announced; automatic redemption is opt-in (see "Gift codes" below).
 - **Translation.** Messages translated on request, with a flag reaction or from the message menu, within a monthly
   budget; the Admins pick the model in the panel and see what it costs.
+- **Writing help.** A forum post drafted from notes and screenshots of the game, in the portal and with `/draft`: the
+  assistant asks what is missing and never posts.
 - **Donations.** Ko-fi donations announced on the server, with a monthly goal.
 - **Staff panel.** A web app for the R4, the R5 and the Admins: members and requests, diplomats, events and attendance,
   gift codes, donations, alliances, the channels of the portal chat, activity.
@@ -90,7 +92,7 @@ happens to the codes gathered before a key is added is in [docs/install.md](docs
 | --------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
 | Discord                           | always                               | A bot application ([docs/install.md](docs/install.md#2-the-discord-application)). |
 | Whiteout Stats API                | `members`                            | Your own API key; the bot stays inside its rate limits.                           |
-| Anthropic API                     | `translate`                          | Your own API key and a spending budget.                                           |
+| Anthropic API                     | `translate`, `writing`               | Your own API key and a spending budget.                                           |
 | Ko-fi                             | `donations`                          | The verification token of your Ko-fi page.                                        |
 | whiteoutsurvival.dev              | `giftcodes`                          | Nothing: the bot reads the public list of gift codes.                             |
 | The gift code service of the game | `giftcodes` with `GIFTCODE_SIGN_KEY` | Your own signing key (see "Gift codes").                                          |

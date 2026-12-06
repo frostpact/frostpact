@@ -8,7 +8,7 @@ rule stops the bot with a message such as `Invalid server template: <path>: <rul
 | --- | --- | --- |
 | `server-template.yaml` | the bot, at every start | always |
 | `event-presets.yaml` | the modules `events` and `admin` | with either of them |
-| `translate.yaml` | the module `translate` | with `translate` |
+| `translate.yaml` | the modules `translate` and `writing` (its glossary) | with either of them |
 | `brand/` (icons) | the panel, the portal and the bridge | no |
 
 ## server-template.yaml
@@ -122,7 +122,7 @@ glossary:
   (`^[A-Z][A-Za-z ()-]{1,39}$`, for example `Brazilian Portuguese`). At least one. A reaction with a flag that is not
   listed does nothing; a language may have more flags. The same English name as a language of Discord shares the cache
   with "Translate to my language".
-- `glossary`: up to 60 terms of the game that the translation keeps as written, each `term` up to 40 characters with an
+- `glossary`: up to 60 terms of the game that the translation (and the writing help) keeps as written, each `term` up to 40 characters with an
   optional `meaning` up to 100 characters for the model. A term may appear once.
 
 ## Icons

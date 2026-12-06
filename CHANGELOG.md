@@ -30,6 +30,15 @@ All notable changes to Frostpact are listed here. The format follows
   The slow mode of Discord counts in the portal too. A post or a forum can be followed (a push for every message, or
   for every new post) and a post muted: muting a post or its forum wins over following, and pushes go only to people who can see the post.
   Migration `0023` (additive): `portal_follows`.
+- Writing help for forum posts (module `writing`, optional, needs `ANTHROPIC_API_KEY`): from notes in any language and
+  up to 5 screenshots of the game, the assistant drafts a post: title, tags, messages of Discord and questions about
+  what is missing. It adds nothing that is not in the notes or the screenshots, and never posts. In the portal, Help me
+  write on the New post page fills the form; Update with AI on a post shows the differences message by message and
+  saves them on a post whose messages its author wrote in the portal, or gives them to copy. On Discord, `/draft` asks
+  in a private form and answers privately, with Open in portal for a linked forum. Settings → AI sets its model,
+  effort, budget and hourly limit (`WRITING_MODEL`, default `claude-sonnet-5-5`; `WRITING_EFFORT`, default `high`;
+  `WRITING_MONTHLY_BUDGET_USD`, default 10; `WRITING_USER_LIMIT_PER_HOUR`, default 10); AI usage counts its requests.
+  Drafts stay 24 hours. Migration `0024` (additive): `writing_drafts`.
 
 ### Changed
 
