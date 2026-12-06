@@ -348,8 +348,11 @@ export interface GuildGateway {
   setForumTags(forumId: string, tags: ForumTagSpec[]): Promise<ForumTag[]>;
   /** Creates a post in a forum channel. Its first message has the id of the post. */
   createPost(forumId: string, input: ForumPostInput): Promise<string>;
-  /** Null when the post no longer exists. */
-  getPost(postId: string): Promise<PostInfo | null>;
+  /**
+   * Null when the post no longer exists. `fresh: true` reads it from Discord and skips the cache of discord.js, which
+   * keeps an archived post for hours.
+   */
+  getPost(postId: string, opts?: { fresh?: boolean }): Promise<PostInfo | null>;
   /** Applies the changes, opening the post unless `archived: true`. Returns false when the post no longer exists. */
   updatePost(postId: string, changes: PostChanges): Promise<boolean>;
   /** Returns false when the post no longer exists. */

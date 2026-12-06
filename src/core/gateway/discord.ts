@@ -477,8 +477,8 @@ export class DiscordGuildGateway implements GuildGateway {
     return post.id;
   }
 
-  async getPost(postId: string): Promise<PostInfo | null> {
-    const post = await this.tryGet(postId);
+  async getPost(postId: string, opts: { fresh?: boolean } = {}): Promise<PostInfo | null> {
+    const post = await this.tryGet(postId, opts.fresh === true);
     return post?.isThread() ? toPostInfo(post) : null;
   }
 
@@ -816,9 +816,9 @@ export class DiscordGuildGateway implements GuildGateway {
     return member;
   }
 
-  private async tryGet(channelId: string): Promise<GuildBasedChannel | null> {
+  private async tryGet(channelId: string, force = false): Promise<GuildBasedChannel | null> {
     try {
-      return await this.guild.channels.fetch(channelId);
+      return await this.guild.channels.fetch(channelId, { force });
     } catch (err) {
       if (isDiscordError(err, RESTJSONErrorCodes.UnknownChannel)) return null;
       throw err;

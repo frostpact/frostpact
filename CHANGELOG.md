@@ -6,6 +6,11 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A message sent from the portal to a closed forum post that moderators had locked meanwhile could reopen it: the lock is
+  now read from Discord, not from a cached copy of the post.
+
 ## [0.2.0] - 2026-12-06
 
 The forums of Discord in the portal, the writing help of forum posts, the settings and the usage of the AI in the staff

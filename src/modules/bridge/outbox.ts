@@ -238,8 +238,8 @@ export class BridgeOutbox {
     try {
       // The row may not know a lock yet (set while the bot was off, or an event lost): the bot, with Manage Threads,
       // would open a post the moderators closed. Discord says; the message then meets the lock and fails
-      // (lockedMeanwhile).
-      const now = await this.deps.gateway().getPost(link.channelId);
+      // (lockedMeanwhile). The read skips the cache of discord.js, which keeps an archived post for hours.
+      const now = await this.deps.gateway().getPost(link.channelId, { fresh: true });
       if (now === null || now.locked) return;
       await this.deps.gateway().updatePost(link.channelId, { archived: false });
     } catch (err) {
@@ -385,7 +385,7 @@ export class BridgeOutbox {
     } catch (err) {
       if (!(err instanceof ThreadArchivedError) || hook.threadId === undefined) throw err;
       // A post locked and archived stays locked: updatePost would open it, and a locked post is a refusal.
-      const post = await this.deps.gateway().getPost(hook.threadId);
+      const post = await this.deps.gateway().getPost(hook.threadId, { fresh: true });
       if (post?.locked) throw new ThreadLockedError(hook.threadId);
       if (!(await this.deps.gateway().updatePost(hook.threadId, {}))) throw err;
       return call(hook);

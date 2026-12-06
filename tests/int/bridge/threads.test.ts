@@ -88,6 +88,8 @@ describe('webhooks in the threads of #suggestions', () => {
     expect(e.gw.posts.get(e.threadId)?.archived).toBe(false);
     expect(e.gw.messagesIn(e.threadId).map((m) => m.content)).toEqual(['card', 'Me too']);
     expect(e.gw.archivedRefusals).toBe(0);
+    // The lock is read from Discord, not from the cache of discord.js, which keeps an archived post for hours.
+    expect(e.gw.freshPostReads).toContain(e.threadId);
   });
 
   it('tries only once more: a second refusal as archived fails the message, with no wait', async () => {
