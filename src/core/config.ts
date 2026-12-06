@@ -4,7 +4,10 @@ import {
   AI_MODEL_IDS,
   DEFAULT_TRANSLATE_EFFORT,
   DEFAULT_TRANSLATE_MODEL,
+  DEFAULT_WRITING_EFFORT,
+  DEFAULT_WRITING_MODEL,
   TRANSLATE_EFFORTS,
+  WRITING_EFFORTS,
   type AiModelId,
   type Effort,
 } from './ai/models.ts';
@@ -113,6 +116,16 @@ const schema = z
     TRANSLATE_MODEL: z.preprocess(emptyAsUnset, z.enum(AI_MODEL_IDS).default(DEFAULT_TRANSLATE_MODEL)),
     TRANSLATE_EFFORT: z.preprocess(emptyAsUnset, z.enum(TRANSLATE_EFFORTS).default(DEFAULT_TRANSLATE_EFFORT)),
     TRANSLATE_PUBLIC_TTL_MIN: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(60).default(10)),
+    WRITING_MONTHLY_BUDGET_USD: z.preprocess(
+      emptyAsUnset,
+      z.coerce.number().positive().max(1000).default(10),
+    ),
+    WRITING_USER_LIMIT_PER_HOUR: z.preprocess(
+      emptyAsUnset,
+      z.coerce.number().int().min(1).max(1000).default(10),
+    ),
+    WRITING_MODEL: z.preprocess(emptyAsUnset, z.enum(AI_MODEL_IDS).default(DEFAULT_WRITING_MODEL)),
+    WRITING_EFFORT: z.preprocess(emptyAsUnset, z.enum(WRITING_EFFORTS).default(DEFAULT_WRITING_EFFORT)),
     KOFI_VERIFICATION_TOKEN: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
     HTTP_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8080)),
     DISCORD_CLIENT_SECRET: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
@@ -190,6 +203,13 @@ const schema = z
         code: 'custom',
         path: ['ANTHROPIC_API_KEY'],
         message: 'required when the translate module is enabled',
+      });
+    }
+    if (e.ENABLED_MODULES.includes('writing') && e.ANTHROPIC_API_KEY === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ANTHROPIC_API_KEY'],
+        message: 'required when the writing module is enabled',
       });
     }
     if (e.ENABLED_MODULES.includes('donations') && e.KOFI_VERIFICATION_TOKEN === undefined) {
@@ -281,7 +301,7 @@ export interface Config {
   giftcodeBackfillDays: number;
   /** GIFTCODE_SIGN_KEY: the key the official gift code page signs its form with; unset: new codes are only posted. */
   giftcodeSignKey: string | undefined;
-  /** The key of the Anthropic API for translations (secret): never logged or shown. */
+  /** The key of the Anthropic API for translations and the writing help (secret): never logged or shown. */
   anthropicApiKey: string | undefined;
   /** Spending on translations allowed in a calendar month (UTC), in US dollars. */
   translateMonthlyBudgetUsd: number;
@@ -293,6 +313,14 @@ export interface Config {
   translateEffort: Effort;
   /** Minutes a public translation (flag reaction) stays before the bot deletes it. */
   translatePublicTtlMin: number;
+  /** Spending on the writing help allowed in a calendar month (UTC), in US dollars. */
+  writingMonthlyBudgetUsd: number;
+  /** Drafts one person can ask for in an hour. */
+  writingUserLimitPerHour: number;
+  /** The model of the writing help until an Admin picks another one in Settings → AI. */
+  writingModel: AiModelId;
+  /** How much the model thinks on a draft, until an Admin picks another effort in Settings → AI. */
+  writingEffort: Effort;
   /** The verification token of the Ko-fi webhook (secret): never logged or shown. */
   kofiVerificationToken: string | undefined;
   /** Port of the HTTP server inside the compose network (webhooks through the Cloudflare tunnel). */
@@ -347,6 +375,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     translateModel: e.TRANSLATE_MODEL,
     translateEffort: e.TRANSLATE_EFFORT,
     translatePublicTtlMin: e.TRANSLATE_PUBLIC_TTL_MIN,
+    writingMonthlyBudgetUsd: e.WRITING_MONTHLY_BUDGET_USD,
+    writingUserLimitPerHour: e.WRITING_USER_LIMIT_PER_HOUR,
+    writingModel: e.WRITING_MODEL,
+    writingEffort: e.WRITING_EFFORT,
     kofiVerificationToken: e.KOFI_VERIFICATION_TOKEN,
     httpPort: e.HTTP_PORT,
     discordClientSecret: e.DISCORD_CLIENT_SECRET,

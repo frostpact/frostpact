@@ -79,6 +79,12 @@ export const DEFAULT_TRANSLATE_MODEL: AiModelId = 'claude-haiku-5-5';
 export const TRANSLATE_EFFORTS = ['low', 'medium', 'high'] as const satisfies readonly Effort[];
 export const DEFAULT_TRANSLATE_EFFORT: (typeof TRANSLATE_EFFORTS)[number] = 'low';
 
+/** The model of the writing help until an Admin picks another one: the best of a measured comparison of the three. */
+export const DEFAULT_WRITING_MODEL: AiModelId = 'claude-sonnet-5-5';
+/** The efforts of a draft: xhigh and max were not measured within the 75 seconds of a request. */
+export const WRITING_EFFORTS = ['low', 'medium', 'high'] as const satisfies readonly Effort[];
+export const DEFAULT_WRITING_EFFORT: (typeof WRITING_EFFORTS)[number] = 'high';
+
 export function isModelId(id: string): id is AiModelId {
   return (AI_MODEL_IDS as readonly string[]).includes(id);
 }

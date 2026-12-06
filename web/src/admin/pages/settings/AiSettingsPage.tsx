@@ -56,7 +56,7 @@ export default function AiSettingsPage() {
           <EmptyState
             icon={Sparkles}
             title="No AI feature is on."
-            text="Turn on translate in the configuration of the bot."
+            text="Turn on translate or writing in the configuration of the bot."
           />
         </div>
       ) : (

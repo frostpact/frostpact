@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import type { CreateAnswer, UpdateAnswer } from '../../../src/adapters/writing.ts';
+import { checkAnswer, cutTitle, DRAFT_MESSAGE_MAX } from '../../../src/modules/writing/answer.ts';
+
+const tags = [
+  { id: '11', name: 'Events' },
+  { id: '12', name: 'Heroes' },
+];
+const created = (over: Partial<CreateAnswer> = {}): CreateAnswer => ({
+  kind: 'create',
+  title: ' Bear Trap ',
+  tagIds: ['12', '99', '12'],
+  messages: ['  # Bear Trap\nAt 12:00 UTC.  ', '   ', 'Second'],
+  questions: [' When? ', '', 'a', 'b', 'c', 'd', 'e'],
+  ...over,
+});
+
+describe('checkAnswer', () => {
+  it('cleans a new post: title, tags of the forum only, no empty messages, at most 5 questions', () => {
+    expect(checkAnswer(created(), { tags, title: null })).toEqual({
+      kind: 'create',
+      title: 'Bear Trap',
+      tagIds: ['12'],
+      messages: ['# Bear Trap\nAt 12:00 UTC.', 'Second'],
+      questions: ['When?', 'a', 'b', 'c', 'd'],
+    });
+  });
+
+  it('takes the title of the author when the model gives none, and refuses a post without one', () => {
+    expect(checkAnswer(created({ title: '  ' }), { tags, title: 'Foundry' })).toMatchObject({
+      title: 'Foundry',
+    });
+    expect(checkAnswer(created({ title: '' }), { tags, title: null })).toBeNull();
+  });
+
+  it('splits a message over 1,900 characters and refuses more than 10 messages or none', () => {
+    const long = `${'a'.repeat(1500)}\n\n${'b'.repeat(1000)}`;
+    const split = checkAnswer(created({ messages: [long] }), { tags, title: null });
+    expect(split?.messages).toEqual(['a'.repeat(1500), 'b'.repeat(1000)]);
+    expect(split!.messages.every((m) => m.length <= DRAFT_MESSAGE_MAX)).toBe(true);
+    expect(checkAnswer(created({ messages: Array(11).fill('m') }), { tags, title: null })).toBeNull();
+    expect(checkAnswer(created({ messages: [' '] }), { tags, title: null })).toBeNull();
+  });
+
+  it('keeps an update with at most 10 changes', () => {
+    const answer: UpdateAnswer = {
+      kind: 'update',
+      messages: ['m'],
+      changes: Array(12).fill('c'),
+      questions: [],
+    };
+    expect(checkAnswer(answer, { tags: [], title: null })).toEqual({
+      kind: 'update',
+      messages: ['m'],
+      changes: Array(10).fill('c'),
+      questions: [],
+    });
+  });
+});
+
+describe('cutTitle', () => {
+  it('cuts at a word within 100 characters, and never inside a character', () => {
+    const words = `${'word '.repeat(30)}end`;
+    const cut = cutTitle(words);
+    expect(cut.length).toBeLessThanOrEqual(100);
+    expect(cut.endsWith('word')).toBe(true);
+    expect(cutTitle('🐻'.repeat(60))).toBe('🐻'.repeat(50));
+    expect(cutTitle('Short')).toBe('Short');
+  });
+});

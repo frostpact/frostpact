@@ -44,6 +44,11 @@ describe('selectModules', () => {
     expect(modules.at(-1)?.commands.map((c) => c.name)).toEqual(['Translate to my language', 'translate']);
   });
 
+  it('builds the writing module', () => {
+    const modules = selectModules(['structure', 'writing']);
+    expect(modules.at(-1)?.name).toBe('writing');
+  });
+
   it('builds the donations module, without commands', () => {
     const modules = selectModules(['structure', 'donations']);
     expect(modules.at(-1)?.name).toBe('donations');
