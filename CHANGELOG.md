@@ -18,6 +18,11 @@ All notable changes to Frostpact are listed here. The format follows
 - Two Saves of an AI update at the same time could add the new messages twice; now one runs at a time per post and the
   second finds the post changed.
 
+### Changed
+
+- The questions and changes of the writing help are cut at 300 characters, so a reply of `/draft` fits a message of
+  Discord.
+
 ## [0.2.0] - 2026-12-06
 
 The forums of Discord in the portal, the writing help of forum posts, the settings and the usage of the AI in the staff

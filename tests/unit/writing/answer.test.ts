@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { CreateAnswer, UpdateAnswer } from '../../../src/adapters/writing.ts';
-import { checkAnswer, cutTitle, DRAFT_MESSAGE_MAX } from '../../../src/modules/writing/answer.ts';
+import {
+  checkAnswer,
+  cutTitle,
+  DRAFT_MESSAGE_MAX,
+  MAX_ANSWER_LINE,
+} from '../../../src/modules/writing/answer.ts';
 
 const tags = [
   { id: '11', name: 'Events' },
@@ -94,6 +99,49 @@ describe('checkAnswer', () => {
     expect(checkAnswer(updated(['', '  ']), { tags: [], title: null })).toBeNull();
     expect(checkAnswer(updated([]), { tags: [], title: null })).toBeNull();
     expect(checkAnswer(updated(['m', ...Array<string>(10).fill('')]), { tags: [], title: null })).toBeNull();
+  });
+});
+
+describe('checkAnswer: long questions and changes', () => {
+  const words = Array.from({ length: 100 }, (_, i) => `word${i}`).join(' ');
+  const endsOnWord = (s: string) => {
+    const body = s.slice(0, -1);
+    return words.split(' ').includes(body.slice(body.lastIndexOf(' ') + 1));
+  };
+
+  it('cuts a question of 500 characters to at most 300, on a whole word, with an ellipsis', () => {
+    const answer = checkAnswer(created({ questions: [words.slice(0, 500)] }), { tags, title: null });
+    const [question] = answer?.questions ?? [];
+    expect(question!.length).toBeLessThanOrEqual(MAX_ANSWER_LINE);
+    expect(question!.endsWith('…')).toBe(true);
+    expect(question!.length).toBeGreaterThan(MAX_ANSWER_LINE / 2);
+    expect(words.startsWith(question!.slice(0, -1))).toBe(true);
+    expect(endsOnWord(question!)).toBe(true);
+  });
+
+  it('cuts the changes of an update the same way', () => {
+    const answer: UpdateAnswer = {
+      kind: 'update',
+      messages: ['m'],
+      changes: [words, 'Short'],
+      questions: [],
+    };
+    const checked = checkAnswer(answer, { tags: [], title: null });
+    if (checked?.kind !== 'update') throw new Error('expected an update');
+    expect(checked.changes[0]!.length).toBeLessThanOrEqual(MAX_ANSWER_LINE);
+    expect(checked.changes[0]!.endsWith('…')).toBe(true);
+    expect(endsOnWord(checked.changes[0]!)).toBe(true);
+    expect(checked.changes[1]).toBe('Short');
+  });
+
+  it('keeps a question of exactly 300 characters as it is', () => {
+    const exact = 'q'.repeat(MAX_ANSWER_LINE);
+    expect(checkAnswer(created({ questions: [exact] }), { tags, title: null })?.questions).toEqual([exact]);
+  });
+
+  it('cuts a single word of 400 characters to 299 characters and an ellipsis', () => {
+    const cut = checkAnswer(created({ questions: ['x'.repeat(400)] }), { tags, title: null })?.questions[0];
+    expect(cut).toBe(`${'x'.repeat(MAX_ANSWER_LINE - 1)}…`);
   });
 });
 
