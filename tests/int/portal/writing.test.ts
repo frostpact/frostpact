@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WritingResult } from '../../../src/adapters/writing.ts';
-import { aiCalls, bridgeMessages, writingDrafts } from '../../../src/core/db/schema.ts';
+import { AiLedger } from '../../../src/core/ai/ledger.ts';
+import { aiCalls, bridgeMessages, portalSilences, writingDrafts } from '../../../src/core/db/schema.ts';
 import type { PortalMe, PortalWritingDraft } from '../../../src/modules/portal/api/types.ts';
 import { usage } from '../../fakes/fakeTranslator.ts';
 import { pngWithText } from '../../fixtures/images.ts';
@@ -39,8 +40,8 @@ async function setup() {
   const cookie = await e.portalCookie(sasha.id);
   const olgaCookie = await e.portalCookie(olga.id);
   const ask = (body: Record<string, unknown>, c = cookie) => e.portalSend('POST', DRAFTS, body, c);
-  const create = (over: Record<string, unknown> = {}) =>
-    ask({ kind: 'create', forumId: town.id, notes: 'bear trap at 12:00 UTC', language: 'en', ...over });
+  const create = (over: Record<string, unknown> = {}, c = cookie) =>
+    ask({ kind: 'create', forumId: town.id, notes: 'bear trap at 12:00 UTC', language: 'en', ...over }, c);
   const draftOf = async (res: Response) => ((await res.json()) as { draft: PortalWritingDraft }).draft;
   const errorOf = async (res: Response) =>
     ((await res.json()) as { error: { code: string; key?: string; params?: Record<string, unknown> } }).error;
@@ -147,6 +148,50 @@ describe('POST /api/portal/writing/drafts: a new post', () => {
   });
 });
 
+describe('the screenshots and the checks before them', () => {
+  it('gives the model five screenshots, and refuses six', async () => {
+    const { e, w, sasha, create, errorOf } = await setup();
+    const ids: string[] = [];
+    for (let i = 0; i < 5; i++) ids.push((await e.bridge.uploads.save(sasha.id, pngWithText())).id);
+    const res = await create({ uploadIds: ids });
+    expect(res.status).toBe(201);
+    expect(w.writer.calls[0]?.req.images).toHaveLength(5);
+    const six = await create({ uploadIds: [...ids, '00000000-0000-4000-8000-000000000000'] });
+    expect([six.status, (await errorOf(six)).code]).toEqual([400, 'invalid']);
+  });
+
+  it('reads no screenshot for a request it refuses', async () => {
+    const { e, guides, sasha, create } = await setup();
+    const mine = await e.bridge.uploads.save(sasha.id, pngWithText());
+    const read = vi.spyOn(e.bridge.uploads, 'filesOf');
+    expect((await create({ forumId: guides.id, uploadIds: [mine.id] })).status).toBe(403);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('says until when the writing help is paused when the budget of the month is spent', async () => {
+    const { w, sasha, clock, create, errorOf } = await setup();
+    await new AiLedger(db).record({
+      at: clock.now,
+      feature: 'writing',
+      model: 'claude-sonnet-5-5',
+      effort: 'high',
+      identityId: sasha.id,
+      outcome: 'ok',
+      usage: usage(10),
+      durationMs: 1,
+      details: {},
+    });
+    const res = await create();
+    const next = new Date(Date.UTC(clock.now.getUTCFullYear(), clock.now.getUTCMonth() + 1, 1));
+    expect(res.status).toBe(503);
+    expect(await errorOf(res)).toMatchObject({
+      code: 'ai_paused',
+      params: { date: next.toISOString().slice(0, 10) },
+    });
+    expect(w.writer.calls).toHaveLength(0);
+  });
+});
+
 describe('GET /api/portal/writing/drafts/:id', () => {
   it('opens a draft only for its person, and says when it expired', async () => {
     const { e, clock, create, draftOf, cookie, olgaCookie, errorOf } = await setup();
@@ -175,6 +220,21 @@ describe('publishing a draft', () => {
     const [row] = await db.select().from(writingDrafts).where(eq(writingDrafts.id, draft.id));
     expect(row?.publishedPostId).toBe(postId);
     expect((await db.select().from(aiCalls))[0]?.details).toMatchObject({ published: true });
+  });
+
+  it('does not mark the draft of someone else', async () => {
+    const { e, town, create, draftOf, cookie, olgaCookie } = await setup();
+    const theirs = await draftOf(await create({}, olgaCookie));
+    const res = await e.portalSend(
+      'POST',
+      `/api/portal/forums/${town.id}/posts`,
+      { title: 'Bear Trap', tags: theirs.tagIds, content: 'Rally at 20:00', draftId: theirs.id },
+      cookie,
+    );
+    expect(res.status).toBe(201);
+    const [row] = await db.select().from(writingDrafts).where(eq(writingDrafts.id, theirs.id));
+    expect(row?.publishedPostId).toBeNull();
+    expect((await db.select().from(aiCalls))[0]?.details).not.toHaveProperty('published');
   });
 });
 
@@ -266,6 +326,80 @@ describe('Update with AI', () => {
     expect(await db.select().from(bridgeMessages).where(eq(bridgeMessages.channelId, postId))).toHaveLength(
       1,
     );
+  });
+});
+
+describe('who may ask for an update, and when Save may write it', () => {
+  it('refuses who is neither the author nor a moderator, and the author of a locked post', async () => {
+    const { e, w, askUpdate, ownPost, errorOf } = await setup();
+    const postId = await ownPost();
+    const nina = await e.approved('nina', 'R2', '411111122');
+    const other = await askUpdate(postId, await e.portalCookie(nina.id));
+    expect([other.status, (await errorOf(other)).code]).toEqual([403, 'forbidden']);
+    await e.bridge.repo.forumPosts.setLocked(postId);
+    const locked = await askUpdate(postId);
+    expect([locked.status, (await errorOf(locked)).code]).toEqual([403, 'forbidden']);
+    expect(w.writer.calls).toHaveLength(0);
+  });
+
+  it('refuses a silenced person before the model, and a draft made before the silence cannot be saved', async () => {
+    const { e, w, sasha, cookie, askUpdate, draftOf, ownPost, save, errorOf } = await setup();
+    const postId = await ownPost();
+    const draft = await draftOf(await askUpdate(postId));
+    expect(draft.saveable).toBe(true);
+    const until = new Date(e.clock.now.getTime() + 3_600_000);
+    await db.insert(portalSilences).values({ identityId: sasha.id, until, reason: 'noise' });
+    const res = await askUpdate(postId);
+    expect([res.status, (await errorOf(res)).code]).toEqual([403, 'silenced']);
+    expect(w.writer.calls).toHaveLength(1);
+    const again = await e.portalGet(`${DRAFTS}/${draft.id}`, cookie);
+    expect(((await again.json()) as { draft: PortalWritingDraft }).draft.saveable).toBe(false);
+    const saved = await save(draft.id);
+    expect([saved.status, (await errorOf(saved)).key]).toEqual([422, 'writing.notSaveable']);
+  });
+
+  it('says Discord is not answering when the messages of the post cannot be loaded, before the model', async () => {
+    const { e, w, town, olgaCookie, askUpdate, errorOf } = await setup();
+    const info = await e.gw.getPost(e.post(town.id, 'Old', { content: 'first', archived: true }));
+    if (!info) throw new Error('no post');
+    await e.bridge.forumSync.created(info);
+    e.gw.failOn = 'latestMessages';
+    const res = await askUpdate(info.id, olgaCookie);
+    expect([res.status, (await errorOf(res)).code]).toEqual([503, 'discord_unavailable']);
+    expect(w.writer.calls).toHaveLength(0);
+  });
+
+  it('calls a post that grew past what a draft holds changed', async () => {
+    const { e, cookie, askUpdate, draftOf, ownPost, say, save, errorOf } = await setup();
+    const postId = await ownPost();
+    const draft = await draftOf(await askUpdate(postId));
+    for (let i = 3; i <= 11; i++) await say(postId, `part ${i}`);
+    const again = await e.portalGet(`${DRAFTS}/${draft.id}`, cookie);
+    expect(((await again.json()) as { draft: PortalWritingDraft }).draft.saveable).toBe(false);
+    const res = await save(draft.id);
+    expect([res.status, (await errorOf(res)).key]).toEqual([422, 'writing.postChanged']);
+  });
+
+  it('does not hide a failure of the database behind "cannot be saved"', async () => {
+    const { e, cookie, askUpdate, draftOf, ownPost } = await setup();
+    const postId = await ownPost();
+    const draft = await draftOf(await askUpdate(postId));
+    vi.spyOn(e.bridge.repo.forumPosts, 'get').mockRejectedValueOnce(new Error('simulated failure'));
+    expect((await e.portalGet(`${DRAFTS}/${draft.id}`, cookie)).status).toBe(500);
+  });
+
+  it('reads the mentions of the post once for the messages Save adds', async () => {
+    const { e, w, askUpdate, draftOf, ownPost, save, onDiscord } = await setup();
+    const postId = await ownPost();
+    w.writer.queue.push(update([A, B, 'Trap 3 at 21:00', 'Trap 4 at 22:00']));
+    const draft = await draftOf(await askUpdate(postId));
+    const writer = e.services.chat?.writer;
+    if (!writer) throw new Error('no chat');
+    const mentions = vi.spyOn(writer, 'mentionContext');
+    expect((await save(draft.id)).status).toBe(200);
+    expect(mentions).toHaveBeenCalledTimes(1);
+    await e.bridge.outbox.idle();
+    expect(onDiscord(postId)).toEqual([A, B, 'Trap 3 at 21:00', 'Trap 4 at 22:00']);
   });
 });
 
