@@ -119,7 +119,6 @@ export class ForumPosting {
         post: { title: p.title, tagIds: p.tagIds },
       });
     } catch (err) {
-      deps.logger.warn({ err, forumId: p.forumId }, 'portal forums: Discord did not create a post');
       // The answer may have been lost after Discord made the post: a second request would make a second post, so look
       // for the first one (never after a refusal).
       const found = ambiguous(err)
@@ -131,7 +130,14 @@ export class ForumPosting {
             return null;
           })
         : null;
-      if (!found) throw new PostNotCreatedError(err);
+      if (!found) {
+        deps.logger.warn({ err, forumId: p.forumId }, 'portal forums: Discord did not create a post');
+        throw new PostNotCreatedError(err);
+      }
+      deps.logger.info(
+        { postId: found.channelId, forumId: p.forumId },
+        'portal forums: found the post whose answer was lost',
+      );
       sent = found;
     }
     const postId = sent.channelId;
