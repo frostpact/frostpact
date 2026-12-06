@@ -4,7 +4,7 @@ import { checkPage, THEMES } from '../axe';
 import { expect, signInWithLink, test } from './fixtures';
 
 /** The path of a page of the portal that needs an id of the seed, read from the API after signing in. */
-async function seedPaths(page: Page) {
+export async function seedPaths(page: Page) {
   const { channels } = (await (await page.request.get('/api/portal/channels')).json()) as {
     channels: PortalChannel[];
   };
