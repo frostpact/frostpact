@@ -17,9 +17,9 @@ export interface PickedImage {
 }
 
 /**
- * Up to `max` images (4 by default, each up to `maxBytes`, 8 MB by default) that upload as soon as they are chosen, for a place (a channel, a post) or a forum (a new post). A
- * failure drops only that image and says so with `onError` (null clears it). The previews and the uploads still running
- * go with the component.
+ * Up to `max` images (4 by default, each up to `maxBytes`, 8 MB by default) that upload as soon as they are chosen,
+ * for a place (a channel, a post) or a forum (a new post). A failure drops only that image and says so with `onError`
+ * (null clears it). The previews and the uploads still running go with the component.
  */
 export function useImageUploads(
   placeId: string,
