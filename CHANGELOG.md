@@ -15,6 +15,8 @@ All notable changes to Frostpact are listed here. The format follows
   and reopened: the bot now joins the active posts it is not in at each reading of the forums.
 - When Discord's answer was lost after it made a post from the portal, the portal said "Try again" and a second try made
   a duplicate post: the portal now finds the post that was made.
+- Two Saves of an AI update at the same time could add the new messages twice; now one runs at a time per post and the
+  second finds the post changed.
 
 ## [0.2.0] - 2026-12-06
 
