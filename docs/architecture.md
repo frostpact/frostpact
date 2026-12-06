@@ -88,7 +88,8 @@ applies the settings of Settings → AI, the monthly budget and its alerts (`AiA
 the hourly limit of the person (counted on `ai_calls`) and one request at a time per person, checks the answer
 against the rules of a post (`checkAnswer`) and keeps the draft in `writing_drafts` for 24 hours. `/draft` and the
 portal (`DraftWriter`) are its two ways in; Save of an update writes the messages through the outbox of the chat
-(`ChatWriter.applyUpdate`). The model never posts.
+(`ChatWriter.applyUpdate`). The model never posts. When `/draft` gets no answer it keeps the typed notes in a session
+of 15 minutes for Try again; the hourly purge job of the module deletes the expired sessions.
 
 The core registers two more jobs for every installation: `web.purge_sessions` (daily) and `ai.purge_calls` (daily: the rows of `ai_calls` older than 13 months).
 

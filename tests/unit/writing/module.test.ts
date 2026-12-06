@@ -7,6 +7,8 @@ import { UserDataRegistry } from '../../../src/core/userData.ts';
 import { createWritingModule } from '../../../src/modules/writing/index.ts';
 import { testIdentity } from '../../helpers/people.ts';
 
+const purgeExpired = vi.fn(async () => undefined);
+
 function context(over: { anthropicApiKey?: string | undefined; configDir?: string } = {}) {
   const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } as unknown as Logger;
   const userData = new UserDataRegistry();
@@ -31,7 +33,7 @@ function context(over: { anthropicApiKey?: string | undefined; configDir?: strin
     logger,
     router,
     scheduler,
-    sessions: {},
+    sessions: { purgeExpired },
     panels: {},
     audit: {},
     managed: {},
@@ -55,6 +57,16 @@ describe('writing module', () => {
       ['writing.purge_drafts', 3_600_000],
     ]);
     expect(() => userData.onErase('writing', async () => undefined)).toThrow(/Duplicate/);
+  });
+
+  it('purges the expired sessions of /draft in the hourly job', async () => {
+    const { ctx, scheduler } = context();
+    createWritingModule().register(ctx);
+    const run = scheduler.registerRecurring.mock.calls[0]?.[2] as (p: unknown, job: { now: Date }) => unknown;
+    const now = new Date('2026-12-07T10:00:00Z');
+    // The drafts side has no database in this test and fails: the sessions are purged all the same.
+    await Promise.resolve(run(null, { now })).catch(() => undefined);
+    expect(purgeExpired).toHaveBeenCalledWith(now);
   });
 
   it('registers the writing settings of the AI with the values of the environment', () => {

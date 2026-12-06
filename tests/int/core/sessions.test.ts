@@ -46,6 +46,14 @@ describe('SessionStore', () => {
     expect((await db.select().from(interactionSessions)).map((r) => r.discordUserId)).toEqual(['u2']);
   });
 
+  it('purges the expired sessions and keeps the live ones', async () => {
+    const store = new SessionStore(db);
+    await store.create('old', 'k', {}, NOW);
+    const live = await store.create('live', 'k', {}, minutes(10));
+    await store.purgeExpired(minutes(16));
+    expect((await db.select().from(interactionSessions)).map((r) => r.id)).toEqual([live]);
+  });
+
   it('claims a session once: the data goes to the first claim only', async () => {
     const store = new SessionStore(db);
     const id = await store.create('u1', 'k', { step: 3 }, NOW);

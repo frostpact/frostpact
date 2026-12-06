@@ -16,13 +16,18 @@ export class SessionStore {
   }
 
   async create(userId: string, kind: string, data: unknown, now = new Date()): Promise<string> {
-    await this.db.delete(interactionSessions).where(lt(interactionSessions.expiresAt, now));
+    await this.purgeExpired(now);
     const [row] = await this.db
       .insert(interactionSessions)
       .values({ discordUserId: userId, kind, data, expiresAt: this.expiry(now) })
       .returning({ id: interactionSessions.id });
     if (!row) throw new Error('could not create the session');
     return row.id;
+  }
+
+  /** Deletes the expired sessions (and with them what they held). */
+  async purgeExpired(now = new Date()): Promise<void> {
+    await this.db.delete(interactionSessions).where(lt(interactionSessions.expiresAt, now));
   }
 
   /** The session data, or null when it is unknown, expired, of another kind or of another user. */
