@@ -27,7 +27,7 @@ Libraries
 ---------
 The dependencies are installed from npm and used without changes.
 - Apache License 2.0: @anthropic-ai/sdk, discord.js, @discordjs/builders, @discordjs/collection, @discordjs/formatters,
-  @discordjs/rest, @discordjs/util, @discordjs/ws, drizzle-orm, @opentelemetry/api, ecdsa-sig-formatter, prom-client.
+  @discordjs/rest, @discordjs/util, @discordjs/ws, drizzle-orm, @opentelemetry/api, ecdsa-sig-formatter, @prometheus-io/client.
 - Mozilla Public License 2.0: web-push (source code: https://github.com/web-push-libs/web-push).
 - The others are under MIT, ISC, BSD-3-Clause, 0BSD or the Unlicense.
 `pnpm licenses list --prod`, in the root of the repository and in web/, lists every package with its license. The Docker
