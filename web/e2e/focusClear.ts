@@ -46,8 +46,10 @@ export async function expectFocusClearOf(
   await page.keyboard.press(edge === 'bottom' ? 'Tab' : 'Shift+Tab');
   await expect(target).toBeFocused();
   const after = await boxes(page, edge, bottomBar);
-  if (edge === 'bottom') expect(after.target.bottom).toBeLessThanOrEqual(after.bar.top);
-  else expect(after.target.top).toBeGreaterThanOrEqual(after.bar.bottom);
+  // The browser scrolls by whole pixels and a control can sit at a fraction of one: less than a pixel under the bar
+  // is that rounding, not a hidden control.
+  if (edge === 'bottom') expect(after.target.bottom).toBeLessThan(after.bar.top + 1);
+  else expect(after.target.top).toBeGreaterThan(after.bar.bottom - 1);
 }
 
 /** The boxes of the marked control and of the bar, on screen. */
