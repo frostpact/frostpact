@@ -117,3 +117,24 @@ export function countRateLimits(registry: Registry, rest: REST): void {
   for (const global of ['false', 'true']) counter.inc({ global }, 0);
   rest.on(RESTEvents.RateLimited, (info) => counter.inc({ global: String(info.global) }));
 }
+
+/** The levels of pino that are counted, by their number. */
+const COUNTED_LEVELS: Readonly<Record<number, string>> = { 40: 'warn', 50: 'error', 60: 'fatal' };
+
+/**
+ * The lines the logger writes at warn, error and fatal, for the `onLine` of createLogger. A level that LOG_LEVEL turns
+ * off writes nothing and counts nothing.
+ */
+export function logCounter(registry: Registry): (level: number) => void {
+  const counter = new Counter({
+    name: 'frostpact_log_messages_total',
+    help: 'Log lines written at warn, error and fatal (a level turned off by LOG_LEVEL is not counted).',
+    labelNames: ['level'],
+    registers: [registry],
+  });
+  for (const level of Object.values(COUNTED_LEVELS)) counter.inc({ level }, 0);
+  return (level) => {
+    const name = COUNTED_LEVELS[level];
+    if (name !== undefined) counter.inc({ level: name });
+  };
+}
