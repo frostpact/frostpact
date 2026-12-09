@@ -13,8 +13,9 @@ All notable changes to Frostpact are listed here. The format follows
   the bot is connected to Discord and the database answers, and `503` with the parts that fail otherwise. `/metrics`
   gives the metrics of the process and of the bot in the Prometheus text format, without personal data or the name of
   the server; the list is in [docs/install.md](docs/install.md#health-check-and-metrics).
-- The bot leaves every server other than `GUILD_ID`: at the start, those it was added to while it was off, and then at
-  once any server it is added to. Each one is logged with its ID and announced in `#bot-log`.
+- The bot leaves every server other than `GUILD_ID`: at the start every other server it is in (the first start after
+  the update included), then at once any server it is added to. Each one is logged with its ID and announced in
+  `#bot-log`. Each installation needs a Discord application of its own.
 
 ### Changed
 

@@ -50,10 +50,10 @@ How Frostpact works inside: one process, one PostgreSQL database, one Discord se
    `GET /metrics` already answers), then the client logs in with the intents the modules need: Guilds and GuildMembers
    always, the message and reaction intents for `bridge` and `translate` (`src/core/intents.ts`).
 5. When Discord is ready, the bot fetches the server (`GUILD_ID`) and, in the background, leaves every other server it
-   was added to while it was off (a warning in the log and a line in `#bot-log` for each; a server it is added to
-   later is left at once, `src/core/foreignGuilds.ts`). It runs the `onReady` of the modules, checks its own
-   permissions against `src/core/botPermissions.ts` (one warning in the log and in `#bot-log` that lists the missing
-   ones), registers the commands on the server, refreshes the button panels (a failure is reported and the start goes
+   is in (a warning in the log and a line in `#bot-log` for each; a server it is added to later is left at once,
+   `src/core/foreignGuilds.ts`). It runs the `onReady` of the modules, checks its own permissions
+   against `src/core/botPermissions.ts` (one warning in the log and in `#bot-log` that lists the missing ones),
+   registers the commands on the server, refreshes the button panels (a failure is reported and the start goes
    on), and starts the scheduler. The log says `bot ready`.
 6. Then the listeners of the panel and of the portal open: they need the server for every request. The webhook listener
    opens only if a module registered a route.

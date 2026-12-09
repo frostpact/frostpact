@@ -23,7 +23,9 @@ the YAML files are described in [configuration.md](configuration.md), and how th
      transcripts of `tickets` and by `translate`, which read the text of messages.
 
    Turning **Public Bot** off keeps the bot in your servers only. If it is added to a server other than `GUILD_ID`
-   anyway, it leaves that server at once and says so in `#bot-log`.
+   anyway, it leaves that server at once and says so in `#bot-log`. Each installation needs a Discord application of
+   its own: the bot leaves every server other than `GUILD_ID`, so two installations sharing an application would make
+   it leave each other's servers.
 3. **OAuth2** (for the modules `admin`, `portal` and `bridge`): reset the client secret and keep it for
    `DISCORD_CLIENT_SECRET`. Add one redirect for each public address:
    - `ADMIN_PUBLIC_URL` followed by `/auth/discord/callback`, for example `https://admin.example.org/auth/discord/callback`;
