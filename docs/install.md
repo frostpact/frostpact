@@ -22,7 +22,8 @@ the YAML files are described in [configuration.md](configuration.md), and how th
    - **Message Content Intent**: needed by `bridge` (it asks for it at login, so the login fails without it), by the
      transcripts of `tickets` and by `translate`, which read the text of messages.
 
-   Turning **Public Bot** off keeps the bot in your servers only.
+   Turning **Public Bot** off keeps the bot in your servers only. If it is added to a server other than `GUILD_ID`
+   anyway, it leaves that server at once and says so in `#bot-log`.
 3. **OAuth2** (for the modules `admin`, `portal` and `bridge`): reset the client secret and keep it for
    `DISCORD_CLIENT_SECRET`. Add one redirect for each public address:
    - `ADMIN_PUBLIC_URL` followed by `/auth/discord/callback`, for example `https://admin.example.org/auth/discord/callback`;
