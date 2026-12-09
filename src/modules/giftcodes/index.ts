@@ -3,6 +3,7 @@ import type { BotModule } from '../../core/module.ts';
 import { createGiftcodesDeps } from './deps.ts';
 import { GiftCodeService, POLL_EVERY_MS, POLL_JOB } from './giftCodeService.ts';
 import { giftcodeCommands, registerGiftcodeHandlers } from './handlers/giftcodes.ts';
+import { registerGiftcodeMetrics } from './metrics.ts';
 import { REDEEM_JOB, RedeemWorker } from './redeemWorker.ts';
 import { giftcodesStrings as s } from './strings.ts';
 import { panelButtons } from './ui.ts';
@@ -19,6 +20,7 @@ export function createGiftcodesModule(): BotModule {
         throw new Error('The giftcodes module needs the members module: add members to ENABLED_MODULES');
       }
       const deps = createGiftcodesDeps(ctx);
+      registerGiftcodeMetrics({ registry: ctx.metrics, repo: deps.repo, logger: ctx.logger });
       const redeems = deps.redeemer !== null;
       // The project ships no sign key: without one the module only posts the new codes.
       if (!redeems) {
