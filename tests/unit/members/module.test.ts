@@ -1,3 +1,4 @@
+import { Registry } from '@prometheus-io/client';
 import { EmbedBuilder, Events } from 'discord.js';
 import type { Logger } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
@@ -38,6 +39,7 @@ function context(apiKey: string | undefined) {
     alliances: {},
     gateway: notReady,
     guild: notReady,
+    metrics: new Registry(),
   } as unknown as ModuleContext;
   return { ctx, panels, scheduler };
 }
@@ -47,6 +49,7 @@ describe('members module', () => {
     const { ctx, panels, scheduler } = context('wos_test');
     const members = createMembersModule();
     members.register(ctx);
+    expect(ctx.metrics.getSingleMetric('frostpact_whiteoutstats_quota_remaining')).toBeDefined();
     expect(customIdsOf(await panels.render('welcome', { allianceId: null }))).toEqual([
       'members:register:v1',
       'members:visitor:v1',

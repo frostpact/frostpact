@@ -9,6 +9,7 @@ import { accountCommands, registerAccountHandlers } from './handlers/account.ts'
 import { registerAddHandlers } from './handlers/add.ts';
 import { manageCommands, registerManageHandlers } from './handlers/manage.ts';
 import { registerRegistrationHandlers } from './handlers/registration.ts';
+import { quotaSeen, registerQuotaMetric } from './quota.ts';
 import { ManageService } from './manageService.ts';
 import { RECONCILE_JOB, ReconcileService } from './reconcileService.ts';
 import { PENDING_REMINDER_JOB, RegistrationService } from './registrationService.ts';
@@ -74,6 +75,8 @@ export function createMembersModule(): BotModule {
       registerRegistrationHandlers(ctx, registration, review);
       registerAccountHandlers(ctx, accounts, deps.giftcodes);
       registerManageHandlers(ctx, manage, review, registerAddHandlers(ctx, add));
+      // The quota that every lookup of the process saw, for /metrics.
+      registerQuotaMetric(ctx.metrics, quotaSeen(ctx));
     },
     async onReady(ctx) {
       // The 6-hour run may be hours away: check the roles right after every start.

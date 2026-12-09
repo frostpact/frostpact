@@ -297,6 +297,7 @@ not publish the port, and no tunnel hostname or proxy route may lead to it.
 | `frostpact_discord_rate_limited_total{global}` | The requests to Discord that waited for a rate limit; `global="true"` for the global one. |
 | `frostpact_log_messages_total{level}` | The lines of the log at `warn`, `error` and `fatal`; a level that `LOG_LEVEL` turns off is neither written nor counted. |
 | `frostpact_ai_spend_usd{feature}`, `frostpact_ai_budget_usd{feature}` | The spending of the current month (UTC) and the monthly budget of each AI feature that is on (`translate`, `writing`), in US dollars. |
+| `frostpact_whiteoutstats_quota_remaining{window}` | The requests left at Whiteout Stats this `minute` and this `day`, as its last answer said (`members`); no value before the first lookup after a start. |
 
 `/tmp/heartbeat` is deprecated: the bot still touches it after every good check, for the compose files of earlier
 releases, and a later release removes it. A health check of your own should call `/healthz`.
