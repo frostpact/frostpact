@@ -1,4 +1,5 @@
-import { Options, type ClientOptions, type User } from 'discord.js';
+import { Gauge, type Registry } from '@prometheus-io/client';
+import { Options, type Client, type ClientOptions, type User } from 'discord.js';
 
 /**
  * The messages discord.js keeps for each channel and thread: none. Its default keeps the last 200, about 2 KB each, so
@@ -35,4 +36,42 @@ export function discordCacheOptions(): Pick<ClientOptions, 'makeCache' | 'sweepe
       users: { interval: USER_SWEEP_INTERVAL_S, filter: () => isSweepableUser },
     },
   };
+}
+
+/** The caches counted by frostpact_discord_cache_entries, in the order of the scrape. */
+export const DISCORD_CACHES = ['guilds', 'channels', 'threads', 'members', 'users', 'messages'] as const;
+export type DiscordCacheName = (typeof DISCORD_CACHES)[number];
+
+/** The entries of each cache of discord.js now; `channels` counts the threads too. */
+export function discordCacheSizes(client: Client): Record<DiscordCacheName, number> {
+  let threads = 0;
+  let messages = 0;
+  let members = 0;
+  for (const channel of client.channels.cache.values()) {
+    if (channel.isThread()) threads += 1;
+    if (channel.isTextBased()) messages += channel.messages.cache.size;
+  }
+  for (const guild of client.guilds.cache.values()) members += guild.members.cache.size;
+  return {
+    guilds: client.guilds.cache.size,
+    channels: client.channels.cache.size,
+    threads,
+    members,
+    users: client.users.cache.size,
+    messages,
+  };
+}
+
+/** frostpact_discord_cache_entries{cache}: what discord.js keeps in memory, counted at each scrape. */
+export function discordCacheMetrics(registry: Registry, client: Client): void {
+  new Gauge({
+    name: 'frostpact_discord_cache_entries',
+    help: 'Entries in the caches of discord.js (channels counts the threads too).',
+    labelNames: ['cache'],
+    registers: [registry],
+    collect() {
+      const sizes = discordCacheSizes(client);
+      for (const cache of DISCORD_CACHES) this.set({ cache }, sizes[cache]);
+    },
+  });
 }

@@ -1,6 +1,8 @@
-import { Options, type ClientOptions } from 'discord.js';
+import { Registry } from '@prometheus-io/client';
+import { ChannelType, Options, type ClientOptions } from 'discord.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  discordCacheMetrics,
   discordCacheOptions,
   isSweepableUser,
   MESSAGE_CACHE_SIZE,
@@ -67,5 +69,53 @@ describe('clientOptions', () => {
     const d = start(clientOptions([]));
     d.packet('MESSAGE_CREATE', rawMessage(d, d.channelId));
     expect(messagesKept(d, d.channelId)).toBe(0);
+  });
+});
+
+describe('discordCacheMetrics', () => {
+  it('counts what each cache keeps at every scrape', async () => {
+    const d = start(clientOptions([]));
+    const registry = new Registry();
+    discordCacheMetrics(registry, d.client);
+    const scrape = async () =>
+      (await registry.metrics())
+        .split('\n')
+        .filter((line) => line.startsWith('frostpact_discord_cache_entries{'));
+    expect(await scrape()).toEqual([
+      'frostpact_discord_cache_entries{cache="guilds"} 1',
+      'frostpact_discord_cache_entries{cache="channels"} 2',
+      'frostpact_discord_cache_entries{cache="threads"} 0',
+      'frostpact_discord_cache_entries{cache="members"} 1',
+      'frostpact_discord_cache_entries{cache="users"} 2',
+      'frostpact_discord_cache_entries{cache="messages"} 0',
+    ]);
+
+    const now = new Date().toISOString();
+    d.packet('THREAD_CREATE', {
+      id: snowflake(),
+      type: ChannelType.PublicThread,
+      guild_id: d.guild.id,
+      parent_id: d.forumId,
+      name: 'A post',
+      owner_id: d.member.id,
+      newly_created: true,
+      thread_metadata: {
+        archived: false,
+        auto_archive_duration: 10080,
+        archive_timestamp: now,
+        locked: false,
+      },
+    });
+    d.packet('MESSAGE_CREATE', rawMessage(d, d.channelId));
+    d.addMember(rawUser(snowflake(), 'Mira'));
+    d.addUser(rawUser(snowflake(), 'Stranger'));
+    expect(await scrape()).toEqual([
+      'frostpact_discord_cache_entries{cache="guilds"} 1',
+      'frostpact_discord_cache_entries{cache="channels"} 3',
+      'frostpact_discord_cache_entries{cache="threads"} 1',
+      'frostpact_discord_cache_entries{cache="members"} 2',
+      'frostpact_discord_cache_entries{cache="users"} 4',
+      'frostpact_discord_cache_entries{cache="messages"} 0',
+    ]);
   });
 });

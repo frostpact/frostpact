@@ -12,6 +12,7 @@ import { leaveForeignGuilds, watchForeignGuilds } from './core/foreignGuilds.ts'
 import { DiscordGuildGateway } from './core/gateway/discord.ts';
 import type { GuildGateway } from './core/gateway/types.ts';
 import { HEALTH_INTERVAL_MS, startHealthMonitor, type HealthMonitor } from './core/health.ts';
+import { discordCacheMetrics } from './core/discordCache.ts';
 import { HttpServer } from './core/http.ts';
 import { clientOptions } from './core/intents.ts';
 import { IdentityRepo } from './core/identity/identityRepo.ts';
@@ -154,6 +155,7 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
   for (const m of modules) await m.listen?.(client, ctx);
 
   countRateLimits(metrics, client.rest);
+  discordCacheMetrics(metrics, client);
   let health: HealthMonitor | null = null;
   const lastHealth = () => health?.current() ?? null;
   healthMetrics(metrics, { health: lastHealth, ping: () => client.ws.ping });
