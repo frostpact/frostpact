@@ -5,12 +5,17 @@ import type { Logger } from './logger.ts';
 export const HEALTH_PARTS = ['ready', 'discord', 'database'] as const;
 export type HealthPart = (typeof HEALTH_PARTS)[number];
 
+/** How often the bot checks its health. */
+export const HEALTH_INTERVAL_MS = 30_000;
+
 /** One health check: each part, and `ok` when every part holds. */
 export interface HealthState {
   ok: boolean;
   ready: boolean;
   discord: boolean;
   database: boolean;
+  /** When the check was made, in ms since the epoch (the clock of the monitor). */
+  at: number;
 }
 
 /** How a check reads each part. Only the database is asked over the network. */
@@ -31,6 +36,8 @@ export interface HealthMonitorOptions {
   /** Called with GET after every healthy check (a push monitor). */
   pushUrl?: string;
   logger: Logger;
+  /** The clock stamped on each check; `Date.now` by default. */
+  now?: () => number;
 }
 
 export interface HealthMonitor {
@@ -60,6 +67,7 @@ export function failingParts(state: HealthState): HealthPart[] {
  * database).
  */
 export function startHealthMonitor(opts: HealthMonitorOptions): HealthMonitor {
+  const now = opts.now ?? Date.now;
   let query: Promise<boolean> | null = null;
   let queryStartedAt = 0;
   let inFlight: Promise<void> | null = null;
@@ -99,7 +107,7 @@ export function startHealthMonitor(opts: HealthMonitorOptions): HealthMonitor {
     if (stopped) return;
     const ready = opts.probe.ready();
     const discord = opts.probe.discord();
-    last = { ok: ready && discord && databaseUp, ready, discord, database: databaseUp };
+    last = { ok: ready && discord && databaseUp, ready, discord, database: databaseUp, at: now() };
     if (!last.ok) return;
     if (opts.heartbeatPath) await writeFile(opts.heartbeatPath, new Date().toISOString());
     if (opts.pushUrl && !stopped) await fetch(opts.pushUrl, { signal: AbortSignal.timeout(5000) });
