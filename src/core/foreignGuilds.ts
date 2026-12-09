@@ -38,7 +38,7 @@ export async function leaveIfForeign(guild: JoinedGuild, deps: ForeignGuildDeps)
   return true;
 }
 
-/** At the start: the servers the bot was added to while it was off, one at a time. Resolves with how many it left. */
+/** At the start: every server other than GUILD_ID the bot is in (the first start after an update included), one at a time. Resolves with how many it left. */
 export async function leaveForeignGuilds(
   guilds: readonly JoinedGuild[],
   deps: ForeignGuildDeps,

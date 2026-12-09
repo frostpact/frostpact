@@ -92,7 +92,7 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      # GET /healthz on the internal listener of the bot (MONITOR_PORT, not published): 200 while the start is over, the
+      # GET /healthz on the internal listener of the bot (MONITOR_PORT, not published): 200 once the start is over, the
       # bot is connected to Discord and the database answers.
       test:
         [

@@ -23,7 +23,7 @@ the YAML files are described in [configuration.md](configuration.md), and how th
      transcripts of `tickets` and by `translate`, which read the text of messages.
 
    Turning **Public Bot** off keeps the bot in your servers only. If it is added to a server other than `GUILD_ID`
-   anyway, it leaves that server at once and says so in `#bot-log`. Each installation needs a Discord application of
+   anyway, it leaves that server (at once, or at the next start if it was added while the bot was disconnected from Discord) and says so in `#bot-log`. Each installation needs a Discord application of
    its own: the bot leaves every server other than `GUILD_ID`, so two installations sharing an application would make
    it leave each other's servers.
 3. **OAuth2** (for the modules `admin`, `portal` and `bridge`): reset the client secret and keep it for
@@ -296,7 +296,7 @@ not publish the port, and no tunnel hostname or proxy route may lead to it.
 | `frostpact_process_*`, `frostpact_nodejs_*` | Memory, CPU, event loop and garbage collection of the process. |
 | `frostpact_build_info{version,git_sha}` | Always 1: the version and the commit of the running bot. |
 | `frostpact_ready`, `frostpact_discord_connected`, `frostpact_database_up` | 1 or 0, from the last health check; 0 before the first one. |
-| `frostpact_discord_ping_seconds` | The latency of the connection to Discord. |
+| `frostpact_discord_ping_seconds` | The latency of the connection to Discord; no value until discord.js has measured one. |
 | `frostpact_discord_rate_limited_total{global}` | The requests to Discord that waited for a rate limit; `global="true"` for the global one. |
 | `frostpact_log_messages_total{level}` | The lines of the log at `warn`, `error` and `fatal`; a level that `LOG_LEVEL` turns off is neither written nor counted. |
 | `frostpact_ai_spend_usd{feature}`, `frostpact_ai_budget_usd{feature}` | The spending of the current month (UTC) and the monthly budget of each AI feature that is on (`translate`, `writing`), in US dollars. |

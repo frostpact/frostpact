@@ -157,7 +157,7 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
   let health: HealthMonitor | null = null;
   const lastHealth = () => health?.current() ?? null;
   healthMetrics(metrics, { health: lastHealth, ping: () => client.ws.ping });
-  // On whatever the modules, from before the login: /healthz answers 503 until the first health check after the ready.
+  // Whatever the modules, before the login: /healthz answers 503 (starting) until the first health check after the ready.
   const monitor =
     config.monitorPort === null
       ? null
@@ -183,7 +183,7 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
       void (async () => {
         guild = await c.guilds.fetch(config.guildId);
         gateway = new DiscordGuildGateway(guild, config.brandName);
-        // The servers the bot was added to while it was off, left in the background: the start goes on.
+        // Every server other than GUILD_ID the bot is in (the first start after an update included), left in the background: the start goes on.
         void leaveForeignGuilds([...c.guilds.cache.values()], foreign);
         for (const m of modules) await m.onReady?.(ctx);
         const missing = (await guild.members.fetchMe()).permissions.missing([...BOT_GUILD_PERMISSIONS]);
