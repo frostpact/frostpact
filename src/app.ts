@@ -3,6 +3,7 @@ import { AccountEvents } from './core/accountEvents.ts';
 import { Notices } from './core/notices.ts';
 import { ActorService } from './core/actor.ts';
 import { createAiServices, registerAiHousekeeping } from './core/ai/services.ts';
+import { registerAiMetrics } from './core/ai/metrics.ts';
 import { AuditLog } from './core/audit.ts';
 import { BOT_GUILD_PERMISSIONS } from './core/botPermissions.ts';
 import type { Config } from './core/config.ts';
@@ -97,6 +98,14 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
   const userData = new UserDataRegistry();
   const ai = createAiServices({ db: dbh.db, audit, logger, now: () => new Date() });
   registerAiHousekeeping({ scheduler, userData, ledger: ai.ledger, logger });
+  // Read at each scrape: the AI features register themselves when the modules do, below.
+  registerAiMetrics({
+    registry: metrics,
+    settings: ai.settings,
+    ledger: ai.ledger,
+    logger,
+    now: () => new Date(),
+  });
   const http = new HttpServer(logger);
   const web = new WebListeners(logger);
   registerSessionPurge(scheduler, new WebSessionStore(dbh.db), logger);
