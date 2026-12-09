@@ -60,6 +60,7 @@ describe('discordCacheOptions', () => {
   it('sweeps the users every hour and the closed threads as discord.js does', () => {
     const { sweepers } = discordCacheOptions();
     expect(sweepers?.users?.interval).toBe(USER_SWEEP_INTERVAL_S);
+    expect(sweepers?.users?.filter?.()).toBe(isSweepableUser);
     expect(sweepers?.threads).toEqual(Options.DefaultSweeperSettings.threads);
   });
 });
