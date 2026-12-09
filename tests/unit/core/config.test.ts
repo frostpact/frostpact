@@ -160,6 +160,29 @@ describe('loadConfig', () => {
     }
   });
 
+  it('turns the monitor listener off, not the start, when the unset MONITOR_PORT default is taken', () => {
+    expect(loadConfig({ ...base, HTTP_PORT: '8083' }).monitorPort).toBeNull();
+    const panel = {
+      ...base,
+      ENABLED_MODULES: 'structure,members,admin',
+      DISCORD_CLIENT_SECRET: 'client-secret',
+      ADMIN_PUBLIC_URL: 'https://admin.example.org',
+      ADMIN_PORT: '8083',
+    };
+    expect(loadConfig(panel).monitorPort).toBeNull();
+    // The panel does not listen without its module: its port does not count.
+    expect(loadConfig({ ...base, ADMIN_PORT: '8083' }).monitorPort).toBe(8083);
+    expect(loadConfig({ ...base, HTTP_PORT: '8083', MONITOR_PORT: '' }).monitorPort).toBeNull();
+    expect(loadConfig({ ...base, MONITOR_PORT: '' }).monitorPort).toBe(8083);
+  });
+
+  it('refuses an explicit MONITOR_PORT that another listener uses, and reads a free one', () => {
+    expect(() => loadConfig({ ...base, HTTP_PORT: '8083', MONITOR_PORT: '8083' })).toThrow(
+      /MONITOR_PORT: must differ from HTTP_PORT, ADMIN_PORT and PORTAL_PORT/,
+    );
+    expect(loadConfig({ ...base, HTTP_PORT: '8083', MONITOR_PORT: '9000' }).monitorPort).toBe(9000);
+  });
+
   it('splits and trims ENABLED_MODULES', () => {
     expect(loadConfig({ ...base, ENABLED_MODULES: ' structure , members,' }).enabledModules).toEqual([
       'structure',

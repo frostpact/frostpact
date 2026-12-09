@@ -158,8 +158,16 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
   const lastHealth = () => health?.current() ?? null;
   healthMetrics(metrics, { health: lastHealth, ping: () => client.ws.ping });
   // On whatever the modules, from before the login: /healthz answers 503 until the first health check after the ready.
-  const monitor = createMonitorServer({ logger, metrics, health: lastHealth });
-  logger.info({ port: await monitor.start(config.monitorPort) }, 'monitor listening');
+  const monitor =
+    config.monitorPort === null ? null : createMonitorServer({ logger, metrics, health: lastHealth });
+  if (monitor === null || config.monitorPort === null) {
+    logger.warn(
+      { port: 8083 },
+      'monitor listener off: MONITOR_PORT is not set and 8083 is used by another listener; set MONITOR_PORT to serve /healthz and /metrics',
+    );
+  } else {
+    logger.info({ port: await monitor.start(config.monitorPort) }, 'monitor listening');
+  }
 
   const readyPromise = new Promise<void>((resolve, reject) => {
     client.once(Events.ClientReady, (c) => {
@@ -218,7 +226,7 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
   return async () => {
     ready = false;
     void health?.stop();
-    await monitor.stop();
+    await monitor?.stop();
     await web.stop();
     await http.stop();
     await scheduler.stop(20_000);

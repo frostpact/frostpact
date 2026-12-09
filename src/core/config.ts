@@ -139,7 +139,7 @@ const schema = z
       z.string().refine(isPanelOrigin, PORTAL_ORIGIN_RULE).optional(),
     ),
     PORTAL_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8082)),
-    MONITOR_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8083)),
+    MONITOR_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).optional()),
     PORTAL_MEDIA_DIR: z.preprocess(
       emptyAsUnset,
       z
@@ -276,12 +276,9 @@ const schema = z
         });
       }
     }
-    // The monitor listener is always on: its port must differ from those of the listeners that run.
-    if (
-      e.MONITOR_PORT === e.HTTP_PORT ||
-      (e.ENABLED_MODULES.includes('admin') && e.MONITOR_PORT === e.ADMIN_PORT) ||
-      (e.ENABLED_MODULES.includes('portal') && e.MONITOR_PORT === e.PORTAL_PORT)
-    ) {
+    // An explicit MONITOR_PORT must differ from the ports of the listeners that run. Left unset, the default
+    // (see monitorPortOf) never fails the start: the listener stays off when the default is taken.
+    if (e.MONITOR_PORT !== undefined && takenByListener(e, e.MONITOR_PORT)) {
       ctx.addIssue({
         code: 'custom',
         path: ['MONITOR_PORT'],
@@ -289,6 +286,30 @@ const schema = z
       });
     }
   });
+
+const DEFAULT_MONITOR_PORT = 8083;
+
+interface PortsInput {
+  ENABLED_MODULES: readonly string[];
+  HTTP_PORT: number;
+  ADMIN_PORT: number;
+  PORTAL_PORT: number;
+}
+
+/** True when a listener that runs (the webhooks one; the panel and the portal with their modules) uses the port. */
+function takenByListener(e: PortsInput, port: number): boolean {
+  return (
+    port === e.HTTP_PORT ||
+    (e.ENABLED_MODULES.includes('admin') && port === e.ADMIN_PORT) ||
+    (e.ENABLED_MODULES.includes('portal') && port === e.PORTAL_PORT)
+  );
+}
+
+/** The set port, else 8083; null (listener off) when it is unset and 8083 is used by another listener. */
+function monitorPortOf(e: PortsInput & { MONITOR_PORT?: number | undefined }): number | null {
+  if (e.MONITOR_PORT !== undefined) return e.MONITOR_PORT;
+  return takenByListener(e, DEFAULT_MONITOR_PORT) ? null : DEFAULT_MONITOR_PORT;
+}
 
 export type LogLevel = 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
 
@@ -349,7 +370,8 @@ export interface Config {
   /** Port of the portal's listener inside the compose network (the hostname of the portal in the tunnel). */
   portalPort: number;
   /** Port of the internal listener of /healthz and /metrics: for the compose network only, never published. */
-  monitorPort: number;
+  /** Port of the monitor listener (/healthz, /metrics); null when it is off (the default port is taken). */
+  monitorPort: number | null;
   /** False: only the Admins use the portal, everyone else sees "The portal isn't open yet.". */
   portalOpen: boolean;
   /** Where the chat of the portal keeps uploads/ and cache/. */
@@ -401,7 +423,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     adminPort: e.ADMIN_PORT,
     portalPublicUrl: e.PORTAL_PUBLIC_URL,
     portalPort: e.PORTAL_PORT,
-    monitorPort: e.MONITOR_PORT,
+    monitorPort: monitorPortOf(e),
     portalOpen: e.PORTAL_OPEN,
     portalMediaDir: e.PORTAL_MEDIA_DIR,
     portalMediaCacheMb: e.PORTAL_MEDIA_CACHE_MB,

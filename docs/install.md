@@ -139,7 +139,7 @@ All of them come from `src/core/config.ts`. "Required with" names the module tha
 | `ADMIN_PORT` | no | `8081` | The port of the panel; different from `HTTP_PORT`. |
 | `PORTAL_PUBLIC_URL` | with `portal` | | The origin of the portal, for example `https://portal.example.org`; also the base of the personal links. |
 | `PORTAL_PORT` | no | `8082` | The port of the portal; different from `HTTP_PORT` and `ADMIN_PORT`. |
-| `MONITOR_PORT` | no | `8083` | The port of the health check (`GET /healthz`) and of the metrics (`GET /metrics`); different from `HTTP_PORT`, `ADMIN_PORT` and `PORTAL_PORT`. For the compose network only: the compose file does not publish it, and no tunnel or proxy may route it. |
+| `MONITOR_PORT` | no | `8083` | The port of the health check (`GET /healthz`) and of the metrics (`GET /metrics`). When set, it must differ from `HTTP_PORT`, `ADMIN_PORT` and `PORTAL_PORT` (of the panel and the portal only when their modules are on), or the bot refuses to start. When unset (or empty) and `8083` is used by one of those listeners, the monitor listener stays off, with a warning in the log, and the bot starts: set `MONITOR_PORT` to a free port to serve them. For the compose network only: the compose file does not publish it, and no tunnel or proxy may route it. |
 | `PORTAL_OPEN` | no | `false` | `false`: only the Admins use the portal, everyone else reads "The portal isn't open yet.". `true`: open to the members. |
 | `PORTAL_MEDIA_DIR` | no | `/var/cache/frostpact-media` | An absolute folder, writable by the bot, where the chat keeps `uploads/` and `cache/`. With Docker keep the default: the compose mounts the volume `media` there. |
 | `PORTAL_MEDIA_CACHE_MB` | no | `2048` | The cap of the cache of Discord media, 64 to 100000 MB; the least used files go first. |
@@ -363,7 +363,7 @@ the other ports reachable only by your proxy.
 
 | What you see | What to do |
 | --- | --- |
-| `Invalid configuration: NAME: rule` in the log | Fix that variable in `.env.production`, then `up -d bot`. |
+| `Invalid configuration: NAME: rule` in the log | Fix that variable in `.env.production`, then `up -d bot`. For `MONITOR_PORT: must differ from ...`, choose a port no other listener uses (or remove the variable if `8083` is free). |
 | The login to Discord fails with a "disallowed intents" error | Turn on the intents of section 2. |
 | `PORTAL_MEDIA_DIR ... is not writable by the bot` | The volume or folder must belong to uid 1000. |
 | `/setup preview` says a role is above the role of the bot | Move the role of the bot higher in Server Settings → Roles. |
