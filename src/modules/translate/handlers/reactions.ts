@@ -23,8 +23,7 @@ export interface ReactionDeps {
 /**
  * A reaction added anywhere the bot sees (channels, threads, forum posts): only the flags of translate.yaml count.
  * The message is read from the API only for a flag (Message Content intent of the app, as for ticket transcripts),
- * and always: without the GuildMessages intent no edit reaches the bot, so a copy in the cache of discord.js
- * (after an earlier flag or the message menu) keeps the text it had then. `fetch()` forces the request.
+ * and always: the reaction comes with a partial message, and the bot keeps no message, so `fetch()` reads its text.
  */
 export async function onReaction(
   reaction: MessageReaction | PartialMessageReaction,

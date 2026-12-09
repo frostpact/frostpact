@@ -12,7 +12,12 @@ export const MESSAGE_CACHE_SIZE = 0;
 /** How often the users who are not members of the server leave the cache, in seconds. */
 export const USER_SWEEP_INTERVAL_S = 3600;
 
-/** A user the sweep drops: neither the bot nor a member of a server of the client. */
+/**
+ * A user the sweep drops: neither the bot nor a member of a server of the client. The members must stay in
+ * client.users: a reaction removal carries no member, and discord.js looks for its user only in that cache (without
+ * Partials.User it drops the event). So the removal of a reaction by someone who left the server more than an hour
+ * ago does not reach the bot.
+ */
 export function isSweepableUser(user: User): boolean {
   return (
     user.id !== user.client.user?.id &&

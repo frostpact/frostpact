@@ -69,9 +69,10 @@ How Frostpact works inside: one process, one PostgreSQL database, one Discord se
 
 `GET /metrics` (`src/core/metrics.ts`, @prometheus-io/client) answers in the Prometheus text format: the process (memory, CPU,
 event loop, garbage collection), the build, the parts of the last health check, the latency and the rate limits of
-Discord, the lines of the log at `warn`, `error` and `fatal`, and what the core and the modules add through
-`ctx.metrics`. A value read from the database is kept for a minute and given up after 5 seconds; a read that fails
-leaves only its own metric out of the answer. The list is in [install.md](install.md#health-check-and-metrics).
+Discord, the lines of the log at `warn`, `error` and `fatal`, the entries of the caches of discord.js
+(`src/core/discordCache.ts`), and what the core and the modules add through `ctx.metrics`. A value read from the
+database is kept for a minute and given up after 5 seconds; a read that fails leaves only its own metric out of the
+answer. The list is in [install.md](install.md#health-check-and-metrics).
 
 On `SIGTERM` (or `SIGINT`) the health checks stop and the monitor listener closes, then the listeners of the panel and
 of the portal (their live streams end first), then the webhook listener. The scheduler takes no new job and waits up to 20 seconds for the round under
