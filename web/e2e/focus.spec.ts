@@ -14,6 +14,11 @@ for (const edge of ['bottom', 'top'] as const) {
     await page.setViewportSize({ width: page.viewportSize()!.width, height: 560 });
     await signIn(page, 'root', '/admin/members');
     await expect(page.getByRole('main').getByRole('heading', { name: 'Members' })).toBeVisible();
+    // The title comes before the list: until a member of the seed is there, the list can still put its controls among
+    // the ones the check picks.
+    await expect(
+      page.getByRole('main').getByRole('button', { name: 'Sasha' }).filter({ visible: true }).first(),
+    ).toBeVisible();
     await expectFocusClearOf(page, edge, BOTTOM_BAR);
     expect(consoleErrors).toEqual([]);
   });

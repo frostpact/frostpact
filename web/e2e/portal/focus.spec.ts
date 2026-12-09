@@ -16,6 +16,8 @@ for (const edge of ['bottom', 'top'] as const) {
       .getByRole('link', { name: 'Profile' })
       .click();
     await expect(page.getByRole('heading', { name: 'Profile', level: 1 })).toBeVisible();
+    // The title comes before the profile: until its game accounts are there, the page is too short to scroll.
+    await expect(page.getByRole('heading', { name: 'Game accounts', level: 2 })).toBeVisible();
     await expectFocusClearOf(page, edge, BOTTOM_BAR);
     expect(consoleErrors).toEqual([]);
   });
