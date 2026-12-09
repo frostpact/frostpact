@@ -18,6 +18,7 @@ import type { UserDataRegistry } from '../../core/userData.ts';
 import { WebSessionStore } from '../../core/web/sessions.ts';
 import type { AllianceRepo } from '../structure/allianceRepo.ts';
 import type { SetupService } from '../structure/setupService.ts';
+import { quotaSeen, watchQuota } from './quota.ts';
 import { MemberRepo } from './memberRepo.ts';
 import type { MemberRow } from './types.ts';
 import { RoleSync } from './roleSync.ts';
@@ -76,10 +77,14 @@ export function createMembersDeps(ctx: ModuleContext): MembersDeps {
     portal: ctx.config.enabledModules.includes('portal') ? { open: ctx.config.portalOpen } : null,
     portalSessions: portalSessionsOf(new WebSessionStore(ctx.db)),
     scheduler: ctx.scheduler,
-    provider: new WhiteoutStatsProvider({
-      apiKey,
-      userAgent: userAgent(ctx.config.gitSha, 'alliance member lookup'),
-    }),
+    // Every lookup of the process notes the quota it saw, for /metrics.
+    provider: watchQuota(
+      new WhiteoutStatsProvider({
+        apiKey,
+        userAgent: userAgent(ctx.config.gitSha, 'alliance member lookup'),
+      }),
+      quotaSeen(ctx),
+    ),
     logger: ctx.logger,
     guildId: ctx.config.guildId,
     maxFarmAccounts: ctx.config.maxFarmAccounts,
