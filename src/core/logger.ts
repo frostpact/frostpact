@@ -143,16 +143,26 @@ function messageWithoutParams(this: Logger, args: Parameters<LogFn>, method: Log
  * Writes to stdout unless a destination is given (tests read what is logged). The errors of discord.js carry
  * the body of the failed request (`requestBody`), which can name a user (the author in the answer of
  * /suggestion author): the logger removes it. A failed query is logged without its parameters (above).
- * Errors are serialized the same way under the keys "err" and "error".
+ * Errors are serialized the same way under the keys "err" and "error". `onLine` hears the level of every line that is
+ * written (the metrics count the warnings and the errors); a level that `level` turns off writes and tells nothing.
  */
-export function createLogger(level: string, destination?: DestinationStream): Logger {
+export function createLogger(
+  level: string,
+  destination?: DestinationStream,
+  onLine?: (level: number) => void,
+): Logger {
   return pino(
     {
       level,
       base: { service: 'frostpact' },
       redact: { paths: ['err.requestBody', '*.requestBody'], remove: true },
       serializers: { err: serializeErr, error: serializeErr },
-      hooks: { logMethod: messageWithoutParams },
+      hooks: {
+        logMethod(args, method, lineLevel) {
+          onLine?.(lineLevel);
+          messageWithoutParams.call(this, args, method);
+        },
+      },
     },
     destination,
   );

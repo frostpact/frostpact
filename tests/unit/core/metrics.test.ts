@@ -4,7 +4,13 @@ import { RESTEvents, type REST } from 'discord.js';
 import { Gauge, Registry } from '@prometheus-io/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../../../src/core/logger.ts';
-import { cachedGauge, countRateLimits, createMetrics, packageVersion } from '../../../src/core/metrics.ts';
+import {
+  cachedGauge,
+  countRateLimits,
+  createMetrics,
+  logCounter,
+  packageVersion,
+} from '../../../src/core/metrics.ts';
 
 function fakeLogger() {
   return { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() };
@@ -142,6 +148,24 @@ describe('countRateLimits', () => {
     expect(await samples(registry, 'frostpact_discord_rate_limited_total')).toEqual([
       'frostpact_discord_rate_limited_total{global="false"} 2',
       'frostpact_discord_rate_limited_total{global="true"} 1',
+    ]);
+  });
+});
+
+describe('logCounter', () => {
+  it('counts the lines at warn, error and fatal, from 0', async () => {
+    const registry = new Registry();
+    const count = logCounter(registry);
+    expect(await samples(registry, 'frostpact_log_messages_total')).toEqual([
+      'frostpact_log_messages_total{level="warn"} 0',
+      'frostpact_log_messages_total{level="error"} 0',
+      'frostpact_log_messages_total{level="fatal"} 0',
+    ]);
+    for (const level of [20, 30, 40, 50, 50, 60]) count(level);
+    expect(await samples(registry, 'frostpact_log_messages_total')).toEqual([
+      'frostpact_log_messages_total{level="warn"} 1',
+      'frostpact_log_messages_total{level="error"} 2',
+      'frostpact_log_messages_total{level="fatal"} 1',
     ]);
   });
 });

@@ -223,6 +223,22 @@ describe('createLogger', () => {
     });
     expect(withoutTime(lines[1]!).msg).toBe('boom');
   });
+
+  it('tells the level of every line it writes to a listener, and still logs a failed query without its values', () => {
+    const lines: string[] = [];
+    const levels: number[] = [];
+    const logger = createLogger('info', { write: (line: string) => lines.push(line) }, (level) =>
+      levels.push(level),
+    );
+    logger.debug('not written');
+    logger.info('ready');
+    logger.warn('careful');
+    logger.error({ err: queryError() });
+    logger.child({ module: 'test' }).fatal('down');
+    expect(levels).toEqual([30, 40, 50, 60]);
+    expect((JSON.parse(lines[2]!) as { msg: string }).msg).toBe(`Failed query: ${SQL}`);
+    expect(lines.join('\n')).not.toContain(SECRET);
+  });
 });
 
 describe('errorMessage', () => {
