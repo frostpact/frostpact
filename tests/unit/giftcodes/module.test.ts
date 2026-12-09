@@ -1,3 +1,4 @@
+import { Registry } from '@prometheus-io/client';
 import type { Logger } from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 import { CenturyGamesRedeemer } from '../../../src/adapters/centurygames.ts';
@@ -53,6 +54,7 @@ function context(
     accountEvents,
     gateway: notReady,
     guild: notReady,
+    metrics: new Registry(),
   } as unknown as ModuleContext;
   return { ctx, logger, panels, scheduler, userData, profileSections, accountEvents };
 }
@@ -62,6 +64,7 @@ describe('giftcodes module', () => {
     const { ctx, logger, panels, scheduler, userData, profileSections, accountEvents } = context();
     const giftcodes = createGiftcodesModule();
     giftcodes.register(ctx);
+    expect(ctx.metrics.getSingleMetric('frostpact_giftcode_source_failures')).toBeDefined();
     expect(logger.info).not.toHaveBeenCalledWith(expect.stringContaining('GIFTCODE_SIGN_KEY'));
     expect(giftcodes.commands.map((c) => c.name)).toEqual(['giftcode']);
     const panel = await panels.render('giftcodes', { allianceId: null });
