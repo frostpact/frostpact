@@ -22,6 +22,8 @@ export interface HttpRequest {
 export interface HttpResponse {
   status: number;
   body?: string;
+  /** Plain text when absent. */
+  contentType?: string;
 }
 
 export type HttpHandler = (req: HttpRequest) => Promise<HttpResponse>;
@@ -86,7 +88,7 @@ export class HttpServer {
     try {
       const out = await this.answer(req, path);
       status = out.status;
-      send(res, out.status, out.body);
+      send(res, out.status, out.body, out.contentType);
     } catch (err) {
       this.logger.error({ err, path }, 'http route failed');
       send(res, 500);
@@ -126,10 +128,15 @@ function readBody(req: IncomingMessage, max: number): Promise<Buffer | null> {
   });
 }
 
-function send(res: ServerResponse, status: number, body = ''): void {
+function send(
+  res: ServerResponse,
+  status: number,
+  body = '',
+  contentType = 'text/plain; charset=utf-8',
+): void {
   if (res.headersSent) return;
   res.writeHead(status, {
-    'content-type': 'text/plain; charset=utf-8',
+    'content-type': contentType,
     'content-length': Buffer.byteLength(body),
   });
   res.end(body);

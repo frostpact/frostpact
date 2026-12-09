@@ -139,6 +139,7 @@ const schema = z
       z.string().refine(isPanelOrigin, PORTAL_ORIGIN_RULE).optional(),
     ),
     PORTAL_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8082)),
+    MONITOR_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8083)),
     PORTAL_MEDIA_DIR: z.preprocess(
       emptyAsUnset,
       z
@@ -275,6 +276,18 @@ const schema = z
         });
       }
     }
+    // The monitor listener is always on: its port must differ from those of the listeners that run.
+    if (
+      e.MONITOR_PORT === e.HTTP_PORT ||
+      (e.ENABLED_MODULES.includes('admin') && e.MONITOR_PORT === e.ADMIN_PORT) ||
+      (e.ENABLED_MODULES.includes('portal') && e.MONITOR_PORT === e.PORTAL_PORT)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MONITOR_PORT'],
+        message: 'must differ from HTTP_PORT, ADMIN_PORT and PORTAL_PORT',
+      });
+    }
   });
 
 export type LogLevel = 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
@@ -335,6 +348,8 @@ export interface Config {
   portalPublicUrl: string | undefined;
   /** Port of the portal's listener inside the compose network (the hostname of the portal in the tunnel). */
   portalPort: number;
+  /** Port of the internal listener of /healthz and /metrics: for the compose network only, never published. */
+  monitorPort: number;
   /** False: only the Admins use the portal, everyone else sees "The portal isn't open yet.". */
   portalOpen: boolean;
   /** Where the chat of the portal keeps uploads/ and cache/. */
@@ -386,6 +401,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     adminPort: e.ADMIN_PORT,
     portalPublicUrl: e.PORTAL_PUBLIC_URL,
     portalPort: e.PORTAL_PORT,
+    monitorPort: e.MONITOR_PORT,
     portalOpen: e.PORTAL_OPEN,
     portalMediaDir: e.PORTAL_MEDIA_DIR,
     portalMediaCacheMb: e.PORTAL_MEDIA_CACHE_MB,

@@ -47,6 +47,7 @@ describe('loadConfig', () => {
       adminPort: 8081,
       portalPublicUrl: undefined,
       portalPort: 8082,
+      monitorPort: 8083,
       portalOpen: false,
       portalMediaDir: '/var/cache/frostpact-media',
       portalMediaCacheMb: 2048,
@@ -135,6 +136,28 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...base, HTTP_PORT: '9090' }).httpPort).toBe(9090);
     expect(() => loadConfig({ ...base, HTTP_PORT: '0' })).toThrow(/HTTP_PORT/);
     expect(() => loadConfig({ ...base, HTTP_PORT: '70000' })).toThrow(/HTTP_PORT/);
+  });
+
+  it('reads MONITOR_PORT and refuses the port of a listener that runs', () => {
+    expect(loadConfig({ ...base, MONITOR_PORT: '9093' }).monitorPort).toBe(9093);
+    expect(() => loadConfig({ ...base, MONITOR_PORT: '0' })).toThrow(/MONITOR_PORT/);
+    expect(() => loadConfig({ ...base, MONITOR_PORT: '8080' })).toThrow(
+      /MONITOR_PORT: must differ from HTTP_PORT, ADMIN_PORT and PORTAL_PORT/,
+    );
+    // The panel and the portal listen only with their modules: their ports count only then.
+    expect(loadConfig({ ...base, MONITOR_PORT: '8081' }).monitorPort).toBe(8081);
+    const portal = {
+      ...base,
+      ENABLED_MODULES: 'structure,members,admin,portal',
+      DISCORD_CLIENT_SECRET: 'client-secret',
+      ADMIN_PUBLIC_URL: 'https://admin.example.org',
+      PORTAL_PUBLIC_URL: 'https://portal.example.org',
+    };
+    for (const port of ['8081', '8082']) {
+      expect(() => loadConfig({ ...portal, MONITOR_PORT: port })).toThrow(
+        /MONITOR_PORT: must differ from HTTP_PORT, ADMIN_PORT and PORTAL_PORT/,
+      );
+    }
   });
 
   it('splits and trims ENABLED_MODULES', () => {
