@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { RESTEvents, type REST } from 'discord.js';
 import { collectDefaultMetrics, Counter, Gauge, Registry } from '@prometheus-io/client';
+import type { HealthState } from './health.ts';
 import type { Logger } from './logger.ts';
 
 /** Every metric of the bot starts with this. */
@@ -137,4 +138,45 @@ export function logCounter(registry: Registry): (level: number) => void {
     const name = COUNTED_LEVELS[level];
     if (name !== undefined) counter.inc({ level: name });
   };
+}
+
+/**
+ * The parts of the last health check, 0 before the first one, and the latency of the gateway (no value before discord.js
+ * has one: -1 before the first heartbeat, NaN without a shard).
+ */
+export function healthMetrics(
+  registry: Registry,
+  read: { health: () => HealthState | null; ping: () => number },
+): void {
+  const part = (name: string, help: string, pick: (state: HealthState) => boolean) =>
+    new Gauge({
+      name,
+      help,
+      registers: [registry],
+      collect() {
+        const state = read.health();
+        this.set(state !== null && pick(state) ? 1 : 0);
+      },
+    });
+  part(
+    'frostpact_ready',
+    'Whether the start was over at the last health check (0 before the first one).',
+    (s) => s.ready,
+  );
+  part(
+    'frostpact_discord_connected',
+    'Whether Discord was connected at the last health check.',
+    (s) => s.discord,
+  );
+  part('frostpact_database_up', 'Whether the database answered the last health check.', (s) => s.database);
+  new Gauge({
+    name: 'frostpact_discord_ping_seconds',
+    help: 'The latency of the gateway connection to Discord.',
+    registers: [registry],
+    collect() {
+      const ms = read.ping();
+      clear(this);
+      if (Number.isFinite(ms) && ms >= 0) this.set(ms / 1000);
+    },
+  });
 }

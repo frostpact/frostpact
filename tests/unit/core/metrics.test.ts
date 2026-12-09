@@ -3,11 +3,13 @@ import { readFileSync } from 'node:fs';
 import { RESTEvents, type REST } from 'discord.js';
 import { Gauge, Registry } from '@prometheus-io/client';
 import { describe, expect, it, vi } from 'vitest';
+import type { HealthState } from '../../../src/core/health.ts';
 import type { Logger } from '../../../src/core/logger.ts';
 import {
   cachedGauge,
   countRateLimits,
   createMetrics,
+  healthMetrics,
   logCounter,
   packageVersion,
 } from '../../../src/core/metrics.ts';
@@ -166,6 +168,30 @@ describe('logCounter', () => {
       'frostpact_log_messages_total{level="warn"} 1',
       'frostpact_log_messages_total{level="error"} 2',
       'frostpact_log_messages_total{level="fatal"} 1',
+    ]);
+  });
+});
+
+describe('healthMetrics', () => {
+  it('shows each part of the last health check, 0 before the first one, and the ping of Discord in seconds', async () => {
+    const registry = new Registry();
+    let state: HealthState | null = null;
+    let ping = -1;
+    healthMetrics(registry, { health: () => state, ping: () => ping });
+    const lines = async () =>
+      (await registry.metrics()).split('\n').filter((line) => line.startsWith('frostpact_'));
+    expect(await lines()).toEqual([
+      'frostpact_ready 0',
+      'frostpact_discord_connected 0',
+      'frostpact_database_up 0',
+    ]);
+    state = { ok: false, ready: true, discord: false, database: true };
+    ping = 42;
+    expect(await lines()).toEqual([
+      'frostpact_ready 1',
+      'frostpact_discord_connected 0',
+      'frostpact_database_up 1',
+      'frostpact_discord_ping_seconds 0.042',
     ]);
   });
 });
