@@ -1,0 +1,117 @@
+import { readFileSync } from 'node:fs';
+import { RESTEvents, type REST } from 'discord.js';
+import { collectDefaultMetrics, Counter, Gauge, Registry } from 'prom-client';
+import type { Logger } from './logger.ts';
+
+/** Every metric of the bot starts with this. */
+export const METRIC_PREFIX = 'frostpact_';
+/** A value read from the database is read again after this long: a scrape stays cheap whatever its interval. */
+export const METRIC_CACHE_MS = 60_000;
+/** A read slower than this is left out of the scrape: a scraper gives up after about 10 seconds. */
+export const METRIC_READ_TIMEOUT_MS = 5_000;
+
+/** The version in package.json, which the image keeps next to src/. */
+export function packageVersion(): string {
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
+    version?: unknown;
+  };
+  return typeof pkg.version === 'string' ? pkg.version : 'unknown';
+}
+
+/**
+ * The registry of GET /metrics, with the metrics of the process (memory, CPU, event loop, garbage collection) and the
+ * build. The core and the modules add their own: no value or label may hold personal data or the name of the server.
+ */
+export function createMetrics(build: { version: string; gitSha: string }): Registry {
+  const registry = new Registry();
+  collectDefaultMetrics({ register: registry, prefix: METRIC_PREFIX });
+  new Gauge({
+    name: 'frostpact_build_info',
+    help: 'Always 1: the version and the commit of the running bot.',
+    labelNames: ['version', 'git_sha'],
+    registers: [registry],
+  }).set({ version: build.version, git_sha: build.gitSha }, 1);
+  return registry;
+}
+
+/** One sample of a gauge read from a slow source. */
+export interface Sample<L extends string> {
+  labels: Partial<Record<L, string>>;
+  value: number;
+}
+
+export interface CachedGaugeOptions<L extends string> {
+  registry: Registry;
+  name: string;
+  help: string;
+  labelNames?: readonly L[];
+  /** The samples, from the database or another slow source. */
+  read: () => Promise<Sample<L>[]>;
+  logger: Logger;
+  cacheMs?: number;
+  timeoutMs?: number;
+  /** Milliseconds; the tests move it. */
+  now?: () => number;
+}
+
+/** Drops every sample of a gauge: a scrape then shows only its HELP and TYPE lines. */
+function clear<L extends string>(gauge: Gauge<L>): void {
+  gauge.reset();
+  // reset() puts a gauge without labels back at 0, a value nobody measured.
+  gauge.remove({});
+}
+
+/**
+ * A gauge whose samples come from a slow source: read at most once every `cacheMs` (a read in flight is shared by the
+ * scrapes) and given up after `timeoutMs`. prom-client fails the whole scrape when one collector throws: here a read
+ * that fails or does not answer in time is logged and leaves this gauge without samples until the next read, and the
+ * rest of the scrape goes on. A failure is kept as long as a value, so it is logged at most once per `cacheMs`.
+ */
+export function cachedGauge<L extends string = never>(opts: CachedGaugeOptions<L>): Gauge<L> {
+  const cacheMs = opts.cacheMs ?? METRIC_CACHE_MS;
+  const timeoutMs = opts.timeoutMs ?? METRIC_READ_TIMEOUT_MS;
+  const now = opts.now ?? Date.now;
+  let last: { at: number; samples: Promise<Sample<L>[] | null> } | null = null;
+  const read = async (): Promise<Sample<L>[] | null> => {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`no answer within ${timeoutMs} ms`)), timeoutMs);
+    });
+    try {
+      return await Promise.race([opts.read(), late]);
+    } catch (err) {
+      opts.logger.warn({ err, metric: opts.name }, 'metric not collected');
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  return new Gauge<L>({
+    name: opts.name,
+    help: opts.help,
+    labelNames: opts.labelNames ?? [],
+    registers: [opts.registry],
+    async collect() {
+      const at = now();
+      if (last === null || at - last.at >= cacheMs) last = { at, samples: read() };
+      const samples = await last.samples;
+      clear(this);
+      for (const sample of samples ?? []) this.set(sample.labels, sample.value);
+    },
+  });
+}
+
+/**
+ * The requests to Discord that waited for a rate limit: discord.js emits `rateLimited` when a request waits for a limit
+ * it knows. The global limit, which holds every request, is counted apart.
+ */
+export function countRateLimits(registry: Registry, rest: REST): void {
+  const counter = new Counter({
+    name: 'frostpact_discord_rate_limited_total',
+    help: 'Requests to Discord that waited for a rate limit; global="true" for the global limit.',
+    labelNames: ['global'],
+    registers: [registry],
+  });
+  for (const global of ['false', 'true']) counter.inc({ global }, 0);
+  rest.on(RESTEvents.RateLimited, (info) => counter.inc({ global: String(info.global) }));
+}
