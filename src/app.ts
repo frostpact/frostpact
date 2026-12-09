@@ -8,6 +8,7 @@ import { AuditLog } from './core/audit.ts';
 import { BOT_GUILD_PERMISSIONS } from './core/botPermissions.ts';
 import type { Config } from './core/config.ts';
 import { createDb, migrateDatabase, pingDb } from './core/db/client.ts';
+import { leaveForeignGuilds, watchForeignGuilds } from './core/foreignGuilds.ts';
 import { DiscordGuildGateway } from './core/gateway/discord.ts';
 import type { GuildGateway } from './core/gateway/types.ts';
 import { startHealthMonitor, type HealthMonitor } from './core/health.ts';
@@ -147,6 +148,9 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
   const client = new Client(clientOptions(modules));
   client.on(Events.InteractionCreate, (interaction) => void router.dispatch(interaction));
   client.on(Events.Error, (err) => logger.error({ err }, 'discord client error'));
+  // An installation serves one server: any other the bot is added to is left (the start sweeps the earlier ones).
+  const foreign = { guildId: config.guildId, logger, notify: (text: string) => audit.notify(text) };
+  watchForeignGuilds(client, foreign);
   for (const m of modules) await m.listen?.(client, ctx);
 
   countRateLimits(metrics, client.rest);
@@ -162,6 +166,8 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
       void (async () => {
         guild = await c.guilds.fetch(config.guildId);
         gateway = new DiscordGuildGateway(guild, config.brandName);
+        // The servers the bot was added to while it was off, left in the background: the start goes on.
+        void leaveForeignGuilds([...c.guilds.cache.values()], foreign);
         for (const m of modules) await m.onReady?.(ctx);
         const missing = (await guild.members.fetchMe()).permissions.missing([...BOT_GUILD_PERMISSIONS]);
         if (missing.length > 0) {

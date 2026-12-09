@@ -49,7 +49,9 @@ How Frostpact works inside: one process, one PostgreSQL database, one Discord se
    login). The monitor listener opens on `MONITOR_PORT` (`GET /healthz` answers `503` until the first health check,
    `GET /metrics` already answers), then the client logs in with the intents the modules need: Guilds and GuildMembers
    always, the message and reaction intents for `bridge` and `translate` (`src/core/intents.ts`).
-5. When Discord is ready, the bot fetches the server (`GUILD_ID`), runs the `onReady` of the modules, checks its own
+5. When Discord is ready, the bot fetches the server (`GUILD_ID`) and, in the background, leaves every other server it
+   was added to while it was off (a warning in the log and a line in `#bot-log` for each; a server it is added to
+   later is left at once, `src/core/foreignGuilds.ts`). It runs the `onReady` of the modules, checks its own
    permissions against `src/core/botPermissions.ts` (one warning in the log and in `#bot-log` that lists the missing
    ones), registers the commands on the server, refreshes the button panels (a failure is reported and the start goes
    on), and starts the scheduler. The log says `bot ready`.
@@ -333,8 +335,8 @@ The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat o
 
 ## Limits
 
-- One Discord server per installation (`GUILD_ID`): the commands are registered there, and the listeners of members,
-  messages and reactions skip the events of other servers.
+- One Discord server per installation (`GUILD_ID`): the commands are registered there, the listeners of members,
+  messages and reactions skip the events of other servers, and the bot leaves any other server it is added to.
 - The portal speaks English, German, French, Spanish, Brazilian Portuguese, Italian, Russian, Turkish and Simplified Chinese; the panel and the texts on Discord are in English.
 - Sizes: images from the portal 8 MB, Discord media 25 MB, a chat message 2000 characters (a reply 1700), JSON bodies
   16 KB (portal; 64 KB for a new forum post and for the notes of the writing help) and 64 KB (panel), Ko-fi bodies
