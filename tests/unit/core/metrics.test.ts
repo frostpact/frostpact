@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { RESTEvents, type REST } from 'discord.js';
-import { Gauge, Registry } from 'prom-client';
+import { Gauge, Registry } from '@prometheus-io/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { Logger } from '../../../src/core/logger.ts';
 import { cachedGauge, countRateLimits, createMetrics, packageVersion } from '../../../src/core/metrics.ts';

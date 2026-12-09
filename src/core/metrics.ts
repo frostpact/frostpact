@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { RESTEvents, type REST } from 'discord.js';
-import { collectDefaultMetrics, Counter, Gauge, Registry } from 'prom-client';
+import { collectDefaultMetrics, Counter, Gauge, Registry } from '@prometheus-io/client';
 import type { Logger } from './logger.ts';
 
 /** Every metric of the bot starts with this. */
@@ -58,12 +58,12 @@ export interface CachedGaugeOptions<L extends string> {
 function clear<L extends string>(gauge: Gauge<L>): void {
   gauge.reset();
   // reset() puts a gauge without labels back at 0, a value nobody measured.
-  gauge.remove({});
+  (gauge as unknown as Gauge<string>).remove({});
 }
 
 /**
  * A gauge whose samples come from a slow source: read at most once every `cacheMs` (a read in flight is shared by the
- * scrapes) and given up after `timeoutMs`. prom-client fails the whole scrape when one collector throws: here a read
+ * scrapes) and given up after `timeoutMs`. The client fails the whole scrape when one collector throws: here a read
  * that fails or does not answer in time is logged and leaves this gauge without samples until the next read, and the
  * rest of the scrape goes on. A failure is kept as long as a value, so it is logged at most once per `cacheMs`.
  */
@@ -96,7 +96,9 @@ export function cachedGauge<L extends string = never>(opts: CachedGaugeOptions<L
       if (last === null || at - last.at >= cacheMs) last = { at, samples: read() };
       const samples = await last.samples;
       clear(this);
-      for (const sample of samples ?? []) this.set(sample.labels, sample.value);
+      // The client types its labels with a conditional type that TypeScript cannot resolve for a generic L.
+      const loose = this as unknown as Gauge<string>;
+      for (const sample of samples ?? []) loose.set(sample.labels as Record<string, string>, sample.value);
     },
   });
 }
