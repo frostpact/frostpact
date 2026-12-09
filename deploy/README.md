@@ -89,4 +89,4 @@ The media volume holds a cache of Discord files and images on their way to Disco
 
 ## A second installation on the same host
 
-Use another folder, another `name:` at the top of the compose file, another watchtower scope (the two `com.centurylinklabs.watchtower.scope` labels and `WATCHTOWER_SCOPE`) and other ports (`HTTP_PORT`, `ADMIN_PORT`, `PORTAL_PORT`).
+Use another folder, another `name:` at the top of the compose file, another watchtower scope (the two `com.centurylinklabs.watchtower.scope` labels and `WATCHTOWER_SCOPE`) and other ports (`HTTP_PORT`, `ADMIN_PORT`, `PORTAL_PORT`). Give each installation its own Discord application (the bot leaves every server other than `GUILD_ID`).
