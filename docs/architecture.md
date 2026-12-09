@@ -14,10 +14,11 @@ How Frostpact works inside: one process, one PostgreSQL database, one Discord se
   │   core: configuration, scheduler, identities, sessions,    │
   │         audit, live bus, web security                      │
   │   modules: structure, members, events, tickets, …          │
-  │   listeners (Hono):                                        │
+  │   listeners:                                               │
   │     HTTP_PORT     webhooks (Ko-fi)                         │
   │     ADMIN_PORT    staff panel and its API                  │
   │     PORTAL_PORT   portal and its API                       │
+  │     MONITOR_PORT  /healthz and /metrics, never published   │
   └──────────────────────────────┬─────────────────────────────┘
                                  │ pg, drizzle-orm
                            PostgreSQL 18
@@ -45,19 +46,29 @@ How Frostpact works inside: one process, one PostgreSQL database, one Discord se
    `ENABLED_MODULES` registers its handlers, jobs, panels, data erasers and web listeners. A module that misses another
    module or its key stops the start here (for example `The portal module needs the admin module`).
 4. The modules subscribe to the events of the Discord client (the chat loads its linked channels here, before the
-   login), then the client logs in with the intents the modules need: Guilds and GuildMembers always, the message and
-   reaction intents for `bridge` and `translate` (`src/core/intents.ts`).
+   login). The monitor listener opens on `MONITOR_PORT` (`GET /healthz` answers `503` until the first health check,
+   `GET /metrics` already answers), then the client logs in with the intents the modules need: Guilds and GuildMembers
+   always, the message and reaction intents for `bridge` and `translate` (`src/core/intents.ts`).
 5. When Discord is ready, the bot fetches the server (`GUILD_ID`), runs the `onReady` of the modules, checks its own
    permissions against `src/core/botPermissions.ts` (one warning in the log and in `#bot-log` that lists the missing
    ones), registers the commands on the server, refreshes the button panels (a failure is reported and the start goes
    on), and starts the scheduler. The log says `bot ready`.
 6. Then the listeners of the panel and of the portal open: they need the server for every request. The webhook listener
    opens only if a module registered a route.
-7. Every 30 seconds, while Discord is ready and the database answers, the bot touches `/tmp/heartbeat` (the health check
-   of the compose file) and, when `UPTIME_PUSH_URL` is set, calls it.
+7. Every 30 seconds the bot checks its health (`src/core/health.ts`): the start is over, the connection to Discord is
+   ready, and the database answers `select 1` within 10 seconds (one query at a time; one slower than the interval
+   counts as down). `GET /healthz` answers from the last check: `200` when all three hold, else `503` with the parts
+   that fail. After a good check the bot also touches `/tmp/heartbeat` (deprecated, read by the health check of earlier
+   compose files) and, when `UPTIME_PUSH_URL` is set, calls it.
 
-On `SIGTERM` (or `SIGINT`) the heartbeat stops, the listeners of the panel and of the portal close (their live streams
-end first), then the webhook listener. The scheduler takes no new job and waits up to 20 seconds for the round under
+`GET /metrics` (`src/core/metrics.ts`, @prometheus-io/client) answers in the Prometheus text format: the process (memory, CPU,
+event loop, garbage collection), the build, the parts of the last health check, the latency and the rate limits of
+Discord, the lines of the log at `warn`, `error` and `fatal`, and what the core and the modules add through
+`ctx.metrics`. A value read from the database is kept for a minute and given up after 5 seconds; a read that fails
+leaves only its own metric out of the answer. The list is in [install.md](install.md#health-check-and-metrics).
+
+On `SIGTERM` (or `SIGINT`) the health checks stop and the monitor listener closes, then the listeners of the panel and
+of the portal (their live streams end first), then the webhook listener. The scheduler takes no new job and waits up to 20 seconds for the round under
 way. Then each module stops, for 5 seconds at most: the portal stops its event listeners and waits for the pushes on
 their way, and the chat ends the waits between attempts and finishes the message it is sending (a message still
 `sending` is failed at the next start). Last, the Discord client and the database pool close.
@@ -313,6 +324,9 @@ The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat o
   one stops at once; any unknown token gets `404`, and the token is never logged.
 - **Ko-fi.** The verification token is compared in constant time; a wrong one gets `401`; bodies are capped at 16 KB and
   never logged.
+- **Monitor listener.** `MONITOR_PORT` serves `GET /healthz` and `GET /metrics` without authentication, on every
+  interface of the container: the compose file does not publish it, and no tunnel or proxy may route it. Its answers
+  hold no personal data and no name of the server; like the webhook listener it logs no body, query or header.
 - **Secrets.** `DISCORD_CLIENT_SECRET` is the root of the derived keys: the sign-in state of each area, the webhook
   tokens and the tokens of the people search of the portal. The database keeps the SHA-256 of the tokens it hands out
   (sessions, personal links, calendar addresses), never the tokens.

@@ -184,7 +184,8 @@ minute. Then, on Discord, as an Admin:
 ## 7. Bringing the traffic in
 
 The panel (`ADMIN_PORT`), the portal (`PORTAL_PORT`) and the Ko-fi webhooks (`HTTP_PORT`) need HTTPS addresses. The compose
-publishes them only on `127.0.0.1`.
+publishes them only on `127.0.0.1`. The health check and the metrics (`MONITOR_PORT`, section 8) are not published at
+all: no tunnel hostname and no proxy route goes to them.
 
 The bot limits requests per visitor by reading the header `CF-Connecting-IP`. Whatever brings the traffic in must set it
 to the address of the visitor; never expose the ports directly, or every visitor could choose its own address.
@@ -273,6 +274,32 @@ Read the section "Gift codes" of the README before you set `GIFTCODE_SIGN_KEY`.
 - **A code that is no longer good** (expired, invalid or used up) is not redeemed: each one gets its own message in
   `#gift-codes` that says which it is.
 
+### Health check and metrics
+
+The bot answers two requests on `MONITOR_PORT` (default `8083`), for the compose network only: the compose file does
+not publish the port, and no tunnel hostname or proxy route may lead to it.
+
+- `GET /healthz` answers from the last health check, which runs every 30 seconds: `200` with `{"status":"ok"}` when
+  the start is over, the bot is connected to Discord and the database answers; `503` with
+  `{"status":"unhealthy","failing":["discord"]}` (the parts that fail, among `ready`, `discord` and `database`)
+  otherwise, and `503` with `{"status":"starting"}` before the first check. The health check of the compose file calls
+  it.
+- `GET /metrics` answers in the Prometheus text format, for Prometheus, VictoriaMetrics or vmagent on the same network.
+  Every name starts with `frostpact_`; no value or label holds personal data or the name of the server. A value read
+  from the database is kept for a minute; one that cannot be read is left out of the answer, with a warning in the log.
+
+| Metric | What it is |
+| --- | --- |
+| `frostpact_process_*`, `frostpact_nodejs_*` | Memory, CPU, event loop and garbage collection of the process. |
+| `frostpact_build_info{version,git_sha}` | Always 1: the version and the commit of the running bot. |
+| `frostpact_ready`, `frostpact_discord_connected`, `frostpact_database_up` | 1 or 0, from the last health check; 0 before the first one. |
+| `frostpact_discord_ping_seconds` | The latency of the connection to Discord. |
+| `frostpact_discord_rate_limited_total{global}` | The requests to Discord that waited for a rate limit; `global="true"` for the global one. |
+| `frostpact_log_messages_total{level}` | The lines of the log at `warn`, `error` and `fatal`; a level that `LOG_LEVEL` turns off is neither written nor counted. |
+
+`/tmp/heartbeat` is deprecated: the bot still touches it after every good check, for the compose files of earlier
+releases, and a later release removes it. A health check of your own should call `/healthz`.
+
 ### Uptime monitor
 
 Set `UPTIME_PUSH_URL` to the push URL of your monitor: the bot calls it every 30 seconds while it is connected to Discord
@@ -323,6 +350,9 @@ node src/index.ts
 with the variables of section 5 in the environment (`CONFIG_DIR` defaults to `config` in the current folder,
 `PORTAL_MEDIA_DIR` to `/var/cache/frostpact-media`, which must exist and be writable).
 
+Every listener binds all the interfaces of the host: keep `MONITOR_PORT` closed to the internet with the firewall, and
+the other ports reachable only by your proxy.
+
 ## 13. Troubleshooting
 
 | What you see | What to do |
@@ -332,3 +362,4 @@ with the variables of section 5 in the environment (`CONFIG_DIR` defaults to `co
 | `PORTAL_MEDIA_DIR ... is not writable by the bot` | The volume or folder must belong to uid 1000. |
 | `/setup preview` says a role is above the role of the bot | Move the role of the bot higher in Server Settings → Roles. |
 | No pushes | Check the VAPID keys and that `PORTAL_PUBLIC_URL` is `https`. |
+| `ps` shows the bot `unhealthy` | `docker compose -f docker-compose.prod.yml --env-file .env.production exec bot node -e "fetch('http://127.0.0.1:8083/healthz').then(async (r) => console.log(r.status, await r.text()))"` names the parts that fail (`ready`, `discord`, `database`); with another `MONITOR_PORT`, use it in the address. |
