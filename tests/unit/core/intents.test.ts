@@ -12,7 +12,8 @@ const mod = (extra: Partial<BotModule>): BotModule => ({
 
 describe('clientOptions', () => {
   it('asks only for the server and its members when no module needs more', () => {
-    expect(clientOptions([mod({}), mod({})])).toEqual({
+    const { intents, partials } = clientOptions([mod({}), mod({})]);
+    expect({ intents, partials }).toEqual({
       intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
       partials: [Partials.GuildMember],
     });
@@ -23,7 +24,11 @@ describe('clientOptions', () => {
       intents: [GatewayIntentBits.GuildMessageReactions],
       partials: [Partials.Message, Partials.Reaction],
     });
-    expect(clientOptions([reactions, mod({ intents: [GatewayIntentBits.GuildMessageReactions] })])).toEqual({
+    const { intents, partials } = clientOptions([
+      reactions,
+      mod({ intents: [GatewayIntentBits.GuildMessageReactions] }),
+    ]);
+    expect({ intents, partials }).toEqual({
       intents: [
         GatewayIntentBits.Guilds,
         GatewayIntentBits.GuildMembers,

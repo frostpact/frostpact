@@ -73,7 +73,11 @@ export interface BotModule {
   commands: RESTPostAPIApplicationCommandsJSONBody[];
   /** Gateway intents the module needs on top of Guilds and GuildMembers (src/core/intents.ts). */
   intents?: readonly GatewayIntentBits[];
-  /** Partial structures the module needs, e.g. reactions on messages the bot has not cached. */
+  /**
+   * Partial structures the module needs. The bot keeps no message (src/core/discordCache.ts): a module that listens to
+   * message or reaction events needs Partials.Message and Partials.Reaction, or discord.js drops the events of the
+   * messages it does not have.
+   */
   partials?: readonly Partials[];
   /** Registers handlers, panels and jobs. Runs before login. */
   register(ctx: ModuleContext): void;
