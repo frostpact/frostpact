@@ -285,7 +285,7 @@ not publish the port, and no tunnel hostname or proxy route may lead to it.
 - `GET /healthz` answers from the last health check, which runs every 30 seconds: `200` with `{"status":"ok"}` when
   the start is over, the bot is connected to Discord and the database answers; `503` with
   `{"status":"unhealthy","failing":["discord"]}` (the parts that fail, among `ready`, `discord` and `database`)
-  otherwise, and `503` with `{"status":"starting"}` before the first check. The health check of the compose file calls
+  otherwise, `503` with `{"status":"starting"}` before the first check, and `503` with `{"status":"stale"}` when the last check is more than three intervals (90 seconds) old, which means the checks have stopped. The health check of the compose file calls
   it.
 - `GET /metrics` answers in the Prometheus text format, for Prometheus, VictoriaMetrics or vmagent on the same network.
   Every name starts with `frostpact_`; no value or label holds personal data or the name of the server. A value read

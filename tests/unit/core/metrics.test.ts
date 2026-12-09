@@ -185,7 +185,7 @@ describe('healthMetrics', () => {
       'frostpact_discord_connected 0',
       'frostpact_database_up 0',
     ]);
-    state = { ok: false, ready: true, discord: false, database: true };
+    state = { ok: false, ready: true, discord: false, database: true, at: 0 };
     ping = 42;
     expect(await lines()).toEqual([
       'frostpact_ready 1',

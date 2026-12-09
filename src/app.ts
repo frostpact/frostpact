@@ -11,7 +11,7 @@ import { createDb, migrateDatabase, pingDb } from './core/db/client.ts';
 import { leaveForeignGuilds, watchForeignGuilds } from './core/foreignGuilds.ts';
 import { DiscordGuildGateway } from './core/gateway/discord.ts';
 import type { GuildGateway } from './core/gateway/types.ts';
-import { startHealthMonitor, type HealthMonitor } from './core/health.ts';
+import { HEALTH_INTERVAL_MS, startHealthMonitor, type HealthMonitor } from './core/health.ts';
 import { HttpServer } from './core/http.ts';
 import { clientOptions } from './core/intents.ts';
 import { IdentityRepo } from './core/identity/identityRepo.ts';
@@ -159,7 +159,16 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
   healthMetrics(metrics, { health: lastHealth, ping: () => client.ws.ping });
   // On whatever the modules, from before the login: /healthz answers 503 until the first health check after the ready.
   const monitor =
-    config.monitorPort === null ? null : createMonitorServer({ logger, metrics, health: lastHealth });
+    config.monitorPort === null
+      ? null
+      : createMonitorServer({
+          logger,
+          metrics,
+          health: lastHealth,
+          now: Date.now,
+          // The checks run every interval: a state older than three of them is stale.
+          maxAgeMs: 3 * HEALTH_INTERVAL_MS,
+        });
   if (monitor === null || config.monitorPort === null) {
     logger.warn(
       { port: 8083 },
@@ -211,7 +220,7 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
   }
 
   health = startHealthMonitor({
-    intervalMs: 30_000,
+    intervalMs: HEALTH_INTERVAL_MS,
     // Deprecated: kept for health checks that still read the file; the official compose file calls /healthz.
     heartbeatPath: '/tmp/heartbeat',
     pushUrl: config.uptimePushUrl,

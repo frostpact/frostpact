@@ -25,7 +25,8 @@ function probe(
   return { ready: () => true, discord: () => true, database, ...parts };
 }
 
-const HEALTHY = { ok: true, ready: true, discord: true, database: true };
+const AT = expect.any(Number);
+const HEALTHY = { ok: true, ready: true, discord: true, database: true, at: AT };
 
 describe('startHealthMonitor', () => {
   it('has no result before the first check is over, then keeps the last one', async () => {
@@ -41,6 +42,17 @@ describe('startHealthMonitor', () => {
     await monitor.stop();
   });
 
+  it('stamps each check with the time of the clock it is given', async () => {
+    const monitor = startHealthMonitor({
+      intervalMs: 1000,
+      probe: probe(async () => true),
+      logger,
+      now: () => 1_700_000_000_000,
+    });
+    await vi.waitFor(() => expect(monitor.current()?.at).toBe(1_700_000_000_000));
+    await monitor.stop();
+  });
+
   it('says which part failed', async () => {
     const monitor = startHealthMonitor({
       intervalMs: 1000,
@@ -49,9 +61,9 @@ describe('startHealthMonitor', () => {
     });
     await vi.waitFor(() => expect(monitor.current()).not.toBeNull());
     const state = monitor.current()!;
-    expect(state).toEqual({ ok: false, ready: true, discord: false, database: true });
+    expect(state).toEqual({ ok: false, ready: true, discord: false, database: true, at: AT });
     expect(failingParts(state)).toEqual(['discord']);
-    expect(failingParts({ ok: false, ready: false, discord: false, database: false })).toEqual([
+    expect(failingParts({ ok: false, ready: false, discord: false, database: false, at: 0 })).toEqual([
       'ready',
       'discord',
       'database',
@@ -113,7 +125,7 @@ describe('startHealthMonitor', () => {
       logger: pino({ level: 'warn' }, { write: (line: string) => void lines.push(line) }),
     });
     await vi.waitFor(() =>
-      expect(monitor.current()).toEqual({ ok: false, ready: true, discord: true, database: false }),
+      expect(monitor.current()).toEqual({ ok: false, ready: true, discord: true, database: false, at: AT }),
     );
     await monitor.stop();
     expect(lines.map((line) => (JSON.parse(line) as { msg: string }).msg)).toEqual(['health check failed']);
@@ -135,7 +147,7 @@ describe('startHealthMonitor', () => {
       });
       // The first check gives up on the pending query after one interval: the database counts as down.
       await vi.advanceTimersByTimeAsync(50);
-      expect(monitor.current()).toEqual({ ok: false, ready: true, discord: true, database: false });
+      expect(monitor.current()).toEqual({ ok: false, ready: true, discord: true, database: false, at: AT });
       // Every check before 150 ms finds the query pending: it is abandoned only after 3 intervals.
       await vi.advanceTimersByTimeAsync(99);
       expect(calls).toBe(1);

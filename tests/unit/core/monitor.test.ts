@@ -5,16 +5,24 @@ import type { HttpServer } from '../../../src/core/http.ts';
 import type { Logger } from '../../../src/core/logger.ts';
 import { createMonitorServer } from '../../../src/core/monitor.ts';
 
-const HEALTHY: HealthState = { ok: true, ready: true, discord: true, database: true };
+const NOW = 1_000_000;
+const MAX_AGE = 90_000;
+const HEALTHY: HealthState = { ok: true, ready: true, discord: true, database: true, at: NOW };
 
 const servers: HttpServer[] = [];
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((s) => s.stop()));
 });
 
-async function serve(health: () => HealthState | null, metrics = new Registry()) {
+async function serve(health: () => HealthState | null, metrics = new Registry(), now = () => NOW) {
   const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() };
-  const server = createMonitorServer({ logger: log as unknown as Logger, health, metrics });
+  const server = createMonitorServer({
+    logger: log as unknown as Logger,
+    health,
+    metrics,
+    now,
+    maxAgeMs: MAX_AGE,
+  });
   servers.push(server);
   const port = await server.start(0, '127.0.0.1');
   return (path: string) => `http://127.0.0.1:${port}${path}`;
@@ -37,10 +45,30 @@ describe('the monitor listener', () => {
   });
 
   it('answers /healthz with 503 and the parts that fail, nothing more', async () => {
-    const url = await serve(() => ({ ok: false, ready: true, discord: false, database: false }));
+    const url = await serve(() => ({ ok: false, ready: true, discord: false, database: false, at: NOW }));
     const res = await fetch(url('/healthz'));
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ status: 'unhealthy', failing: ['discord', 'database'] });
+  });
+
+  it('answers /healthz with 503 stale when the last health check is too old', async () => {
+    const url = await serve(
+      () => HEALTHY,
+      new Registry(),
+      () => NOW + MAX_AGE + 1,
+    );
+    const res = await fetch(url('/healthz'));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ status: 'stale' });
+  });
+
+  it('does not call a health check exactly at the age limit stale', async () => {
+    const url = await serve(
+      () => HEALTHY,
+      new Registry(),
+      () => NOW + MAX_AGE,
+    );
+    expect((await fetch(url('/healthz'))).status).toBe(200);
   });
 
   it('answers from the last health check at every request', async () => {
