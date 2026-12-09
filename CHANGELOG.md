@@ -6,6 +6,8 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
 Before you update: (a) if `HTTP_PORT`, or `ADMIN_PORT` or `PORTAL_PORT` with its module on, is `8083`: with the new
 compose file, set `MONITOR_PORT` to a free port in `.env.production` before updating, or the bot refuses to start
 (the file always passes `MONITOR_PORT`, so the value counts as set); with the old compose file, or without Docker and
@@ -145,7 +147,8 @@ The first public release.
 - The Docker image `ghcr.io/frostpact/frostpact` and a Docker Compose setup in `deploy/`.
 - Documentation: installation, configuration, architecture and privacy notes for operators.
 
-[Unreleased]: https://github.com/frostpact/frostpact/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/frostpact/frostpact/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/frostpact/frostpact/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/frostpact/frostpact/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/frostpact/frostpact/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/frostpact/frostpact/releases/tag/v0.1.0
