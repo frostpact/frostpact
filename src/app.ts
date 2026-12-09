@@ -6,7 +6,7 @@ import { createAiServices, registerAiHousekeeping } from './core/ai/services.ts'
 import { registerAiMetrics } from './core/ai/metrics.ts';
 import { AuditLog } from './core/audit.ts';
 import { BOT_GUILD_PERMISSIONS } from './core/botPermissions.ts';
-import type { Config } from './core/config.ts';
+import { DEFAULT_MONITOR_PORT, type Config } from './core/config.ts';
 import { createDb, migrateDatabase, pingDb } from './core/db/client.ts';
 import { leaveForeignGuilds, watchForeignGuilds } from './core/foreignGuilds.ts';
 import { DiscordGuildGateway } from './core/gateway/discord.ts';
@@ -171,8 +171,8 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
         });
   if (monitor === null || config.monitorPort === null) {
     logger.warn(
-      { port: 8083 },
-      'monitor listener off: MONITOR_PORT is not set and 8083 is used by another listener; set MONITOR_PORT to serve /healthz and /metrics',
+      { port: DEFAULT_MONITOR_PORT },
+      `monitor listener off: MONITOR_PORT is not set and ${DEFAULT_MONITOR_PORT} is used by another listener; set MONITOR_PORT to serve /healthz and /metrics`,
     );
   } else {
     logger.info({ port: await monitor.start(config.monitorPort) }, 'monitor listening');

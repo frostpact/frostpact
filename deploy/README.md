@@ -89,4 +89,4 @@ The media volume holds a cache of Discord files and images on their way to Disco
 
 ## A second installation on the same host
 
-Use another folder, another `name:` at the top of the compose file, another watchtower scope (the two `com.centurylinklabs.watchtower.scope` labels and `WATCHTOWER_SCOPE`) and other ports (`HTTP_PORT`, `ADMIN_PORT`, `PORTAL_PORT`; do not pick `8083` for them unless you also set `MONITOR_PORT`, since `8083` is the default of the health check and metrics listener). Give each installation its own Discord application (the bot leaves every server other than `GUILD_ID`).
+Use another folder, another `name:` at the top of the compose file, another watchtower scope (the two `com.centurylinklabs.watchtower.scope` labels and `WATCHTOWER_SCOPE`) and other ports (`HTTP_PORT`, `ADMIN_PORT`, `PORTAL_PORT`; do not pick `8083` for them unless you also set `MONITOR_PORT` to a free port: the compose file always passes it, and the bot refuses to start when it equals one of those ports). Give each installation its own Discord application (the bot leaves every server other than `GUILD_ID`).
