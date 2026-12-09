@@ -75,7 +75,8 @@ services:
       PORTAL_MEDIA_CACHE_MB: ${PORTAL_MEDIA_CACHE_MB:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-    # Loopback only: a reverse proxy on this host reaches them, the internet does not.
+    # Loopback only: a reverse proxy on this host reaches them, the internet does not. MONITOR_PORT (/healthz and
+    # /metrics) is not published at all: only the containers of this compose network reach it.
     ports:
       - '127.0.0.1:${HTTP_PORT:-8080}:${HTTP_PORT:-8080}'
       - '127.0.0.1:${ADMIN_PORT:-8081}:${ADMIN_PORT:-8081}'
@@ -91,13 +92,14 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      # The bot touches /tmp/heartbeat every 30 s while it is connected to Discord and to the database.
+      # GET /healthz on the internal listener of the bot (MONITOR_PORT, not published): 200 while the start is over, the
+      # bot is connected to Discord and the database answers.
       test:
         [
           'CMD',
           'node',
           '-e',
-          "const s=require('node:fs').statSync('/tmp/heartbeat');process.exit(Date.now()-s.mtimeMs<90000?0:1)",
+          "fetch('http://127.0.0.1:${MONITOR_PORT:-8083}/healthz',{signal:AbortSignal.timeout(4000)}).then((r)=>process.exit(r.status===200?0:1),()=>process.exit(1))",
         ]
       interval: 30s
       timeout: 5s
@@ -107,7 +109,7 @@ services:
 
   # Cloudflare Tunnel (profile "tunnel"). In the Cloudflare dashboard, the public hostnames of the tunnel go to
   # http://bot:8080 (Ko-fi webhooks), http://bot:8081 (staff panel) and http://bot:8082 (portal), or your HTTP_PORT,
-  # ADMIN_PORT and PORTAL_PORT.
+  # ADMIN_PORT and PORTAL_PORT; never to MONITOR_PORT.
   # Without TUNNEL_TOKEN the container exits and tries again.
   cloudflared:
     image: cloudflare/cloudflared:2026.10.7

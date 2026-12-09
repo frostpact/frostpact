@@ -6,6 +6,24 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `GET /healthz` and `GET /metrics` on a listener of their own, on the new variable `MONITOR_PORT` (default `8083`),
+  for the compose network only: the compose file does not publish it. `/healthz` answers `200` while the start is over,
+  the bot is connected to Discord and the database answers, and `503` with the parts that fail otherwise. `/metrics`
+  gives the metrics of the process and of the bot in the Prometheus text format, without personal data or the name of
+  the server; the list is in [docs/install.md](docs/install.md#health-check-and-metrics).
+
+### Changed
+
+- The health check of the bot in `deploy/docker-compose.prod.yml` calls `/healthz` instead of reading `/tmp/heartbeat`.
+  Take the new file when you update ([deploy/README.md](deploy/README.md#updates)); the old one keeps working.
+
+### Deprecated
+
+- `/tmp/heartbeat`. The bot still touches it every 30 seconds while it is healthy, for the compose files of earlier
+  releases; a later release removes it. A health check of your own should call `/healthz`.
+
 ## [0.2.1] - 2026-12-07
 
 Fixes to the forums in the portal and to the writing help. No migration and no new variable: pull the new image

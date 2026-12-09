@@ -19,13 +19,13 @@ The database (`pgdata`) and the media of the chat of the portal (`media`) are Do
 
 ## Services
 
-| Service       | Profile      | What it does                                                                              |
-| ------------- | ------------ | ----------------------------------------------------------------------------------------- |
-| `postgres`    |              | PostgreSQL 18.                                                                            |
-| `bot`         |              | The bot, the staff panel and the portal; listeners on `127.0.0.1` ports 8080, 8081, 8082. |
-| `backup`      |              | A `pg_dump` a day in `backups/`, kept 7 days.                                             |
-| `cloudflared` | `tunnel`     | The Cloudflare Tunnel.                                                                    |
-| `watchtower`  | `autoupdate` | Recreates the bot when a new image is published under the tag in use.                     |
+| Service       | Profile      | What it does                                                                                                                                                     |
+| ------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgres`    |              | PostgreSQL 18.                                                                                                                                                   |
+| `bot`         |              | The bot, the staff panel and the portal; listeners on `127.0.0.1` ports 8080, 8081, 8082, and the health check and metrics on 8083 for the compose network only. |
+| `backup`      |              | A `pg_dump` a day in `backups/`, kept 7 days.                                                                                                                    |
+| `cloudflared` | `tunnel`     | The Cloudflare Tunnel.                                                                                                                                           |
+| `watchtower`  | `autoupdate` | Recreates the bot when a new image is published under the tag in use.                                                                                            |
 
 Turn the profiles on with `COMPOSE_PROFILES=tunnel,autoupdate` (or one of them) in `.env.production`. The `autoupdate` profile mounts `/var/run/docker.sock` into watchtower, which is equivalent to root on the host: turn it on only if you accept that.
 

@@ -9,7 +9,7 @@ import type { Config } from './core/config.ts';
 import { createDb, migrateDatabase, pingDb } from './core/db/client.ts';
 import { DiscordGuildGateway } from './core/gateway/discord.ts';
 import type { GuildGateway } from './core/gateway/types.ts';
-import { startHealthMonitor } from './core/health.ts';
+import { startHealthMonitor, type HealthMonitor } from './core/health.ts';
 import { HttpServer } from './core/http.ts';
 import { clientOptions } from './core/intents.ts';
 import { IdentityRepo } from './core/identity/identityRepo.ts';
@@ -17,7 +17,9 @@ import { InteractionRouter } from './core/interactions/router.ts';
 import { LiveBus } from './core/live.ts';
 import { createLogger } from './core/logger.ts';
 import { DrizzleManagedStore } from './core/managed.ts';
+import { countRateLimits, createMetrics, healthMetrics, logCounter, packageVersion } from './core/metrics.ts';
 import type { ModuleContext } from './core/module.ts';
+import { createMonitorServer } from './core/monitor.ts';
 import { PanelRegistry } from './core/panels.ts';
 import { ProfileSections } from './core/profileSections.ts';
 import { Scheduler } from './core/scheduler.ts';
@@ -34,7 +36,9 @@ import { loadTemplate } from './modules/structure/template.ts';
 const MODULE_STOP_MS = 5_000;
 
 export async function startApp(config: Config): Promise<() => Promise<void>> {
-  const logger = createLogger(config.logLevel);
+  // The metrics first: the logger counts its warnings and errors there.
+  const metrics = createMetrics({ version: packageVersion(), gitSha: config.gitSha });
+  const logger = createLogger(config.logLevel, undefined, logCounter(metrics));
   // The migrations first, on a pool of their own without the limit of the statements.
   await migrateDatabase(config.databaseUrl);
   const dbh = createDb(config.databaseUrl);
@@ -123,6 +127,7 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
     accountEvents: new AccountEvents(),
     notices: new Notices(),
     ai,
+    metrics,
     gateway: getGateway,
     guild: getGuild,
   };
@@ -134,6 +139,14 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
   client.on(Events.InteractionCreate, (interaction) => void router.dispatch(interaction));
   client.on(Events.Error, (err) => logger.error({ err }, 'discord client error'));
   for (const m of modules) await m.listen?.(client, ctx);
+
+  countRateLimits(metrics, client.rest);
+  let health: HealthMonitor | null = null;
+  const lastHealth = () => health?.current() ?? null;
+  healthMetrics(metrics, { health: lastHealth, ping: () => client.ws.ping });
+  // On whatever the modules, from before the login: /healthz answers 503 until the first health check after the ready.
+  const monitor = createMonitorServer({ logger, metrics, health: lastHealth });
+  logger.info({ port: await monitor.start(config.monitorPort) }, 'monitor listening');
 
   const readyPromise = new Promise<void>((resolve, reject) => {
     client.once(Events.ClientReady, (c) => {
@@ -174,9 +187,9 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
     logger.info({ port }, 'http server listening');
   }
 
-  const health = startHealthMonitor({
+  health = startHealthMonitor({
     intervalMs: 30_000,
-    // Read by the health check of the compose file.
+    // Deprecated: kept for health checks that still read the file; the official compose file calls /healthz.
     heartbeatPath: '/tmp/heartbeat',
     pushUrl: config.uptimePushUrl,
     logger,
@@ -189,7 +202,8 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
 
   return async () => {
     ready = false;
-    void health.stop();
+    void health?.stop();
+    await monitor.stop();
     await web.stop();
     await http.stop();
     await scheduler.stop(20_000);

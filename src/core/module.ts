@@ -1,3 +1,4 @@
+import type { Registry } from '@prometheus-io/client';
 import type {
   Client,
   GatewayIntentBits,
@@ -60,6 +61,8 @@ export interface ModuleContext {
   notices: Notices;
   /** The AI features: their settings (Settings → AI of the panel) and their calls. */
   ai: AiServices;
+  /** The metrics of GET /metrics (MONITOR_PORT): a module adds its own collectors here, named frostpact_*. */
+  metrics: Registry;
   gateway: () => GuildGateway;
   guild: () => Guild;
 }
