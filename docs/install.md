@@ -298,6 +298,7 @@ not publish the port, and no tunnel hostname or proxy route may lead to it.
 | `frostpact_ready`, `frostpact_discord_connected`, `frostpact_database_up` | 1 or 0, from the last health check; 0 before the first one. |
 | `frostpact_discord_ping_seconds` | The latency of the connection to Discord; no value until discord.js has measured one. |
 | `frostpact_discord_rate_limited_total{global}` | The requests to Discord that waited for a rate limit; `global="true"` for the global one. |
+| `frostpact_discord_cache_entries{cache}` | What discord.js keeps in memory: `guilds`, `channels` (threads and direct messages included), `threads`, `members`, `users` and `messages` (0: the bot keeps no message). |
 | `frostpact_log_messages_total{level}` | The lines of the log at `warn`, `error` and `fatal`; a level that `LOG_LEVEL` turns off is neither written nor counted. |
 | `frostpact_ai_spend_usd{feature}`, `frostpact_ai_budget_usd{feature}` | The spending of the current month (UTC) and the monthly budget of each AI feature that is on (`translate`, `writing`), in US dollars. |
 | `frostpact_whiteoutstats_quota_remaining{window}` | The requests left at Whiteout Stats this `minute` and this `day`, as its last answer said (`members`); no value before the first lookup after a start. |
