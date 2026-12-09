@@ -6,23 +6,27 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
-Before you update: (a) if `HTTP_PORT`, `ADMIN_PORT` or `PORTAL_PORT` is `8083`, nothing breaks, but the monitor
-listener stays off (with a warning in the log) until you set `MONITOR_PORT` to a free port. (b) Without Docker, the
-new listener listens on all interfaces on `MONITOR_PORT` (`8083` by default): keep that port free and closed in the
-firewall. (c) The first start after the update leaves every server other than `GUILD_ID`, and leaving cannot be
-undone: the bot's role and its channel permissions in those servers are lost. Each installation needs a Discord
-application of its own.
+Before you update: (a) if `HTTP_PORT`, or `ADMIN_PORT` or `PORTAL_PORT` with its module on, is `8083`: with the new
+compose file, set `MONITOR_PORT` to a free port in `.env.production` before updating, or the bot refuses to start
+(the file always passes `MONITOR_PORT`, so the value counts as set); with the old compose file, or without Docker and
+with `MONITOR_PORT` unset, the bot starts but the monitor listener stays off, with a warning in the log, until you set
+`MONITOR_PORT`. (b) Without Docker, the new listener listens on all interfaces on `MONITOR_PORT` (`8083` by default):
+keep that port free and closed in the firewall.
+(c) The first start after the update leaves every server other than `GUILD_ID`, and leaving cannot be undone: the
+bot's role and its channel permissions in those servers are lost. Each installation needs a Discord application of
+its own.
 
 ### Added
 
-- `GET /healthz` and `GET /metrics` on a listener of their own, on the new variable `MONITOR_PORT` (default `8083`; off when that default is taken by another listener),
-  for the compose network only: the compose file does not publish it. `/healthz` answers `200` once the start is over,
-  the bot is connected to Discord and the database answers, and `503` with the parts that fail otherwise. `/metrics`
-  gives the metrics of the process and of the bot in the Prometheus text format, without personal data or the name of
+- `GET /healthz` and `GET /metrics` on a listener of their own, on the new variable `MONITOR_PORT` (default `8083`; off when that
+  default is taken by another listener and the variable is unset), for the compose network only: the compose file does
+  not publish it. `/healthz` answers `200` once the start is over, the bot is connected to Discord and the database
+  answers, and `503` with the parts that fail otherwise (`{"status":"stale"}` when the last health check is more than
+  90 seconds old). `/metrics` gives the metrics of the process and of the bot in the Prometheus text format, without personal data or the name of
   the server; the list is in [docs/install.md](docs/install.md#health-check-and-metrics).
 - The bot leaves every server other than `GUILD_ID`: at the start every other server it is in (the first start after
-  the update included), then any server it is added to: at once, or at the next start if it was added while the bot was disconnected from Discord. Each one is logged with its ID and announced in
-  `#bot-log`. Each installation needs a Discord application of its own.
+  the update included), then any server it is added to: at once, or at the next start if it was added while the bot was disconnected from
+  Discord. Each one is logged with its ID and announced in `#bot-log`. Each installation needs a Discord application of its own.
 
 ### Changed
 

@@ -60,7 +60,8 @@ How Frostpact works inside: one process, one PostgreSQL database, one Discord se
 7. Every 30 seconds the bot checks its health (`src/core/health.ts`): the start is over, the connection to Discord is
    ready, and the database answers `select 1` within 10 seconds (one query at a time; one slower than the interval
    counts as down). `GET /healthz` answers from the last check: `200` when all three hold, else `503` with the parts
-   that fail. After a good check the bot also touches `/tmp/heartbeat` (deprecated, read by the health check of earlier
+   that fail (`503` with `{"status":"stale"}` when the last check is more than three intervals old, `503` with
+   `{"status":"starting"}` before the first one). After a good check the bot also touches `/tmp/heartbeat` (deprecated, read by the health check of earlier
    compose files) and, when `UPTIME_PUSH_URL` is set, calls it.
 
 `GET /metrics` (`src/core/metrics.ts`, @prometheus-io/client) answers in the Prometheus text format: the process (memory, CPU,

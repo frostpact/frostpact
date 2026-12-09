@@ -287,7 +287,7 @@ const schema = z
     }
   });
 
-const DEFAULT_MONITOR_PORT = 8083;
+export const DEFAULT_MONITOR_PORT = 8083;
 
 interface PortsInput {
   ENABLED_MODULES: readonly string[];
@@ -369,8 +369,10 @@ export interface Config {
   portalPublicUrl: string | undefined;
   /** Port of the portal's listener inside the compose network (the hostname of the portal in the tunnel). */
   portalPort: number;
-  /** Port of the internal listener of /healthz and /metrics: for the compose network only, never published. */
-  /** Port of the monitor listener (/healthz, /metrics); null when it is off (the default port is taken). */
+  /**
+   * Port of the internal listener of /healthz and /metrics, for the compose network only (never published); null
+   * when the listener is off because MONITOR_PORT is unset and 8083 is taken.
+   */
   monitorPort: number | null;
   /** False: only the Admins use the portal, everyone else sees "The portal isn't open yet.". */
   portalOpen: boolean;
