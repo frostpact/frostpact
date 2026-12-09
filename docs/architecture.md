@@ -49,6 +49,9 @@ How Frostpact works inside: one process, one PostgreSQL database, one Discord se
    login). The monitor listener opens on `MONITOR_PORT` (`GET /healthz` answers `503` until the first health check,
    `GET /metrics` already answers), then the client logs in with the intents the modules need: Guilds and GuildMembers
    always, the message and reaction intents for `bridge` and `translate` (`src/core/intents.ts`).
+   The caches of discord.js keep no message, and the users who are not members leave them every hour
+   (`src/core/discordCache.ts`): a module that listens to message or reaction events declares `Partials.Message` and
+   `Partials.Reaction`, so the events of the messages the bot does not keep still reach it.
 5. When Discord is ready, the bot fetches the server (`GUILD_ID`) and, in the background, leaves every other server it
    is in (a warning in the log and a line in `#bot-log` for each; a server it is added to later is left at once, or at the next start if it was added while the bot was disconnected from Discord,
    `src/core/foreignGuilds.ts`). It runs the `onReady` of the modules, checks its own permissions

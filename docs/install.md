@@ -307,6 +307,24 @@ not publish the port, and no tunnel hostname or proxy route may lead to it.
 `/tmp/heartbeat` is deprecated: the bot still touches it after every good check, for the compose files of earlier
 releases, and a later release removes it. A health check of your own should call `/healthz`.
 
+### Memory
+
+The bot keeps in memory the server as Discord describes it: its channels and roles, the threads that are open, and
+every member, under 1 KB each. It keeps no message: a message comes with its event, or the bot reads it from Discord
+when it needs it, so the traffic of the server does not make the bot grow. With the defaults of discord.js the last
+200 messages of every channel and thread stayed in memory, about 2 KB each: about 30 MB for 80 busy channels. A thread
+closed for more than 4 hours and a user who is not a member of the server leave the memory within the hour.
+
+`frostpact_discord_cache_entries` counts what is kept and `frostpact_process_resident_memory_bytes` gives the memory of
+the process. To measure a server of your size, from a clone of the repository after `pnpm install`:
+
+```sh
+node --expose-gc scripts/discord-cache-memory.ts 1000 80 200
+```
+
+The numbers are the members, the text channels and the messages per channel; the script compares the defaults of
+discord.js with the caches of the bot.
+
 ### Uptime monitor
 
 Set `UPTIME_PUSH_URL` to the push URL of your monitor: the bot calls it every 30 seconds while it is connected to Discord
