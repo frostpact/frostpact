@@ -9,7 +9,7 @@ import type { Config } from './core/config.ts';
 import { createDb, migrateDatabase, pingDb } from './core/db/client.ts';
 import { DiscordGuildGateway } from './core/gateway/discord.ts';
 import type { GuildGateway } from './core/gateway/types.ts';
-import { startHeartbeat } from './core/health.ts';
+import { startHealthMonitor } from './core/health.ts';
 import { HttpServer } from './core/http.ts';
 import { clientOptions } from './core/intents.ts';
 import { IdentityRepo } from './core/identity/identityRepo.ts';
@@ -174,17 +174,22 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
     logger.info({ port }, 'http server listening');
   }
 
-  const stopHeartbeat = startHeartbeat({
-    path: '/tmp/heartbeat',
+  const health = startHealthMonitor({
     intervalMs: 30_000,
+    // Read by the health check of the compose file.
+    heartbeatPath: '/tmp/heartbeat',
     pushUrl: config.uptimePushUrl,
     logger,
-    isHealthy: async () => ready && client.ws.status === Status.Ready && (await pingDb(dbh.pool)),
+    probe: {
+      ready: () => ready,
+      discord: () => client.ws.status === Status.Ready,
+      database: () => pingDb(dbh.pool),
+    },
   });
 
   return async () => {
     ready = false;
-    stopHeartbeat();
+    void health.stop();
     await web.stop();
     await http.stop();
     await scheduler.stop(20_000);
