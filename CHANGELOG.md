@@ -6,6 +6,19 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `frostpact_discord_cache_entries{cache}` on `/metrics`: what discord.js keeps in memory (`guilds`, `channels`,
+  `threads`, `members`, `users`, `messages`).
+- `scripts/discord-cache-memory.ts` measures the memory of those caches for a server of a given size.
+
+### Changed
+
+- The bot keeps no Discord message in memory. discord.js kept the last 200 messages of every channel and thread, so a
+  busy server made the bot grow, by about 30 MB for 80 busy channels. Every handler reads a message from its event or
+  fetches it from Discord, as it already did for older messages. The users who are not members of the server leave
+  the memory every hour. Members, channels and roles are all kept, as before.
+
 ## [0.3.0] - 2026-12-09
 
 Before you update: (a) if `HTTP_PORT`, or `ADMIN_PORT` or `PORTAL_PORT` with its module on, is `8083`: with the new
