@@ -6,9 +6,16 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
+Before you update: (a) if `HTTP_PORT`, `ADMIN_PORT` or `PORTAL_PORT` is `8083`, nothing breaks, but the monitor
+listener stays off (with a warning in the log) until you set `MONITOR_PORT` to a free port. (b) Without Docker, the
+new listener listens on all interfaces on `MONITOR_PORT` (`8083` by default): keep that port free and closed in the
+firewall. (c) The first start after the update leaves every server other than `GUILD_ID`, and leaving cannot be
+undone: the bot's role and its channel permissions in those servers are lost. Each installation needs a Discord
+application of its own.
+
 ### Added
 
-- `GET /healthz` and `GET /metrics` on a listener of their own, on the new variable `MONITOR_PORT` (default `8083`),
+- `GET /healthz` and `GET /metrics` on a listener of their own, on the new variable `MONITOR_PORT` (default `8083`; off when that default is taken by another listener),
   for the compose network only: the compose file does not publish it. `/healthz` answers `200` while the start is over,
   the bot is connected to Discord and the database answers, and `503` with the parts that fail otherwise. `/metrics`
   gives the metrics of the process and of the bot in the Prometheus text format, without personal data or the name of
