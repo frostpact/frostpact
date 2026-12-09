@@ -107,4 +107,17 @@ describe('HttpServer', () => {
     second.route('POST', '/hook', ok);
     await expect(second.start(port, '127.0.0.1')).rejects.toThrow(/EADDRINUSE/);
   });
+
+  it('sends the content type of the route, plain text otherwise', async () => {
+    const { url } = await serve((s) => {
+      s.route('GET', '/json', async () => ({
+        status: 200,
+        body: '{}',
+        contentType: 'application/json; charset=utf-8',
+      }));
+      s.route('GET', '/text', async () => ({ status: 200, body: 'hi' }));
+    });
+    expect((await fetch(url('/json'))).headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect((await fetch(url('/text'))).headers.get('content-type')).toBe('text/plain; charset=utf-8');
+  });
 });
