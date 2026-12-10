@@ -13,7 +13,7 @@ import {
   type PlatformAuth,
 } from '../../../core/web/platformToken.ts';
 import type { WebSessionStore, WebSubject } from '../../../core/web/sessions.ts';
-import type { StaffAuth } from './staff.ts';
+import type { StaffAuth, StaffRefusal } from './staff.ts';
 
 /** The staff member of a request, set by requireStaff. */
 export interface StaffContext {
@@ -86,9 +86,60 @@ export async function resolveStaff(
   };
 }
 
+/** How long a subject the panel refused (not in the server, not staff) is refused again without asking Discord. */
+export const REFUSED_SUBJECT_MS = 30_000;
+/** The most subjects kept as refused; the oldest go first. */
+export const REFUSED_SUBJECTS_MAX = 10_000;
+
+/**
+ * The subjects of good platform identities the panel refused, each for 30 seconds. Behind the platform there is no
+ * limit per IP, and the check of a user the bot does not have in its cache is a call to Discord's API: without this,
+ * every request of someone outside the server would cost one. In memory, cleaned on use, at most 10 000 subjects.
+ */
+export class RefusedSubjects {
+  private readonly entries = new Map<string, { until: number; reason: StaffRefusal }>();
+  private readonly ttlMs: number;
+  private readonly max: number;
+
+  constructor(ttlMs = REFUSED_SUBJECT_MS, max = REFUSED_SUBJECTS_MAX) {
+    this.ttlMs = ttlMs;
+    this.max = max;
+  }
+
+  /** Why the subject is still refused, or null. */
+  reasonFor(sub: string, nowMs: number): StaffRefusal | null {
+    this.forgetExpired(nowMs);
+    const entry = this.entries.get(sub);
+    return entry !== undefined && entry.until > nowMs ? entry.reason : null;
+  }
+
+  refuse(sub: string, reason: StaffRefusal, nowMs: number): void {
+    this.forgetExpired(nowMs);
+    this.entries.delete(sub);
+    if (this.entries.size >= this.max) {
+      const oldest = this.entries.keys().next();
+      if (!oldest.done) this.entries.delete(oldest.value);
+    }
+    this.entries.set(sub, { until: nowMs + this.ttlMs, reason });
+  }
+
+  get size(): number {
+    return this.entries.size;
+  }
+
+  /** Every entry lives as long, so the oldest expire first: the scan stops at the first one still alive. */
+  private forgetExpired(nowMs: number): void {
+    for (const [sub, entry] of this.entries) {
+      if (entry.until > nowMs) return;
+      this.entries.delete(sub);
+    }
+  }
+}
+
 /**
  * The identity of a request in platform mode: the header is checked on its own, every time, and the instance decides
- * whether the person is staff. A refusal is logged with its reason, never with the token.
+ * whether the person is staff; a subject it refused stays refused for 30 seconds without a new check (`refused`). A
+ * refusal is logged with its reason, never with the token.
  */
 export async function resolvePlatformStaff(
   deps: SessionDeps,
@@ -96,6 +147,7 @@ export async function resolvePlatformStaff(
   audience: string,
   header: string | null,
   now: Date,
+  refused: RefusedSubjects,
 ): Promise<StaffContext | null> {
   if (header === null) return null;
   const verdict =
@@ -107,8 +159,15 @@ export async function resolvePlatformStaff(
     return null;
   }
   const subject: WebSubject = { kind: 'discord', id: verdict.claims.sub };
+  const known = refused.reasonFor(subject.id, now.getTime());
+  if (known !== null) {
+    deps.logger.info({ reason: known, userId: subject.id }, 'platform identity refused');
+    return null;
+  }
   const staff = await deps.staff.resolveSubject(subject);
   if (!staff.ok) {
+    if (staff.reason === 'not_in_server' || staff.reason === 'not_staff')
+      refused.refuse(subject.id, staff.reason, now.getTime());
     deps.logger.info({ reason: staff.reason, userId: subject.id }, 'platform identity refused');
     return null;
   }
@@ -131,6 +190,7 @@ export function requireStaff(
   platform: PlatformAuth | null,
   audience: string,
 ): MiddlewareHandler<AdminEnv> {
+  const refused = new RefusedSubjects();
   return async (c, next) => {
     const now = deps.now();
     if (platform !== null) {
@@ -140,6 +200,7 @@ export function requireStaff(
         audience,
         c.req.header(PLATFORM_IDENTITY_HEADER) ?? null,
         now,
+        refused,
       );
       if (!staff) throw new ApiError(401, 'signed_out', webStrings.signedOut);
       c.set('staff', staff);
