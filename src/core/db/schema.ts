@@ -1155,3 +1155,48 @@ export const ticketParticipants = pgTable(
     index('ticket_participants_identity').on(t.identityId),
   ],
 );
+
+/** What a credit is spent on (src/core/credits/store.ts holds the price of each). */
+export const CREDIT_ACTIONS = ['writing', 'writing_screenshot'] as const;
+
+/**
+ * The credits of this installation left to spend, as the platform last said (src/core/credits/store.ts). One row at
+ * most, id 1; a missing row is a balance of 0.
+ */
+export const creditBalance = pgTable(
+  'credit_balance',
+  {
+    id: integer('id').primaryKey().default(1),
+    /** Credits available now: the platform's balance less the spends it has not accepted yet, less what is reserved. */
+    balance: integer('balance').notNull().default(0),
+    /** When the platform last answered; null before the first answer. */
+    syncedAt: tz('synced_at'),
+  },
+  (t) => [
+    check('credit_balance_single', sql`${t.id} = 1`),
+    check('credit_balance_not_negative', sql`${t.balance} >= 0`),
+  ],
+);
+
+/**
+ * One row per successful use of credits, kept until the platform accepts it (sent_at). It holds no identity: the
+ * platform sees only the id, the action, the credits and the time.
+ */
+export const creditSpends = pgTable(
+  'credit_spends',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    at: tz('at').notNull(),
+    action: text('action', { enum: CREDIT_ACTIONS }).notNull(),
+    credits: integer('credits').notNull(),
+    /** When the platform accepted it; null while it is still to send. */
+    sentAt: tz('sent_at'),
+  },
+  (t) => [
+    index('credit_spends_unsent')
+      .on(t.at)
+      .where(sql`${t.sentAt} is null`),
+    check('credit_spends_action', textIn(t.action, CREDIT_ACTIONS)),
+    check('credit_spends_credits', sql`${t.credits} > 0`),
+  ],
+);

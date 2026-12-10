@@ -85,6 +85,8 @@ describe('schema', () => {
       'audit_log',
       'bridge_messages',
       'calendar_tokens',
+      'credit_balance',
+      'credit_spends',
       'donations',
       'donations_panel',
       'event_attendance',

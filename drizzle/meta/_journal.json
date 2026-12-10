@@ -176,6 +176,13 @@
       "when": 1796539610726,
       "tag": "0024_writing_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796883089417,
+      "tag": "0025_credits",
+      "breakpoints": true
     }
   ]
 }
