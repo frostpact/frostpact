@@ -20,8 +20,16 @@ export function mountStaffPanelRoutes(app: Hono<PortalEnv>, s: PortalServices): 
   app.post('/api/portal/staff/handoff', zValidator('json', staffHandoffBody, invalidHook), async (c) => {
     const { who } = requirePortalPerson(c);
     if (!canUsePanel(who.actor)) throw new ApiError(403, 'forbidden', portalStrings.forbidden);
-    const { code, expiresAt } = await deps.links.createHandoff(who.person.id, deps.now());
     const target = TARGETS[c.req.valid('json').to ?? 'home'];
+    // In platform mode the panel takes the platform's identity of the person: no code to hand over.
+    if (deps.platform !== null) {
+      const result: StaffHandoff = {
+        url: `${deps.adminUrl}${target}`,
+        expiresAt: new Date(deps.now().getTime() + 60_000).toISOString(),
+      };
+      return c.json(result);
+    }
+    const { code, expiresAt } = await deps.links.createHandoff(who.person.id, deps.now());
     const result: StaffHandoff = {
       url: `${deps.adminUrl}/auth/portal/${code}?returnTo=${encodeURIComponent(target)}`,
       expiresAt: expiresAt.toISOString(),

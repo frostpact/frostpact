@@ -139,6 +139,7 @@ export async function portalEnv<P extends PlayerDataProvider = FakePlayerData>(
     picksKey: Buffer.alloc(32, 7),
     backfillDays: 14,
     maxFarmAccounts: e.membersDeps.maxFarmAccounts,
+    platform: null,
     loginMethods: [new TestPortalLogin()],
     brandDir: null,
     webRoot: null,
