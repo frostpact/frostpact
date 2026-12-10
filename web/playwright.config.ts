@@ -13,12 +13,18 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: 'http://localhost:8181', trace: 'retain-on-failure' },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /portal\// },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /(portal\/|basePath\.spec\.ts$)/ },
     // The stories follow the desktop layout; every page is also opened on a phone.
     {
       name: 'phone',
       use: { ...devices['Pixel 7'] },
-      testIgnore: /(portal\/|portalAdmin|portalChannels|(s\d|actions|activity)\.spec\.ts$)/,
+      testIgnore: /(portal\/|portalAdmin|portalChannels|(s\d|actions|activity|basePath)\.spec\.ts$)/,
+    },
+    // The same panel served under a path of its address (a proxy that keeps the path).
+    {
+      name: 'panel-under-path',
+      testMatch: /basePath\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'] },
     },
     // The portal of the members: its own origin on the same server, on a phone.
     {

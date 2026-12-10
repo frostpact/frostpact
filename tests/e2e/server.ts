@@ -52,8 +52,11 @@ import { TestPortalLogin } from './testPortalLogin.ts';
  */
 const PORT = 8181;
 const PORTAL_PORT = 8182;
+// The same panel behind a proxy that serves it under a path.
+const UNDER_PATH_PORT = 8183;
 export const E2E_ORIGIN = `http://localhost:${PORT}`;
 export const E2E_PORTAL_ORIGIN = `http://localhost:${PORTAL_PORT}`;
+export const E2E_UNDER_PATH = `http://localhost:${UNDER_PATH_PORT}/s/panel`;
 const url =
   process.env.E2E_DATABASE_URL ??
   process.env.TEST_DATABASE_URL ??
@@ -147,6 +150,15 @@ await seedE2e({ ...env, db: handle.db, suggestions: suggestionService }, new Dat
 // fake server are read at every request: the reset between two stories gives them back their names and roles.
 const { app, closeStreams } = createAdminApp({
   ...env.deps,
+  loginMethods: [
+    new TestLogin(() => resetE2e({ ...env, db: handle.db, suggestions: suggestionService }, new Date())),
+  ],
+  signInsPerMinute: 1000,
+  directoryRefreshMs: 0,
+});
+const { app: underPathApp, closeStreams: closeUnderPathStreams } = createAdminApp({
+  ...env.deps,
+  publicUrl: E2E_UNDER_PATH,
   loginMethods: [
     new TestLogin(() => resetE2e({ ...env, db: handle.db, suggestions: suggestionService }, new Date())),
   ],
@@ -326,6 +338,7 @@ startPortalListeners(portalDeps, portalServices);
 
 const listeners = new WebListeners(env.logger);
 listeners.add('e2e', PORT, app, closeStreams);
+listeners.add('e2e-under-path', UNDER_PATH_PORT, underPathApp, closeUnderPathStreams);
 listeners.add('e2e-portal', PORTAL_PORT, portalApp, closePortalStreams);
 await listeners.start('127.0.0.1');
 console.log(`e2e server on ${E2E_ORIGIN}`);
