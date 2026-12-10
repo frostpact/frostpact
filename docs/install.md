@@ -217,25 +217,28 @@ with `PLATFORM_PUBLIC_KEY`. The claims:
   `PORTAL_PUBLIC_URL` for the portal (lowercase, no trailing `/`). A token for one installation or area is refused by
   every other;
 - `sub`: the Discord user ID;
-- `iat` and `exp`, in seconds, with `exp - iat` at most 60. An `iat` up to 30 seconds ahead of the clock is accepted;
+- `iat` and `exp`, in whole seconds, with `exp - iat` at most 60. An `iat` up to 30 seconds ahead of the clock is
+  accepted;
 - `jti`: 16 to 64 characters of `[A-Za-z0-9_-]`.
 
 **The panel.** The platform forwards every request to `ADMIN_PUBLIC_URL`, with its path, adding the header
 `Frostpact-Identity: <token>` (at most 4096 characters). The bot decides on each request whether the person is staff.
-There is no session and no cookie, no Discord sign-in, no `/auth/logout` and no hand-off from the portal. A request
-with no valid token, or from someone who is not staff, is refused, and an open stream (the live updates) checks the
-person again and closes with `signed_out` when they are no longer staff. Signing out at the platform does not close a stream that is open while the person is
-still staff. The page carries two tags, which the web uses for its Sign in and Sign out buttons:
+There is no session and no cookie, no Discord sign-in, no `/auth/logout` and no hand-off from the portal. Only the API
+(`/api/admin/*`) is guarded: without a valid token, or from someone who is not staff, it answers `401` with the error
+code `signed_out`. The pages and files of the panel are served without the header, so the web can load and show Sign
+in. An open stream (the live updates) checks the person again and closes with `signed_out` when they are no longer
+staff; signing out at the platform does not close a stream while the person is still staff. The page carries two tags,
+which the web uses for its Sign in and Sign out buttons:
 
-- `<meta name="sign-in">`: `${PLATFORM_URL}/auth/sign-in?to=<ADMIN_PUBLIC_URL>`; the web adds `returnTo`, the path to
-  come back to;
+- `<meta name="sign-in">`: `${PLATFORM_URL}/auth/sign-in?to=<ADMIN_PUBLIC_URL>`, with the address percent-encoded (one
+  with a path arrives encoded); the web adds `returnTo`, the path to come back to;
 - `<meta name="sign-out">`: `${PLATFORM_URL}/auth/sign-out`.
 
 **The portal.** Signing in goes to `${PLATFORM_URL}/auth/sign-in?to=<PORTAL_PUBLIC_URL>&returnTo=<path>`. After the
 sign-in the platform sends the browser back to
 `<PORTAL_PUBLIC_URL>/auth/platform/callback?code=<token>&returnTo=<path>`, with a token as the `code`. The portal
-accepts each `jti` once. Personal links still work. The staff hand-off from the portal opens `<ADMIN_PUBLIC_URL>/admin/…`
-directly: a person of the staff without Discord has no way into the panel in this mode.
+accepts each `jti` once. Personal links still work. The staff hand-off from the portal opens
+`<ADMIN_PUBLIC_URL>/admin/…` directly: a person of the staff without Discord has no way into the panel in this mode.
 
 **What the platform's proxy must do.**
 
