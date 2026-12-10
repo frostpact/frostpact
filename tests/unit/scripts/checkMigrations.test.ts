@@ -79,6 +79,15 @@ describe('scripts/check-migrations.ts', () => {
     'DROP INDEX "a_b";',
     'DELETE FROM "a";',
     'ALTER TABLE "a" ADD COLUMN "b" text DEFAULT \'x\', DROP COLUMN "c";',
+    // Another action after the first one, whatever it is.
+    'ALTER TABLE "a" ADD COLUMN "k" text, SET UNLOGGED;',
+    // A keyword inside a name or a literal is not the keyword.
+    'ALTER TABLE "a" ADD COLUMN "default" text NOT NULL;',
+    'ALTER TABLE "a" ADD COLUMN "b" text NOT NULL COMMENT \'default\';',
+    // More than one statement in a chunk: drizzle runs all of them.
+    'UPDATE "a" SET "x" = 1;\nALTER TABLE "donations" DROP COLUMN "amount";',
+    'CREATE TABLE "n" ("id" text);\nDROP TABLE "donations";',
+    'ALTER TABLE "n" ADD COLUMN "c" text;\nDROP TABLE "donations";',
   ])('does not take %s as an addition', (statement) => {
     expect(isAddition(statement, new Set(['n']))).toBe(false);
   });
@@ -96,6 +105,27 @@ describe('scripts/check-migrations.ts', () => {
       '0030_x: ALTER TABLE "a" ALTER COLUMN "d" SET NOT NULL; does more than add: split it over two releases, or ' +
         'put "-- compatible: <why>" on the line above it',
     ]);
+  });
+
+  it('takes a comma or a semicolon inside a literal, a name or parentheses as part of one action', () => {
+    expect(isAddition('ALTER TABLE "a" ADD COLUMN "b" text DEFAULT \'x, y; z\';', NONE)).toBe(true);
+    expect(isAddition('ALTER TABLE "a" ADD COLUMN "b, c" numeric(10, 2);', NONE)).toBe(true);
+    expect(isAddition('UPDATE "a" SET "b" = \'it\'\'s; fine\';', NONE)).toBe(true);
+  });
+
+  it('reports a chunk of several statements, even with a compatible comment above it', () => {
+    const sql = '-- compatible: why\nUPDATE "a" SET "x" = 1;\nALTER TABLE "donations" DROP COLUMN "amount";';
+    expect(statementProblems('0030_x', sql, NONE)).toEqual([
+      '0030_x: UPDATE "a" SET "x" = 1; ALTER TABLE "donations" DROP COLUMN "amount"; holds more than one ' +
+        'statement: put "--> statement-breakpoint" between them',
+    ]);
+  });
+
+  it('counts a compatible comment only when it is above the statement, not after it', () => {
+    const sql = 'ALTER TABLE "a" DROP COLUMN "c";\n-- compatible: too late';
+    expect(statementProblems('0030_x', sql, NONE)).toHaveLength(1);
+    const above = '-- note\n-- compatible: why\nALTER TABLE "a" DROP COLUMN "c";';
+    expect(statementProblems('0030_x', above, NONE)).toEqual([]);
   });
 
   it('accepts a journal that keeps the shipped migrations and adds newer ones', () => {
@@ -157,6 +187,19 @@ describe('scripts/check-migrations.ts', () => {
         '',
       ]);
       expect(out.text()).toBe('');
+    });
+
+    it('does not take a table as new because a new migration creates it again with IF NOT EXISTS', () => {
+      const current = {
+        'drizzle/meta/_journal.json': journalOf(entry(0, 100, '0000_a'), entry(1, 200, '0001_b')),
+        'drizzle/0000_a.sql': 'CREATE TABLE "a" ("id" text);',
+        'drizzle/0001_b.sql': `CREATE TABLE IF NOT EXISTS "a" ("id" text);${BREAK}\nALTER TABLE "a" ADD COLUMN "z" text NOT NULL;`,
+      };
+      const err = sink();
+      expect(main(['v1.0.0'], repo(shippedFiles, current), sink(), err)).toBe(1);
+      expect(err.text()).toContain(
+        '0001_b: ALTER TABLE "a" ADD COLUMN "z" text NOT NULL; does more than add',
+      );
     });
 
     it('fails on a shipped migration removed', () => {
