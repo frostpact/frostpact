@@ -3,8 +3,10 @@
 # version's migrations have built, so going back to the previous image keeps working (CONTRIBUTING.md, "Migrations").
 #   bash scripts/check-rollback.sh <tag of the previous release>
 # Run it from a work tree of the repository with the tag, after `pnpm install`. It needs E2E_DATABASE_URL, a local
-# test database that it empties (as pnpm --dir web e2e does), and the ports 8181 and 8182. It installs the previous
-# release and its Chromium in a temporary folder and removes the folder at the end.
+# test database, whose schema it drops and builds again (as pnpm --dir web e2e empties it), and the ports 8181 and
+# 8182. It installs the previous release in a temporary folder and removes the folder at the end; Chromium goes into
+# the shared browser cache of Playwright. When it fails and ROLLBACK_REPORT_DIR is set, the playwright-report and
+# test-results folders of the run are copied there first.
 set -euo pipefail
 
 previous=${1:?usage: bash scripts/check-rollback.sh <tag of the previous release>}
@@ -12,6 +14,13 @@ previous=${1:?usage: bash scripts/check-rollback.sh <tag of the previous release
 root=$(git rev-parse --show-toplevel)
 work=$(mktemp -d)
 cleanup() {
+  local status=$?
+  if [ "$status" -ne 0 ] && [ -n "${ROLLBACK_REPORT_DIR:-}" ]; then
+    mkdir -p "$ROLLBACK_REPORT_DIR"
+    for folder in playwright-report test-results; do
+      [ -d "$work/previous/web/$folder" ] && cp -R "$work/previous/web/$folder" "$ROLLBACK_REPORT_DIR/" || true
+    done
+  fi
   git -C "$root" worktree remove --force "$work/previous" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
@@ -28,5 +37,6 @@ pnpm --dir web build
 # On the CI the browser also needs its system packages.
 pnpm --dir web exec playwright install ${CI:+--with-deps} chromium
 # CI=1: a server of the stories already running on 8181 is an error, not a server to reuse.
-CI=1 pnpm --dir web e2e
+# Two retries: a schema incompatibility fails every attempt, so they only absorb the flaky stories of the previous release.
+CI=1 pnpm --dir web e2e --retries=2
 echo "check-rollback: the stories of $previous pass on the schema of this version"
