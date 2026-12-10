@@ -11,14 +11,14 @@ import { FakeDiscordOAuth } from '../../fakes/fakeDiscordOAuth.ts';
 const PUBLIC_URL = 'https://admin.example.org';
 const DAX = '200000000000000003';
 
-function setup() {
+function setup(publicUrl = PUBLIC_URL) {
   const discord = new FakeDiscordOAuth();
   discord.codes.set('good-code', DAX);
   const clock = { now: new Date('2026-11-24T15:00:00Z') };
   const login = new DiscordLogin({
     clientId: () => '100000000000000000',
     clientSecret: 'client-secret',
-    publicUrl: PUBLIC_URL,
+    publicUrl,
     logger: pino({ level: 'silent' }),
     fetch: discord.fetch,
     now: () => clock.now,
@@ -49,6 +49,12 @@ function setup() {
 }
 
 describe('DiscordLogin start', () => {
+  it('puts the path of the public address in the redirect', async () => {
+    const { start } = setup('https://example.org/s/abc');
+    const { location } = await start('/admin');
+    expect(location.searchParams.get('redirect_uri')).toBe('https://example.org/s/abc/auth/discord/callback');
+  });
+
   it('sends the browser to Discord with identify only, the state and the redirect of the panel', async () => {
     const { start } = setup();
     const { res, location, cookie, state } = await start('/admin/members/123');

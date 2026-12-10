@@ -50,6 +50,20 @@ test('the panel works under a path of its address', async ({ page, consoleErrors
   expect(consoleErrors).toEqual([]);
 });
 
+test('a page without a session goes to Sign in with the return path of the router, not of the browser', async ({
+  page,
+  consoleErrors,
+}) => {
+  await page.goto(`${PANEL}/admin/members`);
+  // The router's path (`/admin/members`), without the base the browser sees (`/s/panel`).
+  await expect(page).toHaveURL(new RegExp(`^${PANEL}/admin/login\\?returnTo=%2Fadmin%2Fmembers$`));
+  await expect(page.getByRole('link', { name: 'Login with Discord' })).toHaveAttribute(
+    'href',
+    '/s/panel/auth/discord/login?returnTo=%2Fadmin%2Fmembers',
+  );
+  expect(consoleErrors).toEqual([]);
+});
+
 test('nothing of the panel answers outside its path', async ({ request }) => {
   expect((await request.get(`${ORIGIN}/admin/login`)).status()).toBe(404);
   expect((await request.get(`${ORIGIN}/api/admin/me`)).status()).toBe(404);

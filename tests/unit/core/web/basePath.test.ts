@@ -38,6 +38,20 @@ describe('a Hono app under a base path', () => {
       expect((await app.request(path)).status, path).toBe(404);
     }
   });
+
+  it('answers a HEAD under the base and 404 outside it', async () => {
+    const app = served('/s/abc');
+    expect((await app.request('/s/abc/admin', { method: 'HEAD' })).status).toBe(200);
+    expect((await app.request('/admin', { method: 'HEAD' })).status).toBe(404);
+  });
+
+  it('does not take an encoded slash for the end of the base, and decodes an encoded letter', async () => {
+    const app = served('/s/abc');
+    expect((await app.request('/s/abc%2Fadmin/x')).status).toBe(404);
+    const res = await app.request('/s/ab%63/admin/x?y=2');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('x:2');
+  });
 });
 
 describe('the redirects under a base path', () => {
@@ -47,6 +61,8 @@ describe('the redirects under a base path', () => {
     app.get('/a', (c) => c.redirect('/admin/'));
     app.get('/b', (c) => c.redirect('https://discord.com/x'));
     app.get('/c', (c) => c.redirect('//evil.example.org'));
+    app.get('/d', (c) => c.redirect('/admin/login?error=denied&returnTo=%2Fadmin'));
+    app.get('/e', (c) => c.redirect('/\\evil.example'));
     return app;
   }
 
@@ -55,6 +71,14 @@ describe('the redirects under a base path', () => {
     expect((await app.request('/a')).headers.get('Location')).toBe('/s/abc/admin/');
     expect((await app.request('/b')).headers.get('Location')).toBe('https://discord.com/x');
     expect((await app.request('/c')).headers.get('Location')).toBe('//evil.example.org');
+  });
+
+  it('keeps the query, and prefixes a path that starts with a backslash', async () => {
+    const app = redirecting('/s/abc');
+    expect((await app.request('/d')).headers.get('Location')).toBe(
+      '/s/abc/admin/login?error=denied&returnTo=%2Fadmin',
+    );
+    expect((await app.request('/e')).headers.get('Location')).toBe('/s/abc/\\evil.example');
   });
 
   it('touches nothing without a base', async () => {
