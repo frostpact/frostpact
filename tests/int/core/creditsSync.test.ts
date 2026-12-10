@@ -1,4 +1,3 @@
-import { eq } from 'drizzle-orm';
 import pino from 'pino';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformCredits, PlatformSyncOutcome } from '../../../src/adapters/platformCredits.ts';
@@ -129,8 +128,22 @@ describe('CreditsService', () => {
     await service.commit('writing_screenshot', T(1));
     expect(await service.reserve('writing')).toBe(true);
     await service.release('writing');
-    const queued = await db.select().from(jobs).where(eq(jobs.type, 'credits.sync'));
-    expect(queued.filter((j) => j.doneAt === null)).toHaveLength(1);
     expect(await service.status()).toMatchObject({ balance: 1, reserved: 0 });
+  });
+
+  it('queues an immediate sync after a spend, next to the recurring one, and bursts collapse into one', async () => {
+    const { scheduler, service } = make();
+    await service.start();
+    await scheduler.ensureRecurring(T(0));
+    await service.commit('writing', T(1));
+    await service.commit('writing', T(2));
+    const pending = (await db.select().from(jobs)).filter((j) => j.doneAt === null);
+    const now = pending.filter((j) => j.type === 'credits.sync.now');
+    expect(now).toHaveLength(1);
+    expect(now[0]?.runAt).toEqual(T(30));
+    expect(pending.filter((j) => j.type === 'credits.sync')).toHaveLength(1);
+    // The immediate run is a job the scheduler can run: it syncs.
+    expect(await scheduler.tick(T(30))).toBeGreaterThanOrEqual(1);
+    expect((await store.balance()).syncedAt).toEqual(T(30));
   });
 });

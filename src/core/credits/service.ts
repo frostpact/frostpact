@@ -5,7 +5,7 @@ import type { Logger } from '../logger.ts';
 import type { Scheduler } from '../scheduler.ts';
 import { createPlatformCredits } from '../../adapters/platformCredits.ts';
 import { CREDIT_COSTS, CreditsStore, type CreditAction } from './store.ts';
-import { CREDITS_SYNC_JOB, syncCredits } from './sync.ts';
+import { CREDITS_SYNC_JOB, CREDITS_SYNC_NOW_JOB, syncCredits } from './sync.ts';
 
 const SYNC_EVERY_MS = 60_000;
 
@@ -16,14 +16,14 @@ const SYNC_EVERY_MS = 60_000;
 export class CreditsService {
   private readonly store: CreditsStore;
   private readonly platform: PlatformCredits;
-  private readonly scheduler: Pick<Scheduler, 'registerRecurring' | 'enqueue'>;
+  private readonly scheduler: Pick<Scheduler, 'register' | 'registerRecurring' | 'enqueue'>;
   private readonly logger: Pick<Logger, 'warn'>;
   private readonly now: () => Date;
 
   constructor(deps: {
     store: CreditsStore;
     platform: PlatformCredits;
-    scheduler: Pick<Scheduler, 'registerRecurring' | 'enqueue'>;
+    scheduler: Pick<Scheduler, 'register' | 'registerRecurring' | 'enqueue'>;
     logger: Pick<Logger, 'warn'>;
     now: () => Date;
   }) {
@@ -37,9 +37,11 @@ export class CreditsService {
   /** Before the scheduler runs: gives back what a crash left reserved, then registers the recurring sync. */
   async start(): Promise<void> {
     await this.store.resetReserved();
-    this.scheduler.registerRecurring(CREDITS_SYNC_JOB, SYNC_EVERY_MS, async () => {
+    const run = async (): Promise<void> => {
       await syncCredits({ store: this.store, platform: this.platform, logger: this.logger, now: this.now });
-    });
+    };
+    this.scheduler.registerRecurring(CREDITS_SYNC_JOB, SYNC_EVERY_MS, run);
+    this.scheduler.register(CREDITS_SYNC_NOW_JOB, run);
   }
 
   /** Whether the balance covers `cost` now (without reserving it). */
@@ -64,7 +66,7 @@ export class CreditsService {
   }
 
   requestSync(): Promise<void> {
-    return this.scheduler.enqueue(CREDITS_SYNC_JOB, this.now(), {}, { dedupeKey: CREDITS_SYNC_JOB });
+    return this.scheduler.enqueue(CREDITS_SYNC_NOW_JOB, this.now(), {}, { dedupeKey: CREDITS_SYNC_NOW_JOB });
   }
 
   status(): Promise<{ balance: number; reserved: number; unsent: number; syncedAt: Date | null }> {
@@ -76,7 +78,7 @@ export class CreditsService {
 export function createCreditsService(deps: {
   config: Pick<Config, 'platform' | 'gitSha'>;
   db: Db;
-  scheduler: Pick<Scheduler, 'registerRecurring' | 'enqueue'>;
+  scheduler: Pick<Scheduler, 'register' | 'registerRecurring' | 'enqueue'>;
   logger: Pick<Logger, 'warn'>;
   now: () => Date;
 }): CreditsService | null {

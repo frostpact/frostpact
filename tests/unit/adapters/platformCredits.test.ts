@@ -49,6 +49,7 @@ describe('createPlatformCredits', () => {
     { balance: 3 },
     { accepted: [], balance: 1.5 },
     { accepted: [1], balance: 1 },
+    { accepted: Array.from({ length: 101 }, (_, i) => String(i)), balance: 1 },
   ])('treats %j as an invalid response', async (body) => {
     const { c } = client(json(body));
     expect(await c.sync([])).toEqual({ status: 'unavailable', reason: 'invalid response' });

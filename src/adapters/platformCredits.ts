@@ -28,7 +28,7 @@ export interface PlatformCreditsOptions {
 }
 
 const responseSchema = z.object({
-  accepted: z.array(z.string()),
+  accepted: z.array(z.string()).max(100),
   balance: z.number().int().nonnegative(),
 });
 
@@ -66,7 +66,10 @@ export function createPlatformCredits(opts: PlatformCreditsOptions): PlatformCre
         const timedOut = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
         return { status: 'unavailable', reason: timedOut ? 'timeout' : 'network error' };
       }
-      if (!res.ok) return { status: 'unavailable', reason: `HTTP ${res.status}` };
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => undefined);
+        return { status: 'unavailable', reason: `HTTP ${res.status}` };
+      }
       let body: unknown;
       try {
         body = await res.json();
