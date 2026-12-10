@@ -3,6 +3,8 @@ import type { Logger } from '../logger.ts';
 import type { CreditsStore } from './store.ts';
 
 export const CREDITS_SYNC_JOB = 'credits.sync';
+/** The run queued right after a spend: its own type, because the recurring job always holds the dedupe key of its type. */
+export const CREDITS_SYNC_NOW_JOB = 'credits.sync.now';
 /** The most spends one request carries. */
 export const SYNC_BATCH = 100;
 

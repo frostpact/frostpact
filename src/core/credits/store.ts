@@ -97,7 +97,8 @@ export class CreditsStore {
 
   /**
    * At boot: a crash between a reservation and its commit or release strands credits in `reserved`. Gives them back
-   * and zeroes it, before the scheduler runs the first sync.
+   * and zeroes it, before the scheduler runs the first sync. Assumes one bot per database: with two, each would give
+   * back the other's reservations in progress.
    */
   async resetReserved(): Promise<void> {
     await this.db
