@@ -43,6 +43,17 @@ describe('verifyPlatformToken', () => {
     expect(check(token)).toEqual(expected);
   });
 
+  it('accepts a token signed by either of two keys (the current one and the next)', () => {
+    const next = platformKey(other.publicKey);
+    const byNext = signPlatformToken(other.privateKey, good);
+    expect(verifyPlatformToken(byNext, [key, next], audience, now)).toEqual({
+      ok: true,
+      claims: { sub: good.sub, jti: good.jti, exp: good.exp },
+    });
+    expect(verifyPlatformToken(valid, [key, next], audience, now).ok).toBe(true);
+    expect(verifyPlatformToken(byNext, [key], audience, now)).toEqual({ ok: false, reason: 'signature' });
+  });
+
   it('refuses an exp equal to now', () => {
     expect(check(sign({ ...good, exp: t }))).toEqual({ ok: false, reason: 'expired' });
   });
