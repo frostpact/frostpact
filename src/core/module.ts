@@ -11,6 +11,7 @@ import type { SetupService } from '../modules/structure/setupService.ts';
 import type { AccountEvents } from './accountEvents.ts';
 import type { ActorService } from './actor.ts';
 import type { AiServices } from './ai/services.ts';
+import type { CreditsService } from './credits/service.ts';
 import type { AuditLog } from './audit.ts';
 import type { Config } from './config.ts';
 import type { Db } from './db/client.ts';
@@ -61,6 +62,8 @@ export interface ModuleContext {
   notices: Notices;
   /** The AI features: their settings (Settings → AI of the panel) and their calls. */
   ai: AiServices;
+  /** The credits of an installation hosted by the platform; null without PLATFORM_TOKEN. */
+  credits: CreditsService | null;
   /** The metrics of GET /metrics (MONITOR_PORT): a module adds its own collectors here, named frostpact_*. */
   metrics: Registry;
   gateway: () => GuildGateway;
