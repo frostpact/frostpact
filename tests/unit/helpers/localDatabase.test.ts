@@ -22,6 +22,16 @@ describe('assertLocalDatabase', () => {
     );
   });
 
+  it.each(['?host=db.example.org', '?hostaddr=10.0.0.1', '?sslmode=disable&host=db.example.org'])(
+    'refuses a query that names another host: %s',
+    (query) => {
+      vi.stubEnv('NODE_ENV', 'test');
+      expect(() => assertLocalDatabase(`postgres://u:p@localhost:5432/db${query}`, 'the check')).toThrow(
+        /^the check only runs on a local database, not (db\.example\.org|10\.0\.0\.1)$/,
+      );
+    },
+  );
+
   it('refuses to run with NODE_ENV=production', () => {
     vi.stubEnv('NODE_ENV', 'production');
     expect(() => assertLocalDatabase('postgres://u:p@localhost:5432/db', 'the check')).toThrow(
