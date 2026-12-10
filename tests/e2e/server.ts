@@ -1,6 +1,7 @@
 import pino from 'pino';
 import { createDb, runMigrations } from '../../src/core/db/client.ts';
 import { WebListeners } from '../../src/core/web/listeners.ts';
+import { platformKey } from '../../src/core/web/platformToken.ts';
 import { allianceRolesOf } from '../../src/core/actor.ts';
 import { createAdminApp } from '../../src/modules/admin/app.ts';
 import { createPortalApp } from '../../src/modules/portal/app.ts';
@@ -56,6 +57,8 @@ const PORTAL_PORT = 8182;
 const UNDER_PATH_PORT = 8183;
 export const E2E_ORIGIN = `http://localhost:${PORT}`;
 export const E2E_PORTAL_ORIGIN = `http://localhost:${PORTAL_PORT}`;
+const PLATFORM_PORT = 8184;
+export const E2E_PLATFORM = `http://localhost:${PLATFORM_PORT}/s/platform`;
 export const E2E_UNDER_PATH = `http://localhost:${UNDER_PATH_PORT}/s/panel`;
 const url =
   process.env.E2E_DATABASE_URL ??
@@ -165,6 +168,17 @@ const { app: underPathApp, closeStreams: closeUnderPathStreams } = createAdminAp
   signInsPerMinute: 1000,
   directoryRefreshMs: 0,
 });
+// The same panel with the identities of a hosting platform: no sign-in, no cookie. Only when the public key is given.
+const platformPublicKey = process.env.E2E_PLATFORM_PUBLIC_KEY;
+const platformPanel = platformPublicKey
+  ? createAdminApp({
+      ...env.deps,
+      publicUrl: E2E_PLATFORM,
+      loginMethods: [],
+      platform: { key: platformKey(platformPublicKey), url: 'http://localhost:8199' },
+      directoryRefreshMs: 0,
+    })
+  : null;
 
 // The portal: the same services, open, a personal link and the fake Discord sign-in. The limits per IP are raised as
 // the sign-in's: every story signs in and registers again.
@@ -340,6 +354,8 @@ startPortalListeners(portalDeps, portalServices);
 const listeners = new WebListeners(env.logger);
 listeners.add('e2e', PORT, app, closeStreams);
 listeners.add('e2e-under-path', UNDER_PATH_PORT, underPathApp, closeUnderPathStreams);
+if (platformPanel)
+  listeners.add('e2e-platform', PLATFORM_PORT, platformPanel.app, platformPanel.closeStreams);
 listeners.add('e2e-portal', PORTAL_PORT, portalApp, closePortalStreams);
 await listeners.start('127.0.0.1');
 console.log(`e2e server on ${E2E_ORIGIN}`);
