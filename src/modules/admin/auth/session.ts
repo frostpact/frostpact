@@ -114,7 +114,10 @@ export async function resolvePlatformStaff(
   }
   const subject: WebSubject = { kind: 'discord', id: verdict.claims.sub };
   const staff = await deps.staff.resolveSubject(subject);
-  if (!staff.ok) return null;
+  if (!staff.ok) {
+    deps.logger.info({ reason: staff.reason, userId: subject.id }, 'platform identity refused');
+    return null;
+  }
   return {
     actor: staff.actor,
     info: staff.info,
