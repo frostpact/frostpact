@@ -86,8 +86,9 @@ The media volume holds a cache of Discord files and images on their way to Disco
   the repository), then `up -d bot`. Watchtower does nothing while the tag does not change.
 - To go back to the release before, set `IMAGE` to its tag and run `up -d bot`. Since 0.4.0 a release only adds to the
   database and the CI runs the release before it on the new schema, so going back one release leaves the database as it
-  is (CONTRIBUTING.md, "Migrations"). To go back further, or from 0.3.0 or older, first restore the dump of the day
-  before the update (see "Backups and restore").
+  is (CONTRIBUTING.md, "Migrations"). That checks the schema, not the data: what the newer release wrote and the older
+  one does not know (a language it has no texts for, for instance) may still need the dump. To go back further, or from
+  0.3.0 or older, first restore the dump of the day before the update (see "Backups and restore").
 - When a release adds a variable, download the new `docker-compose.prod.yml` (it lists the variables it passes to the
   bot), add the variable to `.env.production` and run `up -d bot`: watchtower alone does not see new variables.
 

@@ -79,12 +79,16 @@ its code runs on the schema of the newer release. A release therefore only adds 
 - tables, indexes, types and values of types;
 - columns that are nullable or have a default;
 - defaults, and `DROP NOT NULL`;
-- rows that a migration writes or updates;
+- rows a migration writes, and backfills of the columns it adds;
 - constraints and unique indexes on the tables that the same release creates.
 
 Removing or renaming takes two releases: the first one stops using the column or the table, the next one drops it. A
 change of type, `SET NOT NULL`, and a constraint or a unique index on an existing table take the same path, or a new
 column.
+
+The previous release must also read what the new one writes: a new value of a type or of a check, a new shape of a JSON
+column, rows that a migration rewrites. The checks below cannot see data (the database they build is empty), so the pull
+request says what the new release writes and the reviewer checks that the previous one reads it.
 
 The CI checks every pull request against the latest release, `vX.Y.Z` below (job `compat`):
 
@@ -94,7 +98,7 @@ The CI checks every pull request against the latest release, `vX.Y.Z` below (job
   `-- compatible: <why>`.
 - `bash scripts/check-rollback.sh vX.Y.Z`: builds an empty database with the migrations of this version, then runs the
   end-to-end stories of that release on it. It needs the tag (`git fetch --tags`), `pnpm install`, the ports 8181 and
-  8182, and `E2E_DATABASE_URL`, which it empties.
+  8182, and `E2E_DATABASE_URL`, whose schema it drops and builds again.
 
 When `main` gets a migration while your branch has one, remove yours (its SQL file, its snapshot and its line in
 `drizzle/meta/_journal.json`), rebase, and run `pnpm db:generate` again: drizzle skips a migration that is older than
@@ -105,7 +109,12 @@ the last one a database has.
 1. `src/modules/portal/api/types.ts`: add the code to `PortalLanguage`.
 2. `src/modules/portal/api/schemas.ts`: add it to `portalLanguage`.
 3. `src/core/db/schema.ts`: add it to `PORTAL_LANGUAGES` (the `language` columns of `portal_prefs`, `push_subscriptions`
-   and `calendar_tokens`, and their checks), then `pnpm db:generate`: the migration drops and adds the three checks.
+   and `calendar_tokens`, and their checks), then `pnpm db:generate`: the migration drops and adds the three checks, so its
+   six statements each need the line `-- compatible: <why>` above them (the new checks allow every value the old ones
+   did). Going back is not covered by that line: the previous release indexes its server texts by the stored language
+   (`SERVER_CATALOGS[lang][key]`) with no fallback, so a language it does not know throws when it builds the calendar
+   feed or a push notice for that member. Before going back after members have chosen the new language, reset their
+   language (or restore the dump).
 4. The texts of the server: `src/modules/portal/i18n/<code>.ts` with every key of `en.ts`, registered in
    `src/modules/portal/i18n/index.ts`; the English name of the language in `TRANSLATE_LANGUAGE`,
    `src/modules/portal/routes/translate.ts`.

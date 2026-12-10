@@ -75,11 +75,15 @@ version tag, and its public log records it. With cosign 3 or later:
 ```sh
 cosign verify ghcr.io/frostpact/frostpact:latest \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository frostpact/frostpact \
+  --certificate-github-workflow-trigger push \
   --certificate-identity-regexp '^https://github\.com/frostpact/frostpact/\.github/workflows/ci\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$'
 ```
 
-The command fails for an image that this CI did not build and sign. The images of 0.3.0 and before have no
-signature.
+The command fails for an image that this CI did not build and sign. The two extra flags pin the repository and the
+event, so a workflow of another repository that calls this one cannot pass for it. A deployment verifies the tag it
+uses, the one in `IMAGE`: `:latest` by default. The images of 0.3.0 and before, and the builds of `main` before signing
+started, have no signature.
 
 ## Documentation
 
