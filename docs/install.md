@@ -139,6 +139,8 @@ All of them come from `src/core/config.ts`. "Required with" names the module tha
 | `ADMIN_PORT` | no | `8081` | The port of the panel; different from `HTTP_PORT`. |
 | `PORTAL_PUBLIC_URL` | with `portal` | | The origin of the portal, for example `https://portal.example.org`; also the base of the personal links. |
 | `PORTAL_PORT` | no | `8082` | The port of the portal; different from `HTTP_PORT` and `ADMIN_PORT`. |
+| `PLATFORM_PUBLIC_KEY` | with `PLATFORM_URL` | | Platform mode (section 7, "Platform mode"): the Ed25519 public key of the platform that signs who signed in, 32 bytes in base64url (the `x` of its JWK). Set both or neither. |
+| `PLATFORM_URL` | with `PLATFORM_PUBLIC_KEY` | | Platform mode: the origin of the platform, for example `https://platform.example.org` (`http` only for `localhost`). |
 | `MONITOR_PORT` | no | `8083` | The port of the health check (`GET /healthz`) and of the metrics (`GET /metrics`). When set, it must differ from `HTTP_PORT`, `ADMIN_PORT` and `PORTAL_PORT` (of the panel and the portal only when their modules are on), or the bot refuses to start. The official compose file always passes it (`8083` when you leave it out of `.env.production`), so it counts as set: if `8083` is taken, set it to a free port before updating. Only when it is unset or empty (the old compose file, or no Docker) and `8083` is used by one of those listeners does the monitor listener stay off, with a warning in the log, while the bot starts; set `MONITOR_PORT` to a free port to serve them. For the compose network only: the compose file does not publish it, and no tunnel or proxy may route it. |
 | `PORTAL_OPEN` | no | `false` | `false`: only the Admins use the portal, everyone else reads "The portal isn't open yet.". `true`: open to the members. |
 | `PORTAL_MEDIA_DIR` | no | `/var/cache/frostpact-media` | An absolute folder, writable by the bot, where the chat keeps `uploads/` and `cache/`. With Docker keep the default: the compose mounts the volume `media` there. |
@@ -200,6 +202,53 @@ The cookies of the panel are `__Host-` cookies, which the prefix forces to `Path
 the session and can drive the panel. Serve a panel under a path only on a host where everything is trusted (never the
 origin of the portal, which the bot refuses), and run one panel per host: two panels on one host share the cookie name
 and sign each other out.
+
+### Platform mode
+
+A platform that hosts Frostpact for other people can sign in its users itself and tell each installation who they are.
+Set `PLATFORM_PUBLIC_KEY` and `PLATFORM_URL` (both or neither) and the installation trusts that platform: without them
+nothing here applies and every sign-in works as described above.
+
+**The token.** A JWT `header.payload.signature`, each part in base64url. The header is
+`{"alg":"EdDSA","typ":"JWT"}` and the signature is Ed25519 over `header.payload`, made with the private key that goes
+with `PLATFORM_PUBLIC_KEY`. The claims:
+
+- `aud`: the public address of the area the token is for, exactly: `ADMIN_PUBLIC_URL` for the panel,
+  `PORTAL_PUBLIC_URL` for the portal (lowercase, no trailing `/`). A token for one installation or area is refused by
+  every other;
+- `sub`: the Discord user ID;
+- `iat` and `exp`, in seconds, with `exp - iat` at most 60. An `iat` up to 30 seconds ahead of the clock is accepted;
+- `jti`: 16 to 64 characters of `[A-Za-z0-9_-]`.
+
+**The panel.** The platform forwards every request to `ADMIN_PUBLIC_URL`, with its path, adding the header
+`Frostpact-Identity: <token>` (at most 4096 characters). The bot decides on each request whether the person is staff.
+There is no session and no cookie, no Discord sign-in, no `/auth/logout` and no hand-off from the portal. A request
+with no valid token, or from someone who is not staff, is refused, and an open stream (the live updates) checks the
+person again and closes with `signed_out` when they are no longer staff. Signing out at the platform does not close a stream that is open while the person is
+still staff. The page carries two tags, which the web uses for its Sign in and Sign out buttons:
+
+- `<meta name="sign-in">`: `${PLATFORM_URL}/auth/sign-in?to=<ADMIN_PUBLIC_URL>`; the web adds `returnTo`, the path to
+  come back to;
+- `<meta name="sign-out">`: `${PLATFORM_URL}/auth/sign-out`.
+
+**The portal.** Signing in goes to `${PLATFORM_URL}/auth/sign-in?to=<PORTAL_PUBLIC_URL>&returnTo=<path>`. After the
+sign-in the platform sends the browser back to
+`<PORTAL_PUBLIC_URL>/auth/platform/callback?code=<token>&returnTo=<path>`, with a token as the `code`. The portal
+accepts each `jti` once. Personal links still work. The staff hand-off from the portal opens `<ADMIN_PUBLIC_URL>/admin/…`
+directly: a person of the staff without Discord has no way into the panel in this mode.
+
+**What the platform's proxy must do.**
+
+- pass the path and the `Origin` of the browser unchanged (the `Host` may change: the panel does not read it);
+- remove `Cookie` from the requests, so that the cookies of the platform never reach the installation, and remove any
+  `Frostpact-Identity` the browser sent;
+- remove every `Set-Cookie` from the responses;
+- send the health probes to the monitor port (`MONITOR_PORT`; the panel answers `404` outside its path);
+- serve only trusted code on the origin the panels share. Every panel of the platform sits on one origin, and the check
+  of `Origin` on the writes cannot tell one installation from another: the proxy is what keeps them apart, by adding to
+  each request the identity of the person and nothing else.
+
+A refused token logs only the reason, and the Discord user ID where the bot logs it today; never the token.
 
 ### Cloudflare Tunnel
 

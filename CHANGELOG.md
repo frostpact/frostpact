@@ -10,6 +10,10 @@ All notable changes to Frostpact are listed here. The format follows
 
 - The staff panel can live under a path of its address (`ADMIN_PUBLIC_URL=https://example.org/panel`), behind a proxy
   that passes the path on. Without a path nothing changes.
+- Platform mode: with `PLATFORM_PUBLIC_KEY` and `PLATFORM_URL` set, a platform that hosts the installation signs who
+  signed in with a short EdDSA token. The panel reads it from the header `Frostpact-Identity` on every request, with no
+  session and no cookie; the portal accepts it once, on `/auth/platform/callback`. Without the two variables nothing
+  changes. See "Platform mode" in docs/install.md.
 
 ### Changed
 

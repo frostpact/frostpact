@@ -194,6 +194,14 @@ Discord, a form in progress on Discord, a link request, a panel session opened w
 - **From the portal to the panel.** A member of the staff opens the panel from the portal with a code of 60 seconds,
   used once (`login_links` with the purpose `staff`), consumed by `GET /auth/portal/:code` on the listener of the panel.
   A browser that already has a live panel session of the same person keeps it.
+- **Platform identities** (`src/core/web/platformToken.ts`; section "Platform mode" of docs/install.md). When
+  `PLATFORM_PUBLIC_KEY` and `PLATFORM_URL` are set, a platform signs who signed in: an EdDSA JWT (Ed25519, 60 seconds
+  at most) whose `aud` is the exact address of the area and whose `sub` is the Discord user ID. The panel reads it from
+  the header `Frostpact-Identity` on every request and decides each time whether the person is staff, so it keeps no
+  session and sets no cookie: the proxy of the platform removes every cookie, and
+  the identity must come from the platform on every request, not from a state kept here. The portal takes the token once, from the callback of the
+  platform, accepts each `jti` once and then opens its usual session. The streams check the person again and close
+  with `signed_out`. Without the two variables none of this is mounted.
 
 ## The chat bridge
 
