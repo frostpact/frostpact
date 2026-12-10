@@ -6,7 +6,8 @@ on:
     tags: ['v*']
   pull_request:
 
-# The token of every job can only read, unless the job asks for more: only the image job writes (packages).
+# The token of every job can only read, unless the job asks for more: only the image job writes (packages) and signs
+# (id-token).
 permissions:
   contents: read
 
@@ -191,7 +192,8 @@ jobs:
           push: false
           build-args: GIT_SHA=${{ github.sha }}
 
-  # The image of the repository: from main (latest and the sha) and from a version tag vX.Y.Z on main (X.Y.Z and the sha).
+  # The image of the repository: from main (latest and the sha) and from a version tag vX.Y.Z on main (X.Y.Z and the sha),
+  # signed with cosign (README.md, "Verifying the image").
   image:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: [neutral, check, e2e, compat]
@@ -200,6 +202,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # The identity of this workflow, which Sigstore certifies for the signature.
+      id-token: write
     # Pushes to main queue up instead of running together, so an older run cannot move latest back.
     concurrency:
       group: ci-image-${{ github.repository }}
@@ -229,6 +233,7 @@ jobs:
             fi
             tags="${tags},${image}:${version}"
           fi
+          echo "image=${image}" >> "$GITHUB_OUTPUT"
           echo "tags=${tags}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -237,8 +242,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
         with:
           context: .
           push: true
           build-args: GIT_SHA=${{ github.sha }}
           tags: ${{ steps.tags.outputs.tags }}
+      # cosign at the version this installer pins and checks.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # No key: Sigstore certifies the workflow, the repository and the ref that sign, and its public log records the
+      # signature. One signature on the digest covers every tag of this build.
+      - name: Sign the image
+        env:
+          IMAGE: ${{ steps.tags.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
