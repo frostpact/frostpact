@@ -1,4 +1,3 @@
-import type { KeyObject } from 'node:crypto';
 import { resolve } from 'node:path';
 import { allianceRolesOf, type ActorService } from '../../core/actor.ts';
 import type { AuditLog } from '../../core/audit.ts';
@@ -11,7 +10,7 @@ import type { LiveBus } from '../../core/live.ts';
 import type { Logger } from '../../core/logger.ts';
 import type { ModuleContext } from '../../core/module.ts';
 import type { SseHubOptions } from '../../core/web/sse.ts';
-import { platformKey } from '../../core/web/platformToken.ts';
+import type { PlatformAuth } from '../../core/web/platformToken.ts';
 import { LoginLinks } from '../../core/web/loginLinks.ts';
 import { WebSessionStore } from '../../core/web/sessions.ts';
 import { AttendanceRepo } from '../events/attendanceRepo.ts';
@@ -115,7 +114,7 @@ export interface AdminDeps {
    * The platform that signs who signed in: then the panel takes only its identities, one per request, and keeps no
    * session of its own. Null: the sign-in methods of the panel.
    */
-  platform: { key: KeyObject; url: string } | null;
+  platform: PlatformAuth | null;
   /** The ways to sign in; production: DiscordLogin only. Empty in platform mode. */
   loginMethods: readonly LoginMethod[];
   /** The brand folder with the icons of the installation (config/brand); null: the icons of the build only. */
@@ -251,10 +250,7 @@ export function createAdminDeps(ctx: ModuleContext, loginMethods: readonly Login
       ai: enabled.includes('translate') || enabled.includes('writing'),
     },
     portalPublicUrl: enabled.includes('portal') ? (ctx.config.portalPublicUrl ?? null) : null,
-    platform:
-      ctx.config.platformPublicKey !== undefined && ctx.config.platformUrl !== undefined
-        ? { key: platformKey(ctx.config.platformPublicKey), url: ctx.config.platformUrl }
-        : null,
+    platform: ctx.config.platform,
     loginMethods,
     brandDir: resolve(ctx.config.configDir, 'brand'),
     webRoot: resolve('web/dist'),

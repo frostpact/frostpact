@@ -1,4 +1,3 @@
-import type { KeyObject } from 'node:crypto';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { previewOwner } from '../../../core/actor.ts';
@@ -11,6 +10,7 @@ import {
   PLATFORM_IDENTITY_HEADER,
   PLATFORM_IDENTITY_MAX_LENGTH,
   verifyPlatformToken,
+  type PlatformAuth,
 } from '../../../core/web/platformToken.ts';
 import type { WebSessionStore, WebSubject } from '../../../core/web/sessions.ts';
 import type { StaffAuth } from './staff.ts';
@@ -37,12 +37,6 @@ export interface SessionDeps {
   staff: StaffAuth;
   logger: Logger;
   now: () => Date;
-}
-
-/** The platform that signs who signed in: its public key (see platformKey) and its address. */
-export interface PlatformAuth {
-  key: KeyObject;
-  url: string;
 }
 
 export function setSessionCookie(c: Context, token: string, expiresAt: Date, now: Date): void {
@@ -107,7 +101,7 @@ export async function resolvePlatformStaff(
   const verdict =
     header.length > PLATFORM_IDENTITY_MAX_LENGTH
       ? ({ ok: false, reason: 'malformed' } as const)
-      : verifyPlatformToken(header, platform.key, audience, now);
+      : verifyPlatformToken(header, platform.publicKeys, audience, now);
   if (!verdict.ok) {
     deps.logger.info({ reason: verdict.reason }, 'platform identity refused');
     return null;

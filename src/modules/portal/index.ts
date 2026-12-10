@@ -1,5 +1,4 @@
 import type { BotModule } from '../../core/module.ts';
-import { platformKey } from '../../core/web/platformToken.ts';
 import { registerLinkPurge } from '../../core/web/loginLinks.ts';
 import { DiscordLogin } from '../admin/auth/discordLogin.ts';
 import { PlatformLogin } from './auth/platformLogin.ts';
@@ -31,11 +30,11 @@ export function createPortalModule(): BotModule {
       if (discordClientSecret === undefined || portalPublicUrl === undefined) {
         throw new Error('The portal module needs DISCORD_CLIENT_SECRET and PORTAL_PUBLIC_URL');
       }
-      const { platformPublicKey, platformUrl } = ctx.config;
+      const { platform } = ctx.config;
       const method =
-        platformPublicKey !== undefined && platformUrl !== undefined
+        platform !== null
           ? new PlatformLogin({
-              key: platformKey(platformPublicKey),
+              keys: platform.publicKeys,
               audience: portalPublicUrl,
               errorUrl: PORTAL_DISCORD_AREA.errorUrl,
               now: () => new Date(),

@@ -40,6 +40,7 @@ function context(
       portalPublicUrl: 'https://portal.test',
       adminPublicUrl: 'https://admin.test',
       portalPort: 8082,
+      platform: null,
       portalOpen: false,
       vapid: null,
       giftcodeBackfillDays: 14,

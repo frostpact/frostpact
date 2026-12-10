@@ -24,7 +24,16 @@ export const PLATFORM_TOKEN_MAX_LIFE_S = 60;
 /** How far ahead of this clock the platform's clock may be, in seconds. */
 export const PLATFORM_CLOCK_SKEW_S = 30;
 
-/** The public key of the platform from PLATFORM_PUBLIC_KEY: the 32 bytes of an Ed25519 key in base64url. */
+/**
+ * The platform that signs who signed in (PLATFORM_PUBLIC_KEY and PLATFORM_URL): its public keys and its origin, where
+ * people are sent to sign in and out.
+ */
+export interface PlatformAuth {
+  publicKeys: readonly KeyObject[];
+  url: string;
+}
+
+/** A public key of the platform from PLATFORM_PUBLIC_KEY: the 32 bytes of an Ed25519 key in base64url. */
 export function platformKey(publicKey: string): KeyObject {
   return createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: publicKey }, format: 'jwk' });
 }
@@ -43,13 +52,21 @@ function json(segment: string): Record<string, unknown> | null {
   }
 }
 
+function signedBy(input: string, signature: string, key: KeyObject): boolean {
+  try {
+    return verify(null, Buffer.from(input), key, Buffer.from(signature, 'base64url'));
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Checks a token of the platform: the signature with its key, then that it names this `audience`, a Discord user, and
- * a life of at most a minute that holds now (with 30 seconds of clock skew for `iat`).
+ * Checks a token of the platform: the signature with one of its keys, then that it names this `audience`, a Discord
+ * user, and a life of at most a minute that holds now (with 30 seconds of clock skew for `iat`).
  */
 export function verifyPlatformToken(
   token: string,
-  key: KeyObject,
+  keys: readonly KeyObject[],
   audience: string,
   now: Date,
 ): { ok: true; claims: PlatformClaims } | { ok: false; reason: PlatformRefusal } {
@@ -60,13 +77,7 @@ export function verifyPlatformToken(
   const payload = json(p);
   if (header === null || payload === null) return { ok: false, reason: 'malformed' };
   if (header.alg !== 'EdDSA') return { ok: false, reason: 'algorithm' };
-  let valid: boolean;
-  try {
-    valid = verify(null, Buffer.from(`${h}.${p}`), key, Buffer.from(s, 'base64url'));
-  } catch {
-    valid = false;
-  }
-  if (!valid) return { ok: false, reason: 'signature' };
+  if (!keys.some((key) => signedBy(`${h}.${p}`, s, key))) return { ok: false, reason: 'signature' };
   const { aud, sub, iat, exp, jti } = payload;
   if (aud !== audience) return { ok: false, reason: 'audience' };
   if (typeof sub !== 'string' || !SNOWFLAKE.test(sub)) return { ok: false, reason: 'subject' };

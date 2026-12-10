@@ -37,10 +37,10 @@ async function platformPortal() {
   const { logger, lines } = captureLogger();
   const e = await portalEnv(db, {
     logger,
-    platform: { key: platformKey(keys.publicKey), url: 'https://platform.example.org' },
+    platform: { publicKeys: [platformKey(keys.publicKey)], url: 'https://platform.example.org' },
     loginMethods: [
       new PlatformLogin({
-        key: platformKey(keys.publicKey),
+        keys: [platformKey(keys.publicKey)],
         audience: PORTAL_ORIGIN,
         errorUrl: PORTAL_DISCORD_AREA.errorUrl,
         now: () => NOW,

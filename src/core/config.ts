@@ -11,7 +11,7 @@ import {
   type AiModelId,
   type Effort,
 } from './ai/models.ts';
-import { platformKey } from './web/platformToken.ts';
+import { platformKey, type PlatformAuth } from './web/platformToken.ts';
 
 const snowflake = z.string().regex(/^\d{17,20}$/, 'must be a Discord ID');
 const emptyAsUnset = (v: unknown) => (v === '' ? undefined : v);
@@ -53,6 +53,7 @@ function isPlatformKey(value: string): boolean {
 }
 
 const PORTAL_ORIGIN_RULE = 'must be an origin like https://portal.example.org (http only for localhost)';
+const PLATFORM_ORIGIN_RULE = 'must be an origin like https://platform.example.org (http only for localhost)';
 
 /** A public address: an origin only (no path), https, or http for localhost while developing. */
 function isPanelOrigin(value: string): boolean {
@@ -167,7 +168,10 @@ const schema = z
       emptyAsUnset,
       z.string().refine(isPlatformKey, PLATFORM_KEY_RULE).optional(),
     ),
-    PLATFORM_URL: z.preprocess(emptyAsUnset, z.string().refine(isPanelOrigin, PORTAL_ORIGIN_RULE).optional()),
+    PLATFORM_URL: z.preprocess(
+      emptyAsUnset,
+      z.string().refine(isPanelOrigin, PLATFORM_ORIGIN_RULE).optional(),
+    ),
     MONITOR_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).optional()),
     PORTAL_MEDIA_DIR: z.preprocess(
       emptyAsUnset,
@@ -419,10 +423,11 @@ export interface Config {
   portalPublicUrl: string | undefined;
   /** Port of the portal's listener inside the compose network (the hostname of the portal in the tunnel). */
   portalPort: number;
-  /** The platform that signs who signed in (docs/install.md, "Platform mode"): its Ed25519 public key (base64url). */
-  platformPublicKey: string | undefined;
-  /** The origin of that platform: where staff and members are sent to sign in. */
-  platformUrl: string | undefined;
+  /**
+   * The platform that signs who signed in (docs/install.md, "Platform mode"), from PLATFORM_PUBLIC_KEY and PLATFORM_URL;
+   * null without them. The one place that decides the mode: the panel and the portal take it from here.
+   */
+  platform: PlatformAuth | null;
   /**
    * Port of the internal listener of /healthz and /metrics, for the compose network only (never published); null
    * when the listener is off because MONITOR_PORT is unset and 8083 is taken.
@@ -479,8 +484,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     adminPort: e.ADMIN_PORT,
     portalPublicUrl: e.PORTAL_PUBLIC_URL,
     portalPort: e.PORTAL_PORT,
-    platformPublicKey: e.PLATFORM_PUBLIC_KEY,
-    platformUrl: e.PLATFORM_URL,
+    platform:
+      e.PLATFORM_PUBLIC_KEY !== undefined && e.PLATFORM_URL !== undefined
+        ? { publicKeys: [platformKey(e.PLATFORM_PUBLIC_KEY)], url: e.PLATFORM_URL }
+        : null,
     monitorPort: monitorPortOf(e),
     portalOpen: e.PORTAL_OPEN,
     portalMediaDir: e.PORTAL_MEDIA_DIR,
