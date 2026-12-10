@@ -196,13 +196,17 @@ Discord, a form in progress on Discord, a link request, a panel session opened w
   A browser that already has a live panel session of the same person keeps it.
 - **Platform identities** (`src/core/web/platformToken.ts`; section "Platform mode" of docs/install.md). When
   `PLATFORM_PUBLIC_KEY` and `PLATFORM_URL` are set, a platform signs who signed in: an EdDSA JWT (Ed25519, 60 seconds
-  at most) whose `aud` is the exact address of the area and whose `sub` is the Discord user ID. The panel reads it from
-  the header `Frostpact-Identity` on every request and decides each time whether the person is staff, so it keeps no
-  session and sets no cookie: the proxy of the platform removes every cookie, and the identity must come from the
-  platform on every request, not from a state kept here. Only the API of the panel is guarded (`401 signed_out`); its
-  pages are served without the header. The portal takes the token once, from the callback of the platform, accepts each
-  `jti` once and then opens its usual session. The streams check the person again and close
-  with `signed_out`. Without the two variables none of this is mounted.
+  at most) whose `aud` is the exact address of the area and whose `sub` is the Discord user ID. `Config.platform` is
+  the one place that decides the mode; it holds one public key, or two during a rotation (a token signed by either
+  passes). The panel reads the token from the header `Frostpact-Identity` on every request and decides each time
+  whether the person is staff, so it keeps no session and sets no cookie: the proxy of the platform removes every
+  cookie, and the identity must come from the platform on every request, not from a state kept here. A subject it
+  refuses (outside the server, not staff) stays refused for 30 seconds in memory, so a good token of a stranger does
+  not cost a call to Discord on every request. Only the API of the panel is guarded (`401 signed_out`); its pages are
+  served without the header. The portal starts the sign-in itself (`/auth/platform/login`): a signed cookie with a
+  random nonce ties the code the platform sends back to `/auth/platform/callback` to the browser that started it
+  (against login CSRF); it accepts each `jti` once and then opens its usual session. The streams check the person
+  again and close with `signed_out`. Without the two variables none of this is mounted.
 
 ## The chat bridge
 
