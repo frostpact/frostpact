@@ -110,7 +110,7 @@ export async function startApp(config: Config): Promise<() => Promise<void>> {
     logger,
     now: () => new Date(),
   });
-  // Without PLATFORM_TOKEN there is no credits service and nothing is registered.
+  // Without PLATFORM_TOKEN there is no credits service: the two credits jobs get an idle handler and no row is created.
   const credits = createCreditsService({ config, db: dbh.db, scheduler, logger, now: () => new Date() });
   await credits?.start();
   if (credits) registerCreditsMetrics({ registry: metrics, credits, logger });
