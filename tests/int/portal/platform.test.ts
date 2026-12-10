@@ -215,7 +215,7 @@ describe('GET /auth/platform/callback', () => {
   });
 
   it('refuses the same code a second time, without a cookie', async () => {
-    const { e, start, callback } = await platformPortal();
+    const { e, lines, start, callback } = await platformPortal();
     await e.approved(ANA, e.elm.id, 'R2', '411111111', { nickname: 'Ana' });
     const begun = await start();
     const code = token(ANA, { nonce: begun.nonce });
@@ -224,9 +224,12 @@ describe('GET /auth/platform/callback', () => {
     expect(again.headers.get('Location')).toBe('/portal/signin?error=expired');
     expect(setCookie(again, PORTAL_SESSION_COOKIE)).toBeNull();
     expect(await db.select().from(webSessions)).toHaveLength(1);
+    expect(
+      lines.filter((l) => l.includes('portal platform sign-in refused') && l.includes('"reason":"reused"')),
+    ).toHaveLength(1);
   });
 
-  it('refuses a code for the panel, an expired one, one of another key and an oversized one', async () => {
+  it('refuses a code for the panel, an expired one, one of another key and an empty one', async () => {
     const { e, lines, start, callback } = await platformPortal();
     await e.approved(ANA, e.elm.id, 'R2', '411111111', { nickname: 'Ana' });
     const { nonce, cookie } = await start();
@@ -235,7 +238,6 @@ describe('GET /auth/platform/callback', () => {
       token(ANA, { aud: ORIGIN, nonce, jti: 'jti-aud-0123456789' }),
       token(ANA, { iat: nowS - 120, exp: nowS - 60, nonce, jti: 'jti-exp-0123456789' }),
       token(ANA, { nonce, jti: 'jti-key-0123456789' }, other.privateKey),
-      'a'.repeat(4097),
       '',
     ];
     for (const code of bad) {
@@ -248,9 +250,30 @@ describe('GET /auth/platform/callback', () => {
     expect(log).toContain('"reason":"audience"');
     expect(log).toContain('"reason":"expired"');
     expect(log).toContain('"reason":"signature"');
+    expect(log).toContain('"reason":"malformed"');
     expect(log).not.toContain('jti-');
     expect(log).not.toContain('eyJ');
     expect(log).not.toContain(nonce);
+  });
+
+  describe.each([
+    [4096, 'signature'],
+    [4097, 'malformed'],
+  ] as const)('a code of %i characters', (length, reason) => {
+    it(`is refused as ${reason}: over 4096 before verifying, exactly 4096 verified`, async () => {
+      const { e, lines, start, callback } = await platformPortal();
+      await e.approved(ANA, e.elm.id, 'R2', '411111111', { nickname: 'Ana' });
+      const { nonce, cookie } = await start();
+      const good = token(ANA, { nonce });
+      const res = await callback(`${good}${'a'.repeat(length - good.length)}`, cookie);
+      expect(res.headers.get('Location')).toBe('/portal/signin?error=expired');
+      expect(setCookie(res, PORTAL_SESSION_COOKIE)).toBeNull();
+      expect(
+        lines.filter(
+          (l) => l.includes('portal platform sign-in refused') && l.includes(`"reason":"${reason}"`),
+        ),
+      ).toHaveLength(1);
+    });
   });
 
   it('sends a user who is not in the server to not_in_server', async () => {
