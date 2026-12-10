@@ -404,6 +404,32 @@ describe('loadConfig, portal module', () => {
     PORTAL_PUBLIC_URL: 'https://portal.example.org',
   };
 
+  it('refuses a panel on the origin of the portal', () => {
+    expect(() =>
+      loadConfig({
+        ...portal,
+        ADMIN_PUBLIC_URL: 'https://example.org/panel',
+        PORTAL_PUBLIC_URL: 'https://example.org',
+      }),
+    ).toThrow(
+      /ADMIN_PUBLIC_URL: the panel needs an origin of its own, not the portal's \(PORTAL_PUBLIC_URL\)/,
+    );
+    expect(
+      loadConfig({
+        ...portal,
+        ADMIN_PUBLIC_URL: 'https://admin.example.org',
+        PORTAL_PUBLIC_URL: 'https://example.org',
+      }).adminPublicUrl,
+    ).toBe('https://admin.example.org');
+    expect(
+      loadConfig({
+        ...portal,
+        ADMIN_PUBLIC_URL: 'https://example.org/panel',
+        PORTAL_PUBLIC_URL: 'https://portal.example.org',
+      }).adminPublicUrl,
+    ).toBe('https://example.org/panel');
+  });
+
   it('needs the admin module, PORTAL_PUBLIC_URL and DISCORD_CLIENT_SECRET', () => {
     expect(() => loadConfig({ ...portal, ENABLED_MODULES: 'structure,members,portal' })).toThrow(
       /ENABLED_MODULES: The portal module needs the admin module: add admin to ENABLED_MODULES/,
