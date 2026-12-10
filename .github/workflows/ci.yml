@@ -174,7 +174,14 @@ jobs:
       - if: steps.previous.outputs.tag != ''
         env:
           PREVIOUS: ${{ steps.previous.outputs.tag }}
+          ROLLBACK_REPORT_DIR: ${{ runner.temp }}/rollback-report
         run: bash scripts/check-rollback.sh "$PREVIOUS"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rollback-playwright-report
+          path: ${{ runner.temp }}/rollback-report
+          retention-days: 7
 
   # On a pull request the image is built without push: the web stage of the Dockerfile is checked before main.
   image-check:
