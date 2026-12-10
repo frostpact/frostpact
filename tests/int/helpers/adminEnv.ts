@@ -329,6 +329,7 @@ export async function adminEnv<P extends PlayerDataProvider = FakePlayerData>(
     }),
     donations,
     aiSettings: ai.settings,
+    credits: null,
     limits: { backfillDays: giftDeps.backfillDays, maxFarmAccounts: membersDeps.maxFarmAccounts },
     audit,
     setup: e.setup,

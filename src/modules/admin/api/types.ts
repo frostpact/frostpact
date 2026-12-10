@@ -594,6 +594,17 @@ export interface AiSettingsInfo {
   models: AiModelView[];
   /** The AI features turned on. */
   features: AiFeatureSettingsView[];
+  /** The credits of the writing help; null when the installation has no platform credits. */
+  credits: AiCreditsView | null;
+}
+/** The credits as the local database holds them. */
+export interface AiCreditsView {
+  balance: number;
+  /** Taken by uses in progress (already out of the balance). */
+  reserved: number;
+  /** Spent and not sent to the platform yet. */
+  unsent: number;
+  syncedAt: ISO | null;
 }
 /** A save of Settings → AI: every field, null for the value of the environment. */
 export interface AiSettingsBody {

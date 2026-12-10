@@ -17,6 +17,7 @@ import { fmtDateTime } from '@shared/lib/format';
 import { EmptyState, Input, PageHeader, Select, Skeleton } from '@shared/ui';
 import {
   bodyOf,
+  creditsLine,
   effortsFor,
   estimate,
   formOf,
@@ -45,6 +46,9 @@ export default function AiSettingsPage() {
         }
         subtitle="The model, the effort, the monthly budget and the hourly limit of each AI feature. A value saved here wins over the environment."
       />
+      {query.data?.credits && (
+        <p className="mb-4 text-sm text-ink-muted">{creditsLine(query.data.credits)}</p>
+      )}
       {query.isPending ? (
         <div aria-busy="true">
           <Skeleton className="h-80 w-full" />
