@@ -34,8 +34,9 @@ export function createPortalModule(): BotModule {
       const method =
         platform !== null
           ? new PlatformLogin({
-              keys: platform.publicKeys,
+              platform,
               audience: portalPublicUrl,
+              secret: discordClientSecret,
               errorUrl: PORTAL_DISCORD_AREA.errorUrl,
               now: () => new Date(),
               logger: ctx.logger,

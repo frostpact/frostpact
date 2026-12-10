@@ -284,9 +284,8 @@ export function createPortalApp(deps: PortalDeps): {
           brand: deps.brand,
           title: `${deps.brand} Portal`,
           base: '/',
-          ...(deps.platform !== null && {
-            signIn: `${deps.platform.url}/auth/sign-in?to=${encodeURIComponent(deps.publicUrl)}`,
-          }),
+          // The sign-in starts here, which ties it to this browser with a nonce, then goes to the platform.
+          ...(deps.platform !== null && { signIn: '/auth/platform/login' }),
         },
       }),
     );

@@ -8,6 +8,8 @@ export interface PlatformClaims {
   sub: string;
   jti: string;
   exp: number;
+  /** The nonce of the browser that started the sign-in of the portal (/auth/platform/login); the panel has none. */
+  nonce?: string;
 }
 
 /** Why a token was refused, for the log: never the token itself. */
@@ -40,6 +42,8 @@ export function platformKey(publicKey: string): KeyObject {
 
 const SEGMENT = /^[A-Za-z0-9_-]+$/;
 const SNOWFLAKE = /^\d{17,20}$/;
+/** The form of a `jti` and of a `nonce`. */
+const RANDOM_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
 function json(segment: string): Record<string, unknown> | null {
   try {
@@ -78,7 +82,7 @@ export function verifyPlatformToken(
   if (header === null || payload === null) return { ok: false, reason: 'malformed' };
   if (header.alg !== 'EdDSA') return { ok: false, reason: 'algorithm' };
   if (!keys.some((key) => signedBy(`${h}.${p}`, s, key))) return { ok: false, reason: 'signature' };
-  const { aud, sub, iat, exp, jti } = payload;
+  const { aud, sub, iat, exp, jti, nonce } = payload;
   if (aud !== audience) return { ok: false, reason: 'audience' };
   if (typeof sub !== 'string' || !SNOWFLAKE.test(sub)) return { ok: false, reason: 'subject' };
   if (
@@ -87,12 +91,13 @@ export function verifyPlatformToken(
     !Number.isInteger(iat) ||
     !Number.isInteger(exp) ||
     typeof jti !== 'string' ||
-    !/^[A-Za-z0-9_-]{16,64}$/.test(jti)
+    !RANDOM_ID.test(jti) ||
+    (nonce !== undefined && (typeof nonce !== 'string' || !RANDOM_ID.test(nonce)))
   )
     return { ok: false, reason: 'malformed' };
   const t = Math.floor(now.getTime() / 1000);
   if (exp - iat > PLATFORM_TOKEN_MAX_LIFE_S || exp <= iat) return { ok: false, reason: 'too_long' };
   if (iat > t + PLATFORM_CLOCK_SKEW_S) return { ok: false, reason: 'not_yet_valid' };
   if (exp <= t) return { ok: false, reason: 'expired' };
-  return { ok: true, claims: { sub, jti, exp } };
+  return { ok: true, claims: { sub, jti, exp, ...(typeof nonce === 'string' && { nonce }) } };
 }
