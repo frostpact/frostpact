@@ -51,7 +51,7 @@ async function platformEnv(over: Partial<AdminDeps> = {}) {
     publicUrl: PANEL,
     loginMethods: [new TestLogin()],
     ...over,
-    platform: { key: platformKey(keys.publicKey), url: 'https://platform.example.org' },
+    platform: { publicKeys: [platformKey(keys.publicKey)], url: 'https://platform.example.org' },
   });
   e.app.post('/api/admin/probe', async (c) => c.json({ ok: true }));
   const request = (

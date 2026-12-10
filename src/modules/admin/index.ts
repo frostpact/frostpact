@@ -31,7 +31,7 @@ export function createAdminModule(): BotModule {
         logger: ctx.logger,
       });
       const { app, closeStreams } = createAdminApp(
-        createAdminDeps(ctx, ctx.config.platformPublicKey === undefined ? [discord] : []),
+        createAdminDeps(ctx, ctx.config.platform === null ? [discord] : []),
       );
       ctx.web.add('admin', ctx.config.adminPort, app, closeStreams);
     },

@@ -48,8 +48,7 @@ describe('loadConfig', () => {
       adminPort: 8081,
       portalPublicUrl: undefined,
       portalPort: 8082,
-      platformPublicKey: undefined,
-      platformUrl: undefined,
+      platform: null,
       monitorPort: 8083,
       portalOpen: false,
       portalMediaDir: '/var/cache/frostpact-media',
@@ -606,19 +605,19 @@ describe('platform mode', () => {
   const { publicKey } = testPlatformKeys();
   const platform = { ...base, PLATFORM_PUBLIC_KEY: publicKey, PLATFORM_URL: 'https://platform.example.org' };
 
+  /** The public keys of the platform of a configuration, back in the form of PLATFORM_PUBLIC_KEY. */
+  const keysOf = (config: ReturnType<typeof loadConfig>) =>
+    config.platform?.publicKeys.map((k) => k.export({ format: 'jwk' }).x);
+
   it('takes the key and the address of the platform', () => {
-    expect(loadConfig(platform)).toMatchObject({
-      platformPublicKey: publicKey,
-      platformUrl: 'https://platform.example.org',
-    });
+    const config = loadConfig(platform);
+    expect(config.platform?.url).toBe('https://platform.example.org');
+    expect(keysOf(config)).toEqual([publicKey]);
   });
 
   it('is off without both variables', () => {
-    expect(loadConfig(base)).toMatchObject({ platformPublicKey: undefined, platformUrl: undefined });
-    expect(loadConfig({ ...base, PLATFORM_PUBLIC_KEY: '', PLATFORM_URL: '' })).toMatchObject({
-      platformPublicKey: undefined,
-      platformUrl: undefined,
-    });
+    expect(loadConfig(base).platform).toBeNull();
+    expect(loadConfig({ ...base, PLATFORM_PUBLIC_KEY: '', PLATFORM_URL: '' }).platform).toBeNull();
   });
 
   it('needs both variables or neither', () => {
@@ -639,7 +638,7 @@ describe('platform mode', () => {
   });
 
   it('takes PLATFORM_URL only as an origin, https or local http', () => {
-    expect(loadConfig({ ...platform, PLATFORM_URL: 'http://localhost:8190' }).platformUrl).toBe(
+    expect(loadConfig({ ...platform, PLATFORM_URL: 'http://localhost:8190' }).platform?.url).toBe(
       'http://localhost:8190',
     );
     for (const v of [
@@ -647,7 +646,9 @@ describe('platform mode', () => {
       'https://platform.example.org/app',
       'platform.example.org',
     ]) {
-      expect(() => loadConfig({ ...platform, PLATFORM_URL: v })).toThrow(/PLATFORM_URL/);
+      expect(() => loadConfig({ ...platform, PLATFORM_URL: v })).toThrow(
+        'PLATFORM_URL: must be an origin like https://platform.example.org (http only for localhost)',
+      );
     }
   });
 });

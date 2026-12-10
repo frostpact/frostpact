@@ -175,7 +175,7 @@ const platformPanel = platformPublicKey
       ...env.deps,
       publicUrl: E2E_PLATFORM,
       loginMethods: [],
-      platform: { key: platformKey(platformPublicKey), url: 'http://localhost:8199' },
+      platform: { publicKeys: [platformKey(platformPublicKey)], url: 'http://localhost:8199' },
       directoryRefreshMs: 0,
     })
   : null;

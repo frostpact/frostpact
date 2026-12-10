@@ -12,7 +12,7 @@ const other = testPlatformKeys();
 const key = platformKey(keys.publicKey);
 const sign = (claims: Record<string, unknown>, header?: Record<string, unknown>) =>
   signPlatformToken(keys.privateKey, claims, header);
-const check = (token: string) => verifyPlatformToken(token, key, audience, now);
+const check = (token: string) => verifyPlatformToken(token, [key], audience, now);
 
 const valid = sign(good);
 const [h, p, s] = valid.split('.') as [string, string, string];

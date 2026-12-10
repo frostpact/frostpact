@@ -26,7 +26,8 @@ export class UsedTokens {
 }
 
 export interface PlatformLoginOptions {
-  key: KeyObject;
+  /** The public keys of the platform (PlatformAuth.publicKeys). */
+  keys: readonly KeyObject[];
   /** PORTAL_PUBLIC_URL: the `aud` the codes must name. */
   audience: string;
   errorUrl: (code: 'expired') => string;
@@ -50,7 +51,7 @@ export class PlatformLogin implements LoginMethod<PortalEnv> {
   }
 
   mount(app: Hono<PortalEnv>, onSubject: OnSubject): void {
-    const { key, audience, errorUrl, now, logger } = this.opts;
+    const { keys, audience, errorUrl, now, logger } = this.opts;
     app.get('/auth/platform/callback', async (c) => {
       const refuse = (reason: string) => {
         logger.info({ reason }, 'portal platform sign-in refused');
@@ -60,7 +61,7 @@ export class PlatformLogin implements LoginMethod<PortalEnv> {
       // The verifier has no size cap: a long value is refused before it is parsed.
       if (code.length > PLATFORM_IDENTITY_MAX_LENGTH) return refuse('malformed');
       const at = now();
-      const result = verifyPlatformToken(code, key, audience, at);
+      const result = verifyPlatformToken(code, keys, audience, at);
       if (!result.ok) return refuse(result.reason);
       if (!this.used.use(result.claims.jti, result.claims.exp, Math.floor(at.getTime() / 1000))) {
         return refuse('reused');
