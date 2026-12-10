@@ -125,6 +125,56 @@ jobs:
             web/test-results
           retention-days: 7
 
+  # Going back to the previous image keeps working: the migrations since the previous release only add, and the
+  # end-to-end stories of that release pass on the schema of this version (CONTRIBUTING.md, "Migrations").
+  compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: frostpact
+          POSTGRES_PASSWORD: frostpact
+          POSTGRES_DB: frostpact_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U frostpact -d frostpact_test"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      E2E_DATABASE_URL: postgres://frostpact:frostpact@localhost:5432/frostpact_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            web/pnpm-lock.yaml
+      # The newest version tag before this commit: on a tag vX.Y.Z, the release before it.
+      - name: The previous release
+        id: previous
+        run: |
+          set -euo pipefail
+          tag="$(git tag --list 'v*' --merged HEAD --no-contains HEAD --sort=-v:refname | sed -n 1p)"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "previous release: ${tag:-none, nothing to check}"
+      - if: steps.previous.outputs.tag != ''
+        run: pnpm install --frozen-lockfile
+      - if: steps.previous.outputs.tag != ''
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.tag }}
+        run: node scripts/check-migrations.ts "$PREVIOUS"
+      - if: steps.previous.outputs.tag != ''
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.tag }}
+        run: bash scripts/check-rollback.sh "$PREVIOUS"
+
   # On a pull request the image is built without push: the web stage of the Dockerfile is checked before main.
   image-check:
     if: github.event_name == 'pull_request'
@@ -144,7 +194,7 @@ jobs:
   # The image of the repository: from main (latest and the sha) and from a version tag vX.Y.Z on main (X.Y.Z and the sha).
   image:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [neutral, check, e2e]
+    needs: [neutral, check, e2e, compat]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

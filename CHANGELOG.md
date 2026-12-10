@@ -11,6 +11,10 @@ All notable changes to Frostpact are listed here. The format follows
 - `frostpact_discord_cache_entries{cache}` on `/metrics`: what discord.js keeps in memory (`guilds`, `channels`,
   `threads`, `members`, `users`, `messages`).
 - `scripts/discord-cache-memory.ts` measures the memory of those caches for a server of a given size.
+- The CI checks that the latest release still works on the database of a new version: the new migrations only add
+  (`scripts/check-migrations.ts`), and the end-to-end stories of that release pass on the new schema
+  (`scripts/check-rollback.sh`). The rule is in CONTRIBUTING.md, "Migrations"; deploy/README.md says how to go back to
+  the release before.
 
 ### Changed
 
