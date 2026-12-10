@@ -10,6 +10,7 @@ import type {
 } from '@api/portal';
 import { ApiError, apiFetch } from '@shared/api/client';
 import { forgetSession, leaveTo } from '@portal/lib/session';
+import { pageMeta } from '@shared/platform';
 import { keys } from './keys';
 
 /** Ends the session of this browser. */
@@ -42,18 +43,30 @@ export async function deleteFlow<T>(identityId: string | undefined, remove: () =
   return result;
 }
 
-/** Sign out of this browser: the cache goes and the portal opens Sign in. */
-export function useLogout() {
-  const client = useQueryClient();
-  return useMutation({
+/**
+ * Sign out of this browser: the portal ends its session, the cache goes and the portal opens Sign in. With a hosting
+ * platform (the page carries its address), the browser then goes to the platform, which ends the person's session
+ * there too.
+ */
+export function logoutOptions(
+  client: QueryClient,
+  go: (url: string) => void = leaveTo,
+  platformSignOut: string | null = pageMeta('sign-out'),
+) {
+  return {
     mutationFn: () => logoutFlow(client.getQueryData<PortalMe>(keys.me())?.identityId, signOut),
     onSuccess: () => {
       // Leave first: the empty cache reads /me again, and that 401 must not say "session ended".
       forgetSession();
-      leaveTo('/portal/signin');
+      go(platformSignOut ?? '/portal/signin');
       client.clear();
     },
-  });
+  };
+}
+
+export function useLogout() {
+  const client = useQueryClient();
+  return useMutation(logoutOptions(client));
 }
 
 /**

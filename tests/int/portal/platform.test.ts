@@ -274,10 +274,11 @@ describe('GET /auth/platform/callback', () => {
 });
 
 describe('the pages of the portal in platform mode', () => {
-  it('send Sign in to the start of the sign-in of the portal itself', async () => {
+  it('send Sign in to the start of the sign-in of the portal itself, and Sign out to the platform', async () => {
     const e = await portalEnv(db, { webRoot: build(), platform: PLATFORM });
     const html = await (await e.portalGet('/portal/signin')).text();
     expect(html).toContain('<meta name="sign-in" content="/auth/platform/login" />');
+    expect(html).toContain('<meta name="sign-out" content="https://platform.example.org/auth/sign-out" />');
   });
 
   it('carry no sign-in meta without a platform', async () => {

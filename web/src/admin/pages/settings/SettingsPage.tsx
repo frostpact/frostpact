@@ -1,6 +1,7 @@
 /**
  * Settings (/settings): the profile, how the panel looks, the limits of the bot and its
- * catalog of events, who can do what, and Sign out of this browser or of every one.
+ * catalog of events, who can do what, and Sign out of this browser or of every one (with a hosting platform, which
+ * keeps no session here, Sign out only).
  */
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -33,6 +34,9 @@ export default function SettingsPage() {
   const toggleTheme = useUi((s) => s.toggleTheme);
   const [everywhere, setEverywhere] = useState(false);
   const info = settings.data;
+  // With a hosting platform the panel keeps no session (no end date): nothing to end everywhere, Sign out goes to the
+  // platform.
+  const ownSessions = me.sessionExpiresAt !== null;
 
   return (
     <div>
@@ -75,14 +79,16 @@ export default function SettingsPage() {
                 <LogOut className="h-3.5 w-3.5" />
                 Sign out
               </button>
-              <button
-                type="button"
-                className="btn-ghost btn-sm"
-                disabled={signOut.isPending}
-                onClick={() => setEverywhere(true)}
-              >
-                Sign out everywhere
-              </button>
+              {ownSessions && (
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  disabled={signOut.isPending}
+                  onClick={() => setEverywhere(true)}
+                >
+                  Sign out everywhere
+                </button>
+              )}
             </div>
           </Card>
 
@@ -202,15 +208,17 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      <ConfirmDialog
-        open={everywhere}
-        onClose={() => setEverywhere(false)}
-        danger
-        title="Sign out everywhere?"
-        confirmLabel="Sign out everywhere"
-        text="Every session of yours ends: this browser and every other one where you signed in to the panel."
-        onConfirm={() => signOut.mutate({ everywhere: true })}
-      />
+      {ownSessions && (
+        <ConfirmDialog
+          open={everywhere}
+          onClose={() => setEverywhere(false)}
+          danger
+          title="Sign out everywhere?"
+          confirmLabel="Sign out everywhere"
+          text="Every session of yours ends: this browser and every other one where you signed in to the panel."
+          onConfirm={() => signOut.mutate({ everywhere: true })}
+        />
+      )}
     </div>
   );
 }

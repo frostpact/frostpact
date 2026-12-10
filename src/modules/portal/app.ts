@@ -284,8 +284,12 @@ export function createPortalApp(deps: PortalDeps): {
           brand: deps.brand,
           title: `${deps.brand} Portal`,
           base: '/',
-          // The sign-in starts here, which ties it to this browser with a nonce, then goes to the platform.
-          ...(deps.platform !== null && { signIn: '/auth/platform/login' }),
+          // The sign-in starts here, which ties it to this browser with a nonce, then goes to the platform; Sign out
+          // ends the session of the portal, then the one of the platform.
+          ...(deps.platform !== null && {
+            signIn: '/auth/platform/login',
+            signOut: `${deps.platform.url}/auth/sign-out`,
+          }),
         },
       }),
     );
