@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { aiCalls, aiSettings, aiUsage, auditLog } from '../../../src/core/db/schema.ts';
 import type { AiSettingsInfo } from '../../../src/modules/admin/api/types.ts';
+import { creditsEnv } from '../helpers/creditsEnv.ts';
 import { testIdentity } from '../../helpers/people.ts';
 import { adminEnv, PERSONAS } from '../helpers/adminEnv.ts';
 import { openTestDb, truncateAll } from '../helpers/db.ts';
@@ -210,5 +211,23 @@ describe('the AI settings of the panel', () => {
     const res = await e.get(PATH, await e.signIn('root'));
     expect(res.status).toBe(404);
     expect((await errorOf(res)).message).toBe('This part of the bot is turned off.');
+  });
+
+  it('has no credits without the platform', async () => {
+    const e = await adminEnv(db);
+    expect((await info(await e.get(PATH, await e.signIn('root')))).credits).toBeNull();
+  });
+
+  it('gives the balance, the credits in use, the unsent spends and the last sync with the platform', async () => {
+    const { credits, store } = await creditsEnv(db, 40);
+    await store.reserve(5);
+    const on = await adminEnv(db, { credits });
+    const got = await info(await on.get(PATH, await on.signIn('root')));
+    expect(got.credits).toEqual({
+      balance: 35,
+      reserved: 5,
+      unsent: 0,
+      syncedAt: '2026-12-06T09:00:00.000Z',
+    });
   });
 });

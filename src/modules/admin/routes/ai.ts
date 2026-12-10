@@ -16,6 +16,7 @@ export function mountAiRoutes(app: Hono<AdminEnv>, s: AdminServices): void {
     settings: deps.aiSettings,
     identities: deps.identities,
     now: deps.now,
+    credits: deps.credits,
   });
 
   const usage = new AiUsageReader({ db: deps.db, settings: deps.aiSettings, identities: deps.identities });

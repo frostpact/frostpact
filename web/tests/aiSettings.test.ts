@@ -3,6 +3,7 @@ import type { AiFeatureSettingsView, AiModelView } from '@api/admin';
 import { fmtUsd } from '@admin/lib/ai';
 import {
   bodyOf,
+  creditsLine,
   effortsFor,
   estimate,
   formOf,
@@ -136,5 +137,24 @@ describe('the form when the settings change under it', () => {
     const edited = withModel(formOf(view), models, 'claude-sonnet-5-5', false);
     const typed = { ...edited, userLimitPerHour: { value: '12', env: false } };
     expect(reconcile(view, other, typed)).toBe(typed);
+  });
+});
+
+describe('creditsLine', () => {
+  const at = '2026-12-06T09:00:00.000Z';
+  it('gives the balance, what is not sent yet and the last sync', () => {
+    expect(creditsLine({ balance: 35, reserved: 0, unsent: 2, syncedAt: at })).toMatch(
+      /^Credits: 35 \(2 not sent yet\), last sync .+\.$/,
+    );
+  });
+  it('leaves out the unsent part when there is none, and says so when it never synced', () => {
+    expect(creditsLine({ balance: 35, reserved: 0, unsent: 0, syncedAt: null })).toBe(
+      'Credits: 35, not synced yet.',
+    );
+  });
+  it('mentions the credits in use only when there are some', () => {
+    expect(creditsLine({ balance: 35, reserved: 3, unsent: 0, syncedAt: null })).toBe(
+      'Credits: 35 (3 in use), not synced yet.',
+    );
   });
 });

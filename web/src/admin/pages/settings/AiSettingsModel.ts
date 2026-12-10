@@ -1,4 +1,12 @@
-import type { AiEffort, AiFeature, AiFeatureSettingsView, AiModelView, AiSettingsBody } from '@api/admin';
+import { fmtDateTime } from '@shared/lib/format';
+import type {
+  AiCreditsView,
+  AiEffort,
+  AiFeature,
+  AiFeatureSettingsView,
+  AiModelView,
+  AiSettingsBody,
+} from '@api/admin';
 
 /** A field of the form: its text, and whether it takes the value of the environment (sent as null). */
 export interface FieldState {
@@ -89,3 +97,13 @@ export const reconcile = (
   after: AiFeatureSettingsView,
   form: AiForm,
 ): AiForm => (isDirty(before, form) ? form : formOf(after));
+
+/** "Credits: 35 (2 not sent yet), last sync 6 Dec 2026, 09:00." For the line of Settings → AI when the credits are on. */
+export function creditsLine(credits: AiCreditsView): string {
+  const notes = [
+    credits.reserved > 0 ? `${credits.reserved} in use` : null,
+    credits.unsent > 0 ? `${credits.unsent} not sent yet` : null,
+  ].filter((n) => n !== null);
+  const sync = credits.syncedAt === null ? 'not synced yet' : `last sync ${fmtDateTime(credits.syncedAt)}`;
+  return `Credits: ${credits.balance}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}, ${sync}.`;
+}

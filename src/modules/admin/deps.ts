@@ -3,6 +3,7 @@ import { allianceRolesOf, type ActorService } from '../../core/actor.ts';
 import type { AuditLog } from '../../core/audit.ts';
 import { giftcodeRedeemOn } from '../../core/config.ts';
 import type { AiSettings } from '../../core/ai/settings.ts';
+import type { CreditsService } from '../../core/credits/service.ts';
 import type { Db } from '../../core/db/client.ts';
 import type { GuildGateway } from '../../core/gateway/types.ts';
 import type { IdentityRepo } from '../../core/identity/identityRepo.ts';
@@ -96,6 +97,8 @@ export interface AdminDeps {
   donations: DonationsService;
   /** The settings of the AI features (Settings → AI), shared with the translations. */
   aiSettings: AiSettings;
+  /** The credits of the writing help; null without PLATFORM_TOKEN. */
+  credits: Pick<CreditsService, 'status'> | null;
   /** The numbers of the configuration that Settings shows. */
   limits: SettingsLimits;
   /** The log of the bot: the panel writes in it only the rows of its exports (the members export, the attendance export, `notify: false`). */
@@ -229,6 +232,7 @@ export function createAdminDeps(ctx: ModuleContext, loginMethods: readonly Login
     }),
     donations: new DonationsService({ db: ctx.db, audit: ctx.audit, setup: ctx.setup }),
     aiSettings: ctx.ai.settings,
+    credits: ctx.credits,
     limits: {
       backfillDays: ctx.config.giftcodeBackfillDays,
       maxFarmAccounts: ctx.config.maxFarmAccounts,

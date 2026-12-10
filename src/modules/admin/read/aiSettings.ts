@@ -2,10 +2,11 @@ import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import { monthOf } from '../../../core/ai/ledger.ts';
 import { AI_MODELS, EFFORTS, isEffort, isModelId, type AiModel } from '../../../core/ai/models.ts';
 import type { AiFeature, AiSettings, SavedAiSettings } from '../../../core/ai/settings.ts';
+import type { CreditsService } from '../../../core/credits/service.ts';
 import type { Db } from '../../../core/db/client.ts';
 import { aiCalls, aiUsage } from '../../../core/db/schema.ts';
 import type { IdentityRepo } from '../../../core/identity/identityRepo.ts';
-import type { AiFeatureSettingsView, AiModelView, AiSettingsInfo } from '../api/types.ts';
+import type { AiCreditsView, AiFeatureSettingsView, AiModelView, AiSettingsInfo } from '../api/types.ts';
 import type { DirectorySnapshot } from '../directory.ts';
 import { answered } from './aiSql.ts';
 import { personRef, readPeople, type People } from './people.ts';
@@ -40,7 +41,16 @@ export class AiSettingsReader {
   private readonly identities: IdentityRepo;
   private readonly now: () => Date;
 
-  constructor(deps: { db: Db; settings: AiSettings; identities: IdentityRepo; now: () => Date }) {
+  private readonly credits: Pick<CreditsService, 'status'> | null;
+
+  constructor(deps: {
+    db: Db;
+    settings: AiSettings;
+    identities: IdentityRepo;
+    now: () => Date;
+    credits?: Pick<CreditsService, 'status'> | null;
+  }) {
+    this.credits = deps.credits ?? null;
     this.db = deps.db;
     this.settings = deps.settings;
     this.identities = deps.identities;
@@ -78,7 +88,14 @@ export class AiSettingsReader {
       features: saved.map(([feature, row]) =>
         this.view(feature, row, spent.find((r) => r.feature === feature)?.costUsd ?? 0, calls, people, dir),
       ),
+      credits: await this.creditsView(),
     };
+  }
+
+  private async creditsView(): Promise<AiCreditsView | null> {
+    if (this.credits === null) return null;
+    const { balance, reserved, unsent, syncedAt } = await this.credits.status();
+    return { balance, reserved, unsent, syncedAt: syncedAt?.toISOString() ?? null };
   }
 
   private view(
