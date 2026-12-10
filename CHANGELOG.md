@@ -15,6 +15,8 @@ All notable changes to Frostpact are listed here. The format follows
   (`scripts/check-migrations.ts`), and the end-to-end stories of that release pass on the new schema
   (`scripts/check-rollback.sh`). The rule is in CONTRIBUTING.md, "Migrations"; deploy/README.md says how to go back to
   the release before.
+- The images that the CI publishes are signed with cosign, without a key: README.md, "Verifying the image", has the
+  command that checks them.
 
 ### Changed
 

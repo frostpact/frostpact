@@ -378,7 +378,7 @@ The repository is public, so the CI checks that it names no installation and hol
   | `e2e` | pushes to `main`, version tags, pull requests | the Playwright stories on Chromium against the built web apps |
   | `compat` | pushes to `main`, version tags, pull requests | against the latest release: `scripts/check-migrations.ts`, then `scripts/check-rollback.sh` (CONTRIBUTING.md, "Migrations") |
   | `image-check` | pull requests | builds the image without pushing it |
-  | `image` | `main` and the tags `vX.Y.Z` on `main`, after the four checks | builds and pushes `ghcr.io/frostpact/frostpact` with the commit, and `latest` or the version |
+  | `image` | `main` and the tags `vX.Y.Z` on `main`, after the four checks | builds and pushes `ghcr.io/frostpact/frostpact` with the commit, and `latest` or the version, then signs it with cosign, keyless (README.md, "Verifying the image") |
 
-  The token of every job can only read, except `image` (packages); the actions are pinned to a commit, and the checkouts
-  keep no credentials.
+  The token of every job can only read, except `image` (packages, and the identity token that signs); the actions are
+  pinned to a commit, and the checkouts keep no credentials.

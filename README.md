@@ -66,6 +66,21 @@ docker compose -f docker-compose.prod.yml --env-file .env.production logs -f bot
 When the log says `bot ready`, run `/setup preview` and `/setup apply` on Discord, then `/alliance add` for each alliance.
 The whole path, from the Discord application to the portal, is in [docs/install.md](docs/install.md).
 
+## Verifying the image
+
+The CI signs every image it publishes with [cosign](https://docs.sigstore.dev/cosign/), without a key: Sigstore
+certifies that the signature comes from the workflow `.github/workflows/ci.yml` of this repository, on `main` or on a
+version tag, and its public log records it. With cosign 3 or later:
+
+```sh
+cosign verify ghcr.io/frostpact/frostpact:latest \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/frostpact/frostpact/\.github/workflows/ci\.yml@refs/(heads/main|tags/v[0-9]+\.[0-9]+\.[0-9]+)$'
+```
+
+The command fails for an image that this CI did not build and sign. The images of 0.3.0 and before have no
+signature.
+
 ## Documentation
 
 - [docs/install.md](docs/install.md): the Discord application, the server, every variable, the services, the backups.
