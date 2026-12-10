@@ -16,7 +16,7 @@ const snowflake = z.string().regex(/^\d{17,20}$/, 'must be a Discord ID');
 const emptyAsUnset = (v: unknown) => (v === '' ? undefined : v);
 const optionalUrl = z.preprocess(emptyAsUnset, z.url().optional());
 
-const PANEL_ORIGIN_RULE =
+const PANEL_ADDRESS_RULE =
   'must be an origin like https://admin.example.org, or an origin and a path like https://example.org/panel (http only for localhost)';
 const VAPID_PUBLIC_RULE = 'must be the public key of pnpm vapid:generate (base64url, 65 bytes)';
 const VAPID_PRIVATE_RULE = 'must be the private key of pnpm vapid:generate (base64url, 32 bytes)';
@@ -142,7 +142,7 @@ const schema = z
     DISCORD_CLIENT_SECRET: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
     ADMIN_PUBLIC_URL: z.preprocess(
       emptyAsUnset,
-      z.string().refine(isPanelAddress, PANEL_ORIGIN_RULE).optional(),
+      z.string().refine(isPanelAddress, PANEL_ADDRESS_RULE).optional(),
     ),
     ADMIN_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8081)),
     PORTAL_PUBLIC_URL: z.preprocess(
@@ -185,6 +185,19 @@ const schema = z
     ),
   })
   .superRefine((e, ctx) => {
+    // The cookies of the panel are `__Host-` cookies (Path=/): on the origin of the portal every script of the
+    // portal could drive the panel.
+    if (
+      e.ADMIN_PUBLIC_URL !== undefined &&
+      e.PORTAL_PUBLIC_URL !== undefined &&
+      new URL(e.ADMIN_PUBLIC_URL).origin === new URL(e.PORTAL_PUBLIC_URL).origin
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ADMIN_PUBLIC_URL'],
+        message: "the panel needs an origin of its own, not the portal's (PORTAL_PUBLIC_URL)",
+      });
+    }
     if (
       e.VAPID_PUBLIC_KEY !== undefined &&
       e.VAPID_PRIVATE_KEY !== undefined &&
