@@ -1,11 +1,25 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { webSessions } from '../../../src/core/db/schema.ts';
 import { PLATFORM_IDENTITY_HEADER, platformKey } from '../../../src/core/web/platformToken.ts';
 import { TestLogin } from '../../e2e/testLogin.ts';
 import { signPlatformToken, testPlatformKeys } from '../../helpers/platformTokens.ts';
 import { openTestDb, truncateAll } from '../helpers/db.ts';
 import { captureLogger } from '../helpers/logs.ts';
+import type { AdminDeps } from '../../../src/modules/admin/deps.ts';
 import { adminEnv, NOW, PERSONAS } from '../helpers/adminEnv.ts';
+
+// The real security module with clientIp counted: no route of the panel may ask for the IP of the client.
+const clientIpSpy = vi.hoisted(() => vi.fn());
+vi.mock('../../../src/core/web/security.ts', async (original) => {
+  const real = await original<typeof import('../../../src/core/web/security.ts')>();
+  return {
+    ...real,
+    clientIp: (c: Parameters<typeof real.clientIp>[0]) => {
+      clientIpSpy(c);
+      return real.clientIp(c);
+    },
+  };
+});
 
 const handle = openTestDb();
 const { db } = handle;
@@ -30,12 +44,13 @@ function token(sub: string, claims: Record<string, unknown> = {}, key = keys.pri
 }
 
 /** The panel in platform mode under /s/abc; the sign-in methods are passed on purpose: they must not be mounted. */
-async function platformEnv() {
+async function platformEnv(over: Partial<AdminDeps> = {}) {
   const { logger, lines } = captureLogger();
   const e = await adminEnv(db, {
     logger,
     publicUrl: PANEL,
     loginMethods: [new TestLogin()],
+    ...over,
     platform: { key: platformKey(keys.publicKey), url: 'https://platform.example.org' },
   });
   e.app.post('/api/admin/probe', async (c) => c.json({ ok: true }));
@@ -168,26 +183,89 @@ describe('the panel in platform mode', () => {
     await e.closeStreams();
   });
 
-  it('has no per-IP limit on any route', async () => {
+  it('asks for the IP of the client on no route', async () => {
     const e = await platformEnv();
+    clientIpSpy.mockClear();
     const routes = new Set(
       e.app.routes
-        .filter((r) => r.method !== 'ALL')
+        .filter((r) => r.method !== 'ALL' && !r.path.includes('*'))
         .map((r) => `${r.method} ${r.path.replace(/:[^/]+/g, 'x')}`),
     );
     expect(routes.size).toBeGreaterThan(20);
-    // Past 20 a minute from one IP, as the sign-in routes counted; no route may answer 429 for it.
+    // Every route once, with a good identity (the persona changes so none passes the changes a minute), the headers
+    // of a change, and an IP: a limit per IP behind the staff check would run clientIp.
+    const personas = [PERSONAS.root, PERSONAS.vik, PERSONAS.dax, PERSONAS.mira];
+    let n = 0;
     for (const route of routes) {
       const [method, path] = route.split(' ') as [string, string];
-      if (path.includes('*')) continue;
-      for (let i = 0; i < 25; i++) {
-        const res = await e.request(method, `/s/abc${path}`, null, { 'CF-Connecting-IP': '203.0.113.7' });
-        expect(res.status, route).not.toBe(429);
-      }
+      const res = await e.request(method, `/s/abc${path}`, token(personas[n++ % personas.length]!.id), {
+        'CF-Connecting-IP': '203.0.113.7',
+      });
+      expect(res.status, route).not.toBe(401);
+      expect(res.status, route).not.toBe(429);
     }
+    await e.closeStreams();
+    expect(clientIpSpy).not.toHaveBeenCalled();
     const login = await e.request('GET', '/s/abc/auth/test/login?as=dax', null, {
       'CF-Connecting-IP': '203.0.113.7',
     });
     expect(login.status).toBe(404);
+  });
+
+  it('closes a stream whose subject is no longer staff', async () => {
+    const e = await platformEnv({ sse: { recheckMs: 20 } });
+    const res = await e.request('GET', '/s/abc/api/admin/stream', token(PERSONAS.dax.id));
+    expect(res.status).toBe(200);
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    const until = async (re: RegExp) => {
+      while (!re.test(text)) {
+        const { done, value } = await reader.read();
+        if (done) return `${text}<end>`;
+        text += decoder.decode(value);
+      }
+      return text;
+    };
+    await until(/retry: 5000/);
+    await e.gw.removeRoles(PERSONAS.dax.id, [await e.role('r4', e.elm.id)]);
+    expect(await until(/never/)).toContain('event: signed_out\ndata: {}\n\n<end>');
+  });
+
+  it('logs why the instance refuses a good identity, never the token', async () => {
+    const e = await platformEnv();
+    e.gw.addMember('200000000000000050', {
+      displayName: 'Plain',
+      roleIds: [await e.role('member', e.elm.id)],
+    });
+    for (const [sub, reason] of [
+      ['200000000000000050', 'not_staff'],
+      ['200000000000000099', 'not_in_server'],
+    ] as const) {
+      const identity = token(sub);
+      const res = await e.request('GET', '/s/abc/api/admin/me', identity);
+      expect(res.status, reason).toBe(401);
+      expect(await code(res), reason).toBe('signed_out');
+      expect(res.headers.getSetCookie(), reason).toEqual([]);
+      expect(e.lines.some((l) => l.includes('platform identity refused') && l.includes(`"${reason}"`))).toBe(
+        true,
+      );
+      expect(e.lines.join('')).not.toContain(identity.slice(0, 60));
+    }
+  });
+
+  describe.each([
+    [4096, 'signature'],
+    [4097, 'malformed'],
+  ] as const)('a header of %i characters', (length, reason) => {
+    it(`is refused as ${reason}: over 4096 before verifying, exactly 4096 verified`, async () => {
+      const e = await platformEnv();
+      const good = token(PERSONAS.dax.id);
+      const res = await e.request('GET', '/s/abc/api/admin/me', `${good}${'a'.repeat(length - good.length)}`);
+      expect(res.status).toBe(401);
+      expect(e.lines.some((l) => l.includes('platform identity refused') && l.includes(`"${reason}"`))).toBe(
+        true,
+      );
+    });
   });
 });
