@@ -37,6 +37,7 @@ import { FakeWriter } from '../fakes/fakeWriter.ts';
 import { WRITING_TEST_DEFAULTS } from '../int/helpers/aiEnv.ts';
 import { truncateAll } from '../int/helpers/db.ts';
 import { adminEnv, PERSONAS } from '../int/helpers/adminEnv.ts';
+import { assertLocalDatabase } from '../helpers/localDatabase.ts';
 import { lookedUp } from '../fakes/accountData.ts';
 import { E2eLookup } from './lookup.ts';
 import { E2eRedeemer } from './redeemer.ts';
@@ -59,11 +60,7 @@ const url =
   'postgres://frostpact:frostpact@127.0.0.1:54329/frostpact_test';
 
 // It empties the tables: never against production or a database that is not on this machine.
-if (process.env.NODE_ENV === 'production')
-  throw new Error('the e2e server never runs with NODE_ENV=production');
-const host = new URL(url.replace(/^postgres(ql)?:/, 'http:')).hostname;
-if (host !== 'localhost' && host !== '127.0.0.1')
-  throw new Error(`the e2e server only runs on a local database, not ${host}`);
+assertLocalDatabase(url, 'the e2e server');
 
 const handle = createDb(url);
 await runMigrations(handle.db);
