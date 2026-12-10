@@ -29,8 +29,36 @@ export interface PlatformCreditsOptions {
 
 const responseSchema = z.object({
   accepted: z.array(z.string()).max(100),
-  balance: z.number().int().nonnegative(),
+  // An int4: a larger balance would make the UPDATE of the local balance fail on every round.
+  balance: z.number().int().nonnegative().max(2_147_483_647),
 });
+
+/** An answer with at most 100 uuids is far below this. */
+const MAX_BODY_BYTES = 64 * 1024;
+
+/** The body as text, or null when it is over the cap (the stream is then cancelled). */
+async function readCapped(res: Response): Promise<string | null> {
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    await res.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
 
 export function createPlatformCredits(opts: PlatformCreditsOptions): PlatformCredits {
   const endpoint = `${opts.url.replace(/\/+$/, '')}/api/instance/credits`;
@@ -72,7 +100,9 @@ export function createPlatformCredits(opts: PlatformCreditsOptions): PlatformCre
       }
       let body: unknown;
       try {
-        body = await res.json();
+        const text = await readCapped(res);
+        if (text === null) return { status: 'unavailable', reason: 'invalid response' };
+        body = JSON.parse(text);
       } catch {
         return { status: 'unavailable', reason: 'invalid response' };
       }
