@@ -54,6 +54,16 @@ describe('verifyPlatformToken', () => {
     expect(verifyPlatformToken(byNext, [key], audience, now)).toEqual({ ok: false, reason: 'signature' });
   });
 
+  it('gives the nonce of a code of the portal, and refuses one of the wrong form', () => {
+    const nonce = 'n'.repeat(43);
+    expect(check(sign({ ...good, nonce }))).toEqual({
+      ok: true,
+      claims: { sub: good.sub, jti: good.jti, exp: good.exp, nonce },
+    });
+    for (const bad of ['short', 'x'.repeat(65), 'with space 0123456789', 42, null])
+      expect(check(sign({ ...good, nonce: bad })), String(bad)).toEqual({ ok: false, reason: 'malformed' });
+  });
+
   it('refuses an exp equal to now', () => {
     expect(check(sign({ ...good, exp: t }))).toEqual({ ok: false, reason: 'expired' });
   });

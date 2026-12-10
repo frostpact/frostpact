@@ -18,6 +18,12 @@ describe('discordLoginUrl', () => {
     expect(discordLoginUrl('https://evil.example', signIn)).toBe(`${signIn}&returnTo=%2Fportal%2F`);
   });
 
+  it('starts at the sign-in of the portal itself when the page names it', () => {
+    expect(discordLoginUrl('/portal/events', '/auth/platform/login')).toBe(
+      '/auth/platform/login?returnTo=%2Fportal%2Fevents',
+    );
+  });
+
   it('encodes the page to come back to', () => {
     expect(discordLoginUrl('/portal/profile?tab=1')).toBe(
       '/auth/discord/login?returnTo=%2Fportal%2Fprofile%3Ftab%3D1',
