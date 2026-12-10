@@ -286,7 +286,7 @@ The `bridge` module (`src/modules/bridge/`) links Discord channels to the chat o
   (64 KB for a new forum post and for the notes of the writing help); the upload of an image is the one form, with its
   own limit.
 - **Content Security Policy.** Panel: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;
-  font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'none';
+  font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'none'; object-src 'none'; base-uri 'self';
   form-action 'self'; frame-ancestors 'none'`. The portal adds `blob:` to `img-src` (previews of images about to be
   sent) and allows `worker-src 'self'` for its service worker.
 - **Other headers.** `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`,
