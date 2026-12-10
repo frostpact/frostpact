@@ -11,6 +11,7 @@ import {
   type AiModelId,
   type Effort,
 } from './ai/models.ts';
+import { platformKey } from './web/platformToken.ts';
 
 const snowflake = z.string().regex(/^\d{17,20}$/, 'must be a Discord ID');
 const emptyAsUnset = (v: unknown) => (v === '' ? undefined : v);
@@ -38,6 +39,18 @@ function isKeyPair(publicKey: string, privateKey: string): boolean {
 
 const isKey = (v: string, bytes: number) =>
   /^[A-Za-z0-9_-]+$/.test(v) && Buffer.from(v, 'base64url').length === bytes;
+
+const PLATFORM_KEY_RULE = 'must be an Ed25519 public key: 32 bytes in base64url';
+
+function isPlatformKey(value: string): boolean {
+  if (!isKey(value, 32)) return false;
+  try {
+    platformKey(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const PORTAL_ORIGIN_RULE = 'must be an origin like https://portal.example.org (http only for localhost)';
 
@@ -150,6 +163,11 @@ const schema = z
       z.string().refine(isPanelOrigin, PORTAL_ORIGIN_RULE).optional(),
     ),
     PORTAL_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8082)),
+    PLATFORM_PUBLIC_KEY: z.preprocess(
+      emptyAsUnset,
+      z.string().refine(isPlatformKey, PLATFORM_KEY_RULE).optional(),
+    ),
+    PLATFORM_URL: z.preprocess(emptyAsUnset, z.string().refine(isPanelOrigin, PORTAL_ORIGIN_RULE).optional()),
     MONITOR_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).optional()),
     PORTAL_MEDIA_DIR: z.preprocess(
       emptyAsUnset,
@@ -196,6 +214,14 @@ const schema = z
         code: 'custom',
         path: ['ADMIN_PUBLIC_URL'],
         message: "the panel needs an origin of its own, not the portal's (PORTAL_PUBLIC_URL)",
+      });
+    }
+    if ((e.PLATFORM_PUBLIC_KEY === undefined) !== (e.PLATFORM_URL === undefined)) {
+      const missing = e.PLATFORM_PUBLIC_KEY === undefined ? 'PLATFORM_PUBLIC_KEY' : 'PLATFORM_URL';
+      ctx.addIssue({
+        code: 'custom',
+        path: [missing],
+        message: `is required with ${missing === 'PLATFORM_URL' ? 'PLATFORM_PUBLIC_KEY' : 'PLATFORM_URL'}`,
       });
     }
     if (
@@ -393,6 +419,10 @@ export interface Config {
   portalPublicUrl: string | undefined;
   /** Port of the portal's listener inside the compose network (the hostname of the portal in the tunnel). */
   portalPort: number;
+  /** The platform that signs who signed in (docs/install.md, "Platform mode"): its Ed25519 public key (base64url). */
+  platformPublicKey: string | undefined;
+  /** The origin of that platform: where staff and members are sent to sign in. */
+  platformUrl: string | undefined;
   /**
    * Port of the internal listener of /healthz and /metrics, for the compose network only (never published); null
    * when the listener is off because MONITOR_PORT is unset and 8083 is taken.
@@ -449,6 +479,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     adminPort: e.ADMIN_PORT,
     portalPublicUrl: e.PORTAL_PUBLIC_URL,
     portalPort: e.PORTAL_PORT,
+    platformPublicKey: e.PLATFORM_PUBLIC_KEY,
+    platformUrl: e.PLATFORM_URL,
     monitorPort: monitorPortOf(e),
     portalOpen: e.PORTAL_OPEN,
     portalMediaDir: e.PORTAL_MEDIA_DIR,

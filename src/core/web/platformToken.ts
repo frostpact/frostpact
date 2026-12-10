@@ -1,0 +1,82 @@
+import { createPublicKey, verify, type KeyObject } from 'node:crypto';
+
+/**
+ * What the platform signs: who signed in (`sub`, a Discord user id) for one address of this installation (`aud`), for
+ * at most a minute. A JWT with the EdDSA algorithm (Ed25519), so the platform can make it with any JWT library.
+ */
+export interface PlatformClaims {
+  sub: string;
+  jti: string;
+  exp: number;
+}
+
+/** Why a token was refused, for the log: never the token itself. */
+export type PlatformRefusal =
+  'malformed' | 'algorithm' | 'signature' | 'audience' | 'subject' | 'too_long' | 'not_yet_valid' | 'expired';
+
+/** The longest life of a token, from `iat` to `exp`, in seconds. */
+export const PLATFORM_TOKEN_MAX_LIFE_S = 60;
+/** How far ahead of this clock the platform's clock may be, in seconds. */
+export const PLATFORM_CLOCK_SKEW_S = 30;
+
+/** The public key of the platform from PLATFORM_PUBLIC_KEY: the 32 bytes of an Ed25519 key in base64url. */
+export function platformKey(publicKey: string): KeyObject {
+  return createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: publicKey }, format: 'jwk' });
+}
+
+const SEGMENT = /^[A-Za-z0-9_-]+$/;
+const SNOWFLAKE = /^\d{17,20}$/;
+
+function json(segment: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'));
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Checks a token of the platform: the signature with its key, then that it names this `audience`, a Discord user, and
+ * a life of at most a minute that holds now (with 30 seconds of clock skew for `iat`).
+ */
+export function verifyPlatformToken(
+  token: string,
+  key: KeyObject,
+  audience: string,
+  now: Date,
+): { ok: true; claims: PlatformClaims } | { ok: false; reason: PlatformRefusal } {
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts.every((p) => SEGMENT.test(p))) return { ok: false, reason: 'malformed' };
+  const [h, p, s] = parts as [string, string, string];
+  const header = json(h);
+  const payload = json(p);
+  if (header === null || payload === null) return { ok: false, reason: 'malformed' };
+  if (header.alg !== 'EdDSA') return { ok: false, reason: 'algorithm' };
+  let valid: boolean;
+  try {
+    valid = verify(null, Buffer.from(`${h}.${p}`), key, Buffer.from(s, 'base64url'));
+  } catch {
+    valid = false;
+  }
+  if (!valid) return { ok: false, reason: 'signature' };
+  const { aud, sub, iat, exp, jti } = payload;
+  if (aud !== audience) return { ok: false, reason: 'audience' };
+  if (typeof sub !== 'string' || !SNOWFLAKE.test(sub)) return { ok: false, reason: 'subject' };
+  if (
+    typeof iat !== 'number' ||
+    typeof exp !== 'number' ||
+    !Number.isInteger(iat) ||
+    !Number.isInteger(exp) ||
+    typeof jti !== 'string' ||
+    !/^[A-Za-z0-9_-]{16,64}$/.test(jti)
+  )
+    return { ok: false, reason: 'malformed' };
+  const t = Math.floor(now.getTime() / 1000);
+  if (exp - iat > PLATFORM_TOKEN_MAX_LIFE_S || exp <= iat) return { ok: false, reason: 'too_long' };
+  if (iat > t + PLATFORM_CLOCK_SKEW_S) return { ok: false, reason: 'not_yet_valid' };
+  if (exp <= t) return { ok: false, reason: 'expired' };
+  return { ok: true, claims: { sub, jti, exp } };
+}
