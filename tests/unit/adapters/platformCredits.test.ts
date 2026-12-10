@@ -48,11 +48,44 @@ describe('createPlatformCredits', () => {
     { accepted: [] },
     { balance: 3 },
     { accepted: [], balance: 1.5 },
+    { accepted: [], balance: 2_147_483_648 },
     { accepted: [1], balance: 1 },
     { accepted: Array.from({ length: 101 }, (_, i) => String(i)), balance: 1 },
   ])('treats %j as an invalid response', async (body) => {
     const { c } = client(json(body));
     expect(await c.sync([])).toEqual({ status: 'unavailable', reason: 'invalid response' });
+  });
+
+  it('accepts the largest balance of an int4', async () => {
+    const { c } = client(json({ accepted: [], balance: 2_147_483_647 }));
+    expect(await c.sync([])).toEqual({ status: 'ok', accepted: [], balance: 2_147_483_647 });
+  });
+
+  it('refuses a body whose Content-Length is over 64 KB without reading it', async () => {
+    const { c } = client(
+      async () =>
+        new Response(JSON.stringify({ accepted: [], balance: 1 }), {
+          status: 200,
+          headers: { 'Content-Length': String(64 * 1024 + 1) },
+        }),
+    );
+    expect(await c.sync([])).toEqual({ status: 'unavailable', reason: 'invalid response' });
+  });
+
+  it('stops reading a stream that goes over 64 KB and cancels it', async () => {
+    let cancelled = false;
+    const chunk = new TextEncoder().encode(' '.repeat(16 * 1024));
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const { c } = client(async () => new Response(body, { status: 200 }));
+    expect(await c.sync([])).toEqual({ status: 'unavailable', reason: 'invalid response' });
+    expect(cancelled).toBe(true);
   });
 
   it('treats a body that is not JSON as an invalid response', async () => {
