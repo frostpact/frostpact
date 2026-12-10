@@ -19,9 +19,13 @@ All notable changes to Frostpact are listed here. The format follows
   the release before.
 - The images that the CI publishes are signed with cosign, without a key: README.md, "Verifying the image", has the
   command that checks them.
+- The staff panel can live under a path of its address (`ADMIN_PUBLIC_URL=https://example.org/panel`), behind a proxy
+  that passes the path on. Without a path nothing changes.
 
 ### Changed
 
+- The Content-Security-Policy of the panel and the portal allows a `<base>` of the same origin (`base-uri 'self'`): the
+  entry pages now carry one, written by the server.
 - The bot keeps no Discord message in memory. discord.js kept the last 200 messages of every channel and thread, so a
   busy server made the bot grow, by about 30 MB for 80 busy channels. Every handler reads a message from its event or
   fetches it from Discord, as it already did for older messages. The users who are not members of the server leave

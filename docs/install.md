@@ -135,7 +135,7 @@ All of them come from `src/core/config.ts`. "Required with" names the module tha
 | `KOFI_VERIFICATION_TOKEN` | with `donations` | | The verification token of the Ko-fi webhooks (secret). |
 | `HTTP_PORT` | no | `8080` | The port of the webhook listener (Ko-fi). |
 | `DISCORD_CLIENT_SECRET` | with `admin`, `portal`, `bridge` | | The OAuth2 client secret (secret). The bot also derives from it the keys of the sign-in state and of the stored chat webhooks: after a change, sign-ins in progress fail once and the bot creates the webhooks again. |
-| `ADMIN_PUBLIC_URL` | with `admin` | | The origin of the staff panel, for example `https://admin.example.org`: no path, `http` only for `localhost`. |
+| `ADMIN_PUBLIC_URL` | with `admin` | | The public address of the staff panel: an origin, for example `https://admin.example.org`, or an origin and a path, for example `https://example.org/panel`, when a proxy serves the panel under that path and passes it on as it is. `http` only for `localhost`. The redirect of Discord is this address followed by `/auth/discord/callback`. |
 | `ADMIN_PORT` | no | `8081` | The port of the panel; different from `HTTP_PORT`. |
 | `PORTAL_PUBLIC_URL` | with `portal` | | The origin of the portal, for example `https://portal.example.org`; also the base of the personal links. |
 | `PORTAL_PORT` | no | `8082` | The port of the portal; different from `HTTP_PORT` and `ADMIN_PORT`. |
@@ -200,6 +200,8 @@ to the address of the visitor; never expose the ports directly, or every visitor
 2. Add public hostnames to the tunnel: the panel to `http://bot:8081`, the portal to `http://bot:8082`, the webhooks to
    `http://bot:8080` (or your `ADMIN_PORT`, `PORTAL_PORT`, `HTTP_PORT`; only `POST /webhooks/kofi` is served there; a WAF rule can let only that through).
 3. Add `tunnel` to `COMPOSE_PROFILES` and run `up -d`.
+
+If the panel lives under a path (`ADMIN_PUBLIC_URL=https://example.org/panel`), the proxy forwards `/panel/…` to the panel without stripping the path. The panel does not answer outside the path.
 
 Cloudflare sets `CF-Connecting-IP` by itself. The panel and the portal allow only their own scripts (Content Security
 Policy): turn off Rocket Loader and Web Analytics for their hostnames if the console of the browser shows blocked scripts.
