@@ -92,7 +92,7 @@ export function mountAuthRoutes(app: Hono<AdminEnv>, s: AdminServices): void {
   }
 
   // Sign out: the CSRF guard of the changes; 204 also when the session was already over.
-  app.use('/auth/logout', csrfGuard(deps.publicUrl), ...jsonBodyOnly());
+  app.use('/auth/logout', csrfGuard(new URL(deps.publicUrl).origin), ...jsonBodyOnly());
   app.post('/auth/logout', zValidator('json', logoutBody, invalidHook), async (c) => {
     const token = sessionToken(c);
     if (token !== null) {

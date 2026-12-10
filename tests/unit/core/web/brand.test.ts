@@ -6,6 +6,7 @@ const SOURCE = [
   '<!doctype html>',
   '<html lang="en">',
   '  <head>',
+  '    <base href="/" />',
   '    <meta charset="UTF-8" />',
   '    <meta name="brand" content="Frostpact" />',
   '    <title>Frostpact Admin</title>',
@@ -16,21 +17,22 @@ const SOURCE = [
 
 describe('the entry pages with the name of the installation', () => {
   it('writes the title and the meta of the installation in place of the defaults of the sources', () => {
-    const html = brandPage(SOURCE, { brand: 'Icefall', title: 'Icefall Admin' });
+    const html = brandPage(SOURCE, { brand: 'Icefall', title: 'Icefall Admin', base: '/' });
     expect(html).toContain('    <meta name="brand" content="Icefall" />\n    <title>Icefall Admin</title>\n');
+    expect(html).toContain('<base href="/" />');
     expect(html).not.toContain('Frostpact');
   });
 
   it('escapes the five characters that end an HTML text or attribute', () => {
     expect(escapeHtml(`a&b<c>d"e'f`)).toBe('a&amp;b&lt;c&gt;d&quot;e&#39;f');
-    const html = brandPage(SOURCE, { brand: 'Ice & "Fire" <3', title: 'Ice & "Fire" <3 Admin' });
+    const html = brandPage(SOURCE, { brand: 'Ice & "Fire" <3', title: 'Ice & "Fire" <3 Admin', base: '/' });
     expect(html).toContain('<meta name="brand" content="Ice &amp; &quot;Fire&quot; &lt;3" />');
     expect(html).toContain('<title>Ice &amp; &quot;Fire&quot; &lt;3 Admin</title>');
     expect(html.match(/<meta name="brand"/g)).toHaveLength(1);
   });
 
   it('keeps a $ pattern of a name as it is', () => {
-    const html = brandPage(SOURCE, { brand: "A$&B$'", title: "A$&B$' Portal" });
+    const html = brandPage(SOURCE, { brand: "A$&B$'", title: "A$&B$' Portal", base: '/' });
     expect(html).toContain('<meta name="brand" content="A$&amp;B$&#39;" />');
     expect(html).toContain('<title>A$&amp;B$&#39; Portal</title>');
   });
@@ -39,8 +41,25 @@ describe('the entry pages with the name of the installation', () => {
     const html = brandPage(SOURCE.replace('    <meta name="brand" content="Frostpact" />\n', ''), {
       brand: 'Icefall',
       title: 'Icefall Admin',
+      base: '/',
     });
     expect(html).toContain('<meta name="brand" content="Icefall" />\n  </head>');
     expect(html.match(/<title>/g)).toHaveLength(1);
+  });
+
+  it('writes the base path escaped, in place of the <base> of the source, and only once', () => {
+    const html = brandPage(SOURCE, { brand: 'Icefall', title: 'Icefall Admin', base: '/s/a&b/' });
+    expect(html).toContain('<base href="/s/a&amp;b/" />');
+    expect(html.match(/<base /g)).toHaveLength(1);
+  });
+
+  it('adds the <base> right after <head> when the page has none', () => {
+    const html = brandPage(SOURCE.replace('    <base href="/" />\n', ''), {
+      brand: 'Icefall',
+      title: 'Icefall Admin',
+      base: '/panel/',
+    });
+    expect(html).toContain('<head>\n    <base href="/panel/" />\n    <meta charset="UTF-8" />');
+    expect(html.match(/<base /g)).toHaveLength(1);
   });
 });
