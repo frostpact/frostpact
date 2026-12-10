@@ -313,8 +313,9 @@ sent.
   UUID), the action (`writing` or `writing_screenshot`), the credits and the time, and nothing about who asked. Settings
   → AI in the panel shows the balance, the spends not yet accepted, the credits reserved (when there are some) and the
   last sync, to the Admins.
-- **The sync.** Every 60 seconds, and right after each spend, the installation sends `POST ${PLATFORM_URL}/api/instance/credits`
-  with `Authorization: Bearer <PLATFORM_TOKEN>`, `Content-Type: application/json` and the body
+- **The sync.** Every 60 seconds, and right after each spend, the installation sends
+  `POST ${PLATFORM_URL}/api/instance/credits` with `Authorization: Bearer <PLATFORM_TOKEN>`,
+  `Content-Type: application/json` and the body
   `{"spends":[{"id":"<uuid>","action":"writing","credits":1,"at":"<ISO 8601>"}]}`: the spends the platform has not
   accepted yet, 0 to 100, the oldest first (with none it just reads the balance). The answer is `200` with
   `{"accepted":["<uuid>"],"balance":<integer, 0 or more>}`: the ids the platform has recorded, now or before (the same
@@ -453,7 +454,7 @@ not publish the port, and no tunnel hostname or proxy route may lead to it.
 | `frostpact_log_messages_total{level}` | The lines of the log at `warn`, `error` and `fatal`; a level that `LOG_LEVEL` turns off is neither written nor counted. |
 | `frostpact_ai_spend_usd{feature}`, `frostpact_ai_budget_usd{feature}` | The spending of the current month (UTC) and the monthly budget of each AI feature that is on (`translate`, `writing`), in US dollars. |
 | `frostpact_whiteoutstats_quota_remaining{window}` | The requests left at Whiteout Stats this `minute` and this `day`, as its last answer said (`members`); no value before the first lookup after a start. |
-| `frostpact_credits_balance`, `frostpact_credits_unsent` | The credits left to spend and the credits of the spends the platform has not accepted yet (platform mode with `PLATFORM_TOKEN`). |
+| `frostpact_credits_balance`, `frostpact_credits_unsent` | The credits left to spend and the number of spends the platform has not accepted yet (platform mode with `PLATFORM_TOKEN`). |
 | `frostpact_giftcode_source_failures` | The failed reads in a row of the public list of gift codes, 0 after a good one (`giftcodes`). |
 
 `/tmp/heartbeat` is deprecated: the bot still touches it after every good check, for the compose files of earlier
