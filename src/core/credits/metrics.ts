@@ -24,7 +24,7 @@ export function registerCreditsMetrics(deps: {
   cachedGauge({
     registry: deps.registry,
     name: 'frostpact_credits_unsent',
-    help: 'The credits spent that the platform has not been told about yet.',
+    help: 'The number of spends that the platform has not accepted yet.',
     logger: deps.logger,
     cacheMs: deps.cacheMs,
     read: async () => [{ labels: {}, value: (await deps.credits.status()).unsent }],
