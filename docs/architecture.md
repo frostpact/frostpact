@@ -198,9 +198,10 @@ Discord, a form in progress on Discord, a link request, a panel session opened w
   `PLATFORM_PUBLIC_KEY` and `PLATFORM_URL` are set, a platform signs who signed in: an EdDSA JWT (Ed25519, 60 seconds
   at most) whose `aud` is the exact address of the area and whose `sub` is the Discord user ID. The panel reads it from
   the header `Frostpact-Identity` on every request and decides each time whether the person is staff, so it keeps no
-  session and sets no cookie: the proxy of the platform removes every cookie, and
-  the identity must come from the platform on every request, not from a state kept here. The portal takes the token once, from the callback of the
-  platform, accepts each `jti` once and then opens its usual session. The streams check the person again and close
+  session and sets no cookie: the proxy of the platform removes every cookie, and the identity must come from the
+  platform on every request, not from a state kept here. Only the API of the panel is guarded (`401 signed_out`); its
+  pages are served without the header. The portal takes the token once, from the callback of the platform, accepts each
+  `jti` once and then opens its usual session. The streams check the person again and close
   with `signed_out`. Without the two variables none of this is mounted.
 
 ## The chat bridge
