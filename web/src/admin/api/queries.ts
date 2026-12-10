@@ -34,6 +34,7 @@ import type {
 import { apiFetch, ApiError } from '@shared/api/client';
 import { keys } from './keys';
 import { rememberSession } from './session';
+import { underBase } from '@shared/basePath';
 
 /** The defaults: 30 s fresh, 5 min in memory, one retry only for a network error of a read. */
 export function createQueryClient(): QueryClient {
@@ -190,10 +191,12 @@ export const attendancePath = (params: AttendanceQuery) =>
 
 /** The members list as CSV, with the filters and the order of the page (the browser downloads it). */
 export const membersExportPath = (params: MembersQuery) =>
-  withQuery('/api/admin/exports/members.csv', { ...params }, MEMBERS_ORDER);
+  underBase(withQuery('/api/admin/exports/members.csv', { ...params }, MEMBERS_ORDER));
 /** The matrix as CSV, with the period, the event and the rank filter of the page. */
 export const attendanceExportPath = (params: AttendanceQuery & { rank?: string }) =>
-  withQuery('/api/admin/exports/attendance.csv', { ...params }, ['alliance', 'event', 'period', 'rank']);
+  underBase(
+    withQuery('/api/admin/exports/attendance.csv', { ...params }, ['alliance', 'event', 'period', 'rank']),
+  );
 export const activityPath = (params: ActivityQuery) =>
   withQuery(
     '/api/admin/activity',
@@ -206,7 +209,7 @@ export const aiUsagePath = (q: AiUsageQuery) =>
   withQuery('/api/admin/ai/usage', { ...q }, ['from', 'to', 'feature']);
 /** The calls of the same period as CSV (the browser downloads it). */
 export const aiUsageExportPath = (q: AiUsageQuery) =>
-  withQuery('/api/admin/ai/usage.csv', { ...q }, ['from', 'to', 'feature']);
+  underBase(withQuery('/api/admin/ai/usage.csv', { ...q }, ['from', 'to', 'feature']));
 
 /** AI usage; the previous period stays on screen while another one loads. */
 export function useAiUsage(q: AiUsageQuery) {

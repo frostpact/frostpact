@@ -1,4 +1,5 @@
 import type { LiveInvalidate } from '@api/core';
+import { underBase } from '@shared/basePath';
 
 /** The part of EventSource the panel uses: a fake one in the tests. */
 export interface EventSourceLike {
@@ -52,7 +53,7 @@ export function connectLive(opts: LiveOptions): () => void {
   };
   const connect = () => {
     timer = null;
-    const current = open(typeof opts.url === 'function' ? opts.url() : opts.url);
+    const current = open(underBase(typeof opts.url === 'function' ? opts.url() : opts.url));
     source = current;
     current.addEventListener('open', () => {
       wait = REOPEN_FIRST_MS;

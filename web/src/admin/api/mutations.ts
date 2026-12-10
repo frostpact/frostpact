@@ -31,6 +31,7 @@ import { feedback } from '@admin/store/ui';
 import { apiFetch, ApiError } from '@shared/api/client';
 import { invalidateGroups, keys } from './keys';
 import { forgetSession, leaveTo } from './session';
+import { underBase } from '@shared/basePath';
 
 export const SIGN_OUT_FAILED = 'Could not sign out. Try again.';
 
@@ -44,7 +45,7 @@ export function signOutOptions(client: QueryClient, go: (url: string) => void = 
     onSuccess: () => {
       forgetSession();
       client.clear();
-      go('/admin/login');
+      go(underBase('/admin/login'));
     },
     onError: (err: unknown) =>
       feedback(SIGN_OUT_FAILED, err instanceof ApiError ? err.message : undefined, 'error'),

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import SharedErrorBoundary from '@shared/ui/ErrorBoundary';
+import { underBase } from '@shared/basePath';
 
 function Fallback() {
   return (
@@ -18,7 +19,7 @@ function Fallback() {
             type="button"
             className="btn-primary"
             onClick={() => {
-              location.href = '/admin/overview';
+              location.href = underBase('/admin/overview');
             }}
           >
             Back to overview

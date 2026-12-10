@@ -8,6 +8,7 @@ import { PageError } from '@admin/layout/PageState';
 import RouteGate from '@admin/layout/RouteGate';
 import { MeContext } from '@admin/lib/scope';
 import { ApiError } from '@shared/api/client';
+import { underBase } from '@shared/basePath';
 
 const OverviewPage = lazy(() => import('@admin/pages/overview/OverviewPage'));
 const MembersPage = lazy(() => import('@admin/pages/members/MembersPage'));
@@ -67,7 +68,7 @@ function RequireSession() {
 /** BrowserRouter under /admin: the path reaches the server, deep links survive Sign in. */
 export default function AppRouter() {
   return (
-    <BrowserRouter basename="/admin">
+    <BrowserRouter basename={underBase('/admin')}>
       <Suspense fallback={<Splash />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />

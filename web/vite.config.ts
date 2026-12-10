@@ -18,8 +18,9 @@ export const alias = {
 const target = process.env.VITE_PORTAL ? 'http://127.0.0.1:8082' : 'http://127.0.0.1:8081';
 
 export default defineConfig({
-  // Absolute paths: the bot serves /assets/* and every /admin/* path gets admin.html.
-  base: '/',
+  // Relative paths: the server writes the path of the area in <base href> (src/core/web/brand.ts), so the same build
+  // works at the root and under a path.
+  base: './',
   plugins: [react()],
   resolve: { alias },
   build: {
