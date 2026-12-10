@@ -2,7 +2,7 @@ import pino from 'pino';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformCredits, PlatformSyncOutcome } from '../../../src/adapters/platformCredits.ts';
 import { creditSpends, jobs } from '../../../src/core/db/schema.ts';
-import { CreditsService } from '../../../src/core/credits/service.ts';
+import { CreditsService, createCreditsService } from '../../../src/core/credits/service.ts';
 import { syncCredits } from '../../../src/core/credits/sync.ts';
 import { CreditsStore } from '../../../src/core/credits/store.ts';
 import { Scheduler } from '../../../src/core/scheduler.ts';
@@ -145,5 +145,26 @@ describe('CreditsService', () => {
     // The immediate run is a job the scheduler can run: it syncs.
     expect(await scheduler.tick(T(30))).toBeGreaterThanOrEqual(1);
     expect((await store.balance()).syncedAt).toEqual(T(30));
+  });
+});
+
+describe('without credits', () => {
+  it('runs a credits job left pending by an earlier run, succeeds and creates no new row', async () => {
+    const scheduler = new Scheduler(db, silent);
+    const service = createCreditsService({
+      config: { platform: null, gitSha: 'abcdef1' },
+      db,
+      scheduler,
+      logger: silent,
+      now: () => T(30),
+    });
+    expect(service).toBeNull();
+    await scheduler.enqueue('credits.sync', T(0), {}, { dedupeKey: 'credits.sync' });
+    await scheduler.enqueue('credits.sync.now', T(0), {}, { dedupeKey: 'credits.sync.now' });
+    expect(await scheduler.tick(T(30))).toBe(2);
+    await scheduler.ensureRecurring(T(31));
+    const rows = await db.select().from(jobs);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((j) => j.doneAt !== null && !j.failed)).toBe(true);
   });
 });

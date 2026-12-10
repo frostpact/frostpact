@@ -74,7 +74,11 @@ export class CreditsService {
   }
 }
 
-/** null unless the installation has the platform and its token. */
+/**
+ * null unless the installation has the platform and its token. Without it the two job types still get a handler that
+ * does nothing, so a row left pending by a run with credits ends quietly instead of "failed permanently" in the log
+ * channel (nothing is queued or made recurring: normal mode creates no row).
+ */
 export function createCreditsService(deps: {
   config: Pick<Config, 'platform' | 'gitSha'>;
   db: Db;
@@ -83,7 +87,11 @@ export function createCreditsService(deps: {
   now: () => Date;
 }): CreditsService | null {
   const platform = deps.config.platform;
-  if (platform === null || platform.token === undefined) return null;
+  if (platform === null || platform.token === undefined) {
+    deps.scheduler.register(CREDITS_SYNC_JOB, async () => {});
+    deps.scheduler.register(CREDITS_SYNC_NOW_JOB, async () => {});
+    return null;
+  }
   return new CreditsService({
     store: new CreditsStore(deps.db),
     platform: createPlatformCredits({ url: platform.url, token: platform.token, gitSha: deps.config.gitSha }),
