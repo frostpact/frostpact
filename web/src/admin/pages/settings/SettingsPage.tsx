@@ -61,7 +61,9 @@ export default function SettingsPage() {
                 label="Alliance"
                 value={me.alliance ? <AllianceTag alliance={me.alliance} showName /> : 'All alliances'}
               />
-              <Fact label="Session ends" value={fmtDateTime(me.sessionExpiresAt)} />
+              {me.sessionExpiresAt !== null && (
+                <Fact label="Session ends" value={fmtDateTime(me.sessionExpiresAt)} />
+              )}
             </dl>
             <div className="mt-4 flex flex-wrap gap-2">
               <button

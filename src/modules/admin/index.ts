@@ -18,7 +18,8 @@ export function createAdminModule(): BotModule {
       if (discordClientSecret === undefined || adminPublicUrl === undefined) {
         throw new Error('The admin module needs DISCORD_CLIENT_SECRET and ADMIN_PUBLIC_URL');
       }
-      // The only way to sign in in production: no variable or option adds another.
+      // The only way to sign in in production: no variable or option adds another. With a platform that signs who
+      // signed in there is none: the panel takes the identity of each request.
       const discord = new DiscordLogin({
         clientId: () => {
           const id = ctx.guild().client.application?.id;
@@ -29,7 +30,9 @@ export function createAdminModule(): BotModule {
         publicUrl: adminPublicUrl,
         logger: ctx.logger,
       });
-      const { app, closeStreams } = createAdminApp(createAdminDeps(ctx, [discord]));
+      const { app, closeStreams } = createAdminApp(
+        createAdminDeps(ctx, ctx.config.platformPublicKey === undefined ? [discord] : []),
+      );
       ctx.web.add('admin', ctx.config.adminPort, app, closeStreams);
     },
   };

@@ -1,11 +1,18 @@
+import type { KeyObject } from 'node:crypto';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { previewOwner } from '../../../core/actor.ts';
 import type { MemberInfo } from '../../../core/gateway/types.ts';
 import type { Actor } from '../../../core/permissions.ts';
+import type { Logger } from '../../../core/logger.ts';
 import { ADMIN_SESSION_COOKIE, COOKIE_BASE } from '../../../core/web/cookies.ts';
 import { ApiError, webStrings } from '../../../core/web/errors.ts';
-import type { WebSession, WebSessionStore } from '../../../core/web/sessions.ts';
+import {
+  PLATFORM_IDENTITY_HEADER,
+  PLATFORM_IDENTITY_MAX_LENGTH,
+  verifyPlatformToken,
+} from '../../../core/web/platformToken.ts';
+import type { WebSessionStore, WebSubject } from '../../../core/web/sessions.ts';
 import type { StaffAuth } from './staff.ts';
 
 /** The staff member of a request, set by requireStaff. */
@@ -15,8 +22,11 @@ export interface StaffContext {
   info: MemberInfo | null;
   /** The name the panel shows: the Discord display name, or the main nickname. */
   name: string;
-  session: WebSession;
-  /** The token of the cookie: the key of the per-session limits and of Sign out. Never logged. */
+  /** Who is signed in: the Discord user, or the identity of a session opened from the portal. */
+  subject: WebSubject;
+  /** When the session of the panel ends; null when a hosting platform signs in the staff (no session of our own). */
+  sessionExpiresAt: Date | null;
+  /** The key of the per-session limits and of the stream: the token of the cookie, or `platform:<sub>`. Never logged. */
   token: string;
 }
 
@@ -25,7 +35,14 @@ export type AdminEnv = { Variables: { staff: StaffContext } };
 export interface SessionDeps {
   sessions: WebSessionStore;
   staff: StaffAuth;
+  logger: Logger;
   now: () => Date;
+}
+
+/** The platform that signs who signed in: its public key (see platformKey) and its address. */
+export interface PlatformAuth {
+  key: KeyObject;
+  url: string;
 }
 
 export function setSessionCookie(c: Context, token: string, expiresAt: Date, now: Date): void {
@@ -63,14 +80,75 @@ export async function resolveStaff(
   }
   const touched = slide ? await deps.sessions.touch(token, session, now) : null;
   return {
-    staff: { actor: staff.actor, info: staff.info, name: staff.name, session: touched ?? session, token },
+    staff: {
+      actor: staff.actor,
+      info: staff.info,
+      name: staff.name,
+      subject: session.subject,
+      sessionExpiresAt: (touched ?? session).expiresAt,
+      token,
+    },
     slid: touched !== null,
   };
 }
 
-export function requireStaff(deps: SessionDeps): MiddlewareHandler<AdminEnv> {
+/**
+ * The identity of a request in platform mode: the header is checked on its own, every time, and the instance decides
+ * whether the person is staff. A refusal is logged with its reason, never with the token.
+ */
+export async function resolvePlatformStaff(
+  deps: SessionDeps,
+  platform: PlatformAuth,
+  audience: string,
+  header: string | null,
+  now: Date,
+): Promise<StaffContext | null> {
+  if (header === null) return null;
+  const verdict =
+    header.length > PLATFORM_IDENTITY_MAX_LENGTH
+      ? ({ ok: false, reason: 'malformed' } as const)
+      : verifyPlatformToken(header, platform.key, audience, now);
+  if (!verdict.ok) {
+    deps.logger.info({ reason: verdict.reason }, 'platform identity refused');
+    return null;
+  }
+  const subject: WebSubject = { kind: 'discord', id: verdict.claims.sub };
+  const staff = await deps.staff.resolveSubject(subject);
+  if (!staff.ok) return null;
+  return {
+    actor: staff.actor,
+    info: staff.info,
+    name: staff.name,
+    subject,
+    sessionExpiresAt: null,
+    token: `platform:${verdict.claims.sub}`,
+  };
+}
+
+/**
+ * The staff of the request. With a platform, only its header counts (cookies are never read, set or cleared);
+ * without one, the session cookie. `audience` is the public address of the panel the platform signs for.
+ */
+export function requireStaff(
+  deps: SessionDeps,
+  platform: PlatformAuth | null,
+  audience: string,
+): MiddlewareHandler<AdminEnv> {
   return async (c, next) => {
     const now = deps.now();
+    if (platform !== null) {
+      const staff = await resolvePlatformStaff(
+        deps,
+        platform,
+        audience,
+        c.req.header(PLATFORM_IDENTITY_HEADER) ?? null,
+        now,
+      );
+      if (!staff) throw new ApiError(401, 'signed_out', webStrings.signedOut);
+      c.set('staff', staff);
+      await next();
+      return;
+    }
     const token = sessionToken(c);
     const resolved = await resolveStaff(deps, token, true, now);
     if (!resolved) {
@@ -78,7 +156,8 @@ export function requireStaff(deps: SessionDeps): MiddlewareHandler<AdminEnv> {
       throw new ApiError(401, 'signed_out', webStrings.signedOut);
     }
     // The session slid: the cookie follows it.
-    if (resolved.slid) setSessionCookie(c, resolved.staff.token, resolved.staff.session.expiresAt, now);
+    if (resolved.slid && resolved.staff.sessionExpiresAt !== null)
+      setSessionCookie(c, resolved.staff.token, resolved.staff.sessionExpiresAt, now);
     c.set('staff', resolved.staff);
     await next();
   };

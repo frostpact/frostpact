@@ -16,6 +16,9 @@ import type { AdminServices } from './services.ts';
  */
 export function mountAuthRoutes(app: Hono<AdminEnv>, s: AdminServices): void {
   const { deps } = s;
+  // A platform signs who signed in: no sign-in method, no hand-off from the portal, no Sign out (no session, no
+  // cookie), so no per-IP limit either: behind the platform every request comes from its IP.
+  if (deps.platform !== null) return;
   const signIns = new RateLimiter(deps.signInsPerMinute ?? 20, 60_000);
 
   // Always a redirect: a failure of the gateway or the database goes to Sign in with a ref
