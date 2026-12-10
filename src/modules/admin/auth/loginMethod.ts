@@ -7,8 +7,9 @@ import type { AdminEnv } from './session.ts';
 export type OnSubject = (c: Context, subject: WebSubject, returnTo: string) => Promise<Response>;
 
 /**
- * A way to sign in: its routes live under /auth/{id}/. Production mounts only
- * DiscordLogin; createAdminModule builds that list itself, without variables or options to add another.
+ * A way to sign in: its routes live under /auth/{id}/. The modules build the list themselves: the panel mounts
+ * DiscordLogin, or nothing in platform mode (PLATFORM_PUBLIC_KEY and PLATFORM_URL, where the platform signs each
+ * request); the portal mounts DiscordLogin, or PlatformLogin in platform mode. No other variable or option adds one.
  */
 export interface LoginMethod<E extends Env = AdminEnv> {
   id: string;

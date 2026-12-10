@@ -18,8 +18,8 @@ export function createAdminModule(): BotModule {
       if (discordClientSecret === undefined || adminPublicUrl === undefined) {
         throw new Error('The admin module needs DISCORD_CLIENT_SECRET and ADMIN_PUBLIC_URL');
       }
-      // The only way to sign in in production: no variable or option adds another. With a platform that signs who
-      // signed in there is none: the panel takes the identity of each request.
+      // The way to sign in of the panel. In platform mode (PLATFORM_PUBLIC_KEY and PLATFORM_URL) there is none: the panel
+      // takes the identity the platform signs on each request. No other variable or option adds one.
       const discord = new DiscordLogin({
         clientId: () => {
           const id = ctx.guild().client.application?.id;
