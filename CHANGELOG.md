@@ -6,6 +6,8 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
 ### Added
 
 - `frostpact_discord_cache_entries{cache}` on `/metrics`: what discord.js keeps in memory (`guilds`, `channels`,
@@ -166,7 +168,8 @@ The first public release.
 - The Docker image `ghcr.io/frostpact/frostpact` and a Docker Compose setup in `deploy/`.
 - Documentation: installation, configuration, architecture and privacy notes for operators.
 
-[Unreleased]: https://github.com/frostpact/frostpact/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/frostpact/frostpact/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/frostpact/frostpact/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/frostpact/frostpact/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/frostpact/frostpact/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/frostpact/frostpact/compare/v0.1.0...v0.2.0
