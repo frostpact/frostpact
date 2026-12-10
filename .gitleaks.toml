@@ -18,4 +18,6 @@ regexes = [
   '''^reject-reason-7f3a$''',
   # tests/unit/core/logger.test.ts: an interaction token ("interaction:token" in base64), which the log must not hold
   '''^aW50ZXJhY3Rpb246dG9rZW4$''',
+  # tests/unit/core/config.test.ts: a PLATFORM_TOKEN, which no error of the configuration may hold
+  '''^tok_0123456789abcdefSECRET$''',
 ]
