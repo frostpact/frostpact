@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { underBase, withoutBase } from '@shared/basePath';
 
 /** Set once /me answered in this browser: a later 401 means a session ended, not a first visit. */
 const HAD_SESSION_KEY = 'admin-had-session';
@@ -43,7 +44,9 @@ export function signInSearch(returnTo: string, ended: boolean): string {
 
 /** The address of Sign in for a page without a session, coming back to it afterwards. */
 export function signInUrl(location: { pathname: string; search: string }, ended: boolean): string {
-  return `/admin/login${signInSearch(`${location.pathname}${location.search}`, ended)}`;
+  return underBase(
+    `/admin/login${signInSearch(`${withoutBase(location.pathname)}${location.search}`, ended)}`,
+  );
 }
 
 /** The windows already on their way to Sign in: the page reloads there, so the set lives as long as the window. */
@@ -61,7 +64,7 @@ export function leaveTo(url: string): void {
 
 /** A 401 or a `signed_out` of the stream: the cache goes and the browser opens Sign in (never from Sign in itself). */
 export function goToSignIn(client: QueryClient): void {
-  if (window.location.pathname.startsWith('/admin/login') || leaving.has(window)) return;
+  if (withoutBase(window.location.pathname).startsWith('/admin/login') || leaving.has(window)) return;
   client.clear();
   leaveTo(signInUrl(window.location, hadSession()));
 }

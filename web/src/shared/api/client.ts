@@ -1,4 +1,5 @@
 import type { ApiErrorBody, ApiErrorCode } from '@api/core';
+import { underBase } from '@shared/basePath';
 
 /** `network`: the panel could not be reached (offline, restart, a 502/504 of Cloudflare). */
 export type ClientErrorCode = ApiErrorCode | 'network';
@@ -84,7 +85,7 @@ async function readResponse<T>(res: Response): Promise<T> {
 
 async function send(path: string, init: RequestInit): Promise<Response> {
   try {
-    return await fetch(path, { ...init, credentials: 'same-origin' });
+    return await fetch(underBase(path), { ...init, credentials: 'same-origin' });
   } catch (err) {
     if ((err as { name?: string } | null)?.name === 'AbortError') throw err;
     throw new ApiError(0, 'network', NETWORK_MESSAGE);

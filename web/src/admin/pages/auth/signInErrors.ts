@@ -1,5 +1,6 @@
 import type { SignInError } from '@api/admin';
 import { brand } from '@shared/lib/brand';
+import { underBase } from '@shared/basePath';
 
 /** The texts of Sign in for the codes of /admin/login?error=; {brand}: the name of the installation. */
 export const SIGN_IN_ERRORS: Record<SignInError, string> = {
@@ -29,5 +30,5 @@ export function discordLoginHref(returnTo: string | null): string {
     returnTo !== null && returnTo.startsWith('/admin') && !returnTo.startsWith('/admin/login')
       ? returnTo
       : '/admin/overview';
-  return `/auth/discord/login?returnTo=${encodeURIComponent(target)}`;
+  return underBase(`/auth/discord/login?returnTo=${encodeURIComponent(target)}`);
 }
