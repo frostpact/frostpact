@@ -40,7 +40,8 @@ function isKeyPair(publicKey: string, privateKey: string): boolean {
 const isKey = (v: string, bytes: number) =>
   /^[A-Za-z0-9_-]+$/.test(v) && Buffer.from(v, 'base64url').length === bytes;
 
-const PLATFORM_KEY_RULE = 'must be an Ed25519 public key: 32 bytes in base64url';
+const PLATFORM_KEY_RULE =
+  'must be one or two Ed25519 public keys (32 bytes in base64url) separated by a comma';
 
 function isPlatformKey(value: string): boolean {
   if (!isKey(value, 32)) return false;
@@ -50,6 +51,12 @@ function isPlatformKey(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** PLATFORM_PUBLIC_KEY: one key, or two separated by a comma (the current one and the next, during a rotation). */
+function isPlatformKeys(value: string): boolean {
+  const keys = value.split(',');
+  return keys.length <= 2 && keys.every(isPlatformKey);
 }
 
 const PORTAL_ORIGIN_RULE = 'must be an origin like https://portal.example.org (http only for localhost)';
@@ -166,7 +173,7 @@ const schema = z
     PORTAL_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8082)),
     PLATFORM_PUBLIC_KEY: z.preprocess(
       emptyAsUnset,
-      z.string().refine(isPlatformKey, PLATFORM_KEY_RULE).optional(),
+      z.string().refine(isPlatformKeys, PLATFORM_KEY_RULE).optional(),
     ),
     PLATFORM_URL: z.preprocess(
       emptyAsUnset,
@@ -486,7 +493,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     portalPort: e.PORTAL_PORT,
     platform:
       e.PLATFORM_PUBLIC_KEY !== undefined && e.PLATFORM_URL !== undefined
-        ? { publicKeys: [platformKey(e.PLATFORM_PUBLIC_KEY)], url: e.PLATFORM_URL }
+        ? { publicKeys: e.PLATFORM_PUBLIC_KEY.split(',').map(platformKey), url: e.PLATFORM_URL }
         : null,
     monitorPort: monitorPortOf(e),
     portalOpen: e.PORTAL_OPEN,

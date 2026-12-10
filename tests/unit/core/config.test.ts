@@ -615,6 +615,31 @@ describe('platform mode', () => {
     expect(keysOf(config)).toEqual([publicKey]);
   });
 
+  it('takes two keys separated by a comma, the current one and the next, for a rotation', () => {
+    const next = testPlatformKeys().publicKey;
+    expect(keysOf(loadConfig({ ...platform, PLATFORM_PUBLIC_KEY: `${publicKey},${next}` }))).toEqual([
+      publicKey,
+      next,
+    ]);
+  });
+
+  it('refuses three keys, an empty one, and an invalid one of two, without quoting any', () => {
+    const [a, b, c] = [publicKey, testPlatformKeys().publicKey, testPlatformKeys().publicKey];
+    const bad = Buffer.alloc(31, 1).toString('base64url');
+    for (const value of [`${a},${b},${c}`, `${a},`, `,${a}`, `${a},${bad}`, `${bad},${a}`]) {
+      let message = '';
+      try {
+        loadConfig({ ...platform, PLATFORM_PUBLIC_KEY: value });
+      } catch (err) {
+        message = (err as Error).message;
+      }
+      expect(message, value).toContain(
+        'PLATFORM_PUBLIC_KEY: must be one or two Ed25519 public keys (32 bytes in base64url) separated by a comma',
+      );
+      for (const part of [a, b, c, bad]) expect(message, value).not.toContain(part);
+    }
+  });
+
   it('is off without both variables', () => {
     expect(loadConfig(base).platform).toBeNull();
     expect(loadConfig({ ...base, PLATFORM_PUBLIC_KEY: '', PLATFORM_URL: '' }).platform).toBeNull();
