@@ -112,6 +112,15 @@ portal (`DraftWriter`) are its two ways in; Save of an update writes the message
 (`ChatWriter.applyUpdate`). The model never posts. When `/draft` gets no answer it keeps the typed notes in a session
 of 15 minutes for Try again; the hourly purge job of the module deletes the expired sessions.
 
+With `PLATFORM_TOKEN` the writing help also costs credits (`src/core/credits/`, `src/adapters/platformCredits.ts`). The
+table `credit_balance` holds one row: `balance`, `reserved` (the credits of drafts in progress) and `synced_at`; the table
+`credit_spends` holds one row per draft written: `id` (uuid), `action`, `credits`, `at` and `sent_at`, null until the
+platform accepts it, with no identity. A draft reserves its credits before the model is called, the spend is written
+when the draft is saved, and any other end gives the credits back. The jobs `credits.sync` (every 60 seconds) and
+`credits.sync.now` (after each spend) send the spends not yet accepted to the platform and set the balance from its
+answer; at start the reserved credits go back to the balance. `frostpact_credits_balance` and `frostpact_credits_unsent`
+are the metrics. The contract is in [install.md](install.md#platform-mode).
+
 The core registers two more jobs for every installation: `web.purge_sessions` (daily) and `ai.purge_calls` (daily: the rows of `ai_calls` older than 13 months).
 
 A module receives the shared services in its context (`src/core/module.ts`): the erasers of Delete my data

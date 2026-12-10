@@ -141,6 +141,7 @@ All of them come from `src/core/config.ts`. "Required with" names the module tha
 | `PORTAL_PORT` | no | `8082` | The port of the portal; different from `HTTP_PORT` and `ADMIN_PORT`. |
 | `PLATFORM_PUBLIC_KEY` | with `PLATFORM_URL` | | Platform mode (section 7, "Platform mode"): the Ed25519 public key of the platform that signs who signed in, 32 bytes in base64url (the `x` of its JWK); during a rotation two keys separated by a comma, the current one and the next. Set both or neither. |
 | `PLATFORM_URL` | with `PLATFORM_PUBLIC_KEY` | | Platform mode: the origin of the platform, for example `https://platform.example.org` (`http` only for `localhost`). |
+| `PLATFORM_TOKEN` | no | | Platform mode: the token of this installation at the platform (secret, at least 16 characters). It turns the credits of the writing help on (section 7, "Platform mode", "Credits"); it needs `PLATFORM_PUBLIC_KEY` and `PLATFORM_URL` too. Without it the writing help has no credits. |
 | `MONITOR_PORT` | no | `8083` | The port of the health check (`GET /healthz`) and of the metrics (`GET /metrics`). When set, it must differ from `HTTP_PORT`, `ADMIN_PORT` and `PORTAL_PORT` (of the panel and the portal only when their modules are on), or the bot refuses to start. The official compose file always passes it (`8083` when you leave it out of `.env.production`), so it counts as set: if `8083` is taken, set it to a free port before updating. Only when it is unset or empty (the old compose file, or no Docker) and `8083` is used by one of those listeners does the monitor listener stay off, with a warning in the log, while the bot starts; set `MONITOR_PORT` to a free port to serve them. For the compose network only: the compose file does not publish it, and no tunnel or proxy may route it. |
 | `PORTAL_OPEN` | no | `false` | `false`: only the Admins use the portal, everyone else reads "The portal isn't open yet.". `true`: open to the members. |
 | `PORTAL_MEDIA_DIR` | no | `/var/cache/frostpact-media` | An absolute folder, writable by the bot, where the chat keeps `uploads/` and `cache/`. With Docker keep the default: the compose mounts the volume `media` there. |
@@ -297,6 +298,36 @@ unmodified release images of Frostpact, and no files uploaded by users. Giving e
 A refused token logs only the reason, and the Discord user ID where the bot logs it today; never the token, the nonce
 or the `jti`.
 
+**Credits.** A platform can also meter the writing help. Set `PLATFORM_TOKEN` (a secret of at least 16 characters, with
+`PLATFORM_PUBLIC_KEY` and `PLATFORM_URL`) and every draft costs credits; without it nothing is counted and nothing is
+sent.
+
+- A draft costs 1 credit, 2 when the person gave it a screenshot. Translations cost no credits: they keep their own
+  monthly budget in dollars and hourly limit.
+- The order of the checks is: the monthly budget in dollars, the hourly limit of the person, then the credits are
+  reserved, then the model is called. The credits are charged only when the draft is written and saved; a draft that
+  fails, is refused or is not written gives them back.
+- With no credits left, Discord says that the credits of the writing help are over and that an Admin adds more at the
+  platform; the portal answers `402` with the error code `ai_no_credits`.
+- The installation keeps a balance (`credit_balance`) and a ledger of spends (`credit_spends`). A spend holds an id (a
+  UUID), the action (`writing` or `writing_screenshot`), the credits and the time, and nothing about who asked. Settings
+  → AI in the panel shows the balance, the spends not yet accepted, the credits reserved (when there are some) and the
+  last sync, to the Admins.
+- **The sync.** Every 60 seconds, and right after each spend, the installation sends `POST ${PLATFORM_URL}/api/instance/credits`
+  with `Authorization: Bearer <PLATFORM_TOKEN>`, `Content-Type: application/json` and the body
+  `{"spends":[{"id":"<uuid>","action":"writing","credits":1,"at":"<ISO 8601>"}]}`: the spends the platform has not
+  accepted yet, 0 to 100, the oldest first (with none it just reads the balance). The answer is `200` with
+  `{"accepted":["<uuid>"],"balance":<integer, 0 or more>}`: the ids the platform has recorded, now or before (the same
+  id twice counts once), and its balance after them. The platform authenticates this API with the bearer only, never
+  with cookies, and its proxy never forwards `/api/instance/*` to an installation.
+- After a good answer the local balance is the balance of the platform less the credits of the spends it did not
+  accept, less the credits reserved by drafts in progress, never below 0. The request has a 10-second timeout and
+  follows no redirect, so the token never goes to another address.
+- **The platform down.** Any other answer, a timeout or a network error changes nothing: the bot keeps spending the
+  local balance, never below 0, and the next round sends the spends again. At start the credits reserved by a draft the
+  last run did not finish go back to the balance (one bot per database).
+- `/metrics` has `frostpact_credits_balance` and `frostpact_credits_unsent` when the credits are on.
+
 ### Cloudflare Tunnel
 
 1. Cloudflare dashboard → Zero Trust → Networks → Tunnels: create a tunnel of type cloudflared and copy its token into
@@ -422,6 +453,7 @@ not publish the port, and no tunnel hostname or proxy route may lead to it.
 | `frostpact_log_messages_total{level}` | The lines of the log at `warn`, `error` and `fatal`; a level that `LOG_LEVEL` turns off is neither written nor counted. |
 | `frostpact_ai_spend_usd{feature}`, `frostpact_ai_budget_usd{feature}` | The spending of the current month (UTC) and the monthly budget of each AI feature that is on (`translate`, `writing`), in US dollars. |
 | `frostpact_whiteoutstats_quota_remaining{window}` | The requests left at Whiteout Stats this `minute` and this `day`, as its last answer said (`members`); no value before the first lookup after a start. |
+| `frostpact_credits_balance`, `frostpact_credits_unsent` | The credits left to spend and the credits of the spends the platform has not accepted yet (platform mode with `PLATFORM_TOKEN`). |
 | `frostpact_giftcode_source_failures` | The failed reads in a row of the public list of gift codes, 0 after a good one (`giftcodes`). |
 
 `/tmp/heartbeat` is deprecated: the bot still touches it after every good check, for the compose files of earlier

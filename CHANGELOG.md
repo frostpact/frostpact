@@ -18,6 +18,11 @@ All notable changes to Frostpact are listed here. The format follows
   accepts the token once, on `/auth/platform/callback`, only from the browser that holds that nonce.
   `PLATFORM_PUBLIC_KEY` takes a second key, separated by a comma, while the platform rotates its key. Without the two
   variables nothing changes. See "Platform mode" in docs/install.md.
+- Credits for the writing help in platform mode: with `PLATFORM_TOKEN` set, a draft costs 1 credit (2 with a screenshot),
+  charged only when the draft is saved. The installation sends its spends (id, action, credits, time; nothing personal)
+  to the platform every minute and takes its balance back; with the platform down it keeps spending the local balance.
+  The metrics `frostpact_credits_balance` and `frostpact_credits_unsent`, and the balance in Settings → AI. Translations
+  stay free. Without `PLATFORM_TOKEN` nothing changes.
 
 ### Changed
 
