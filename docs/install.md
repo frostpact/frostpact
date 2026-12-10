@@ -274,7 +274,8 @@ person's browser in with a code made for themselves:
 
 Sign out ends the session of the portal, then goes to `${PLATFORM_URL}/auth/sign-out` (the `<meta name="sign-out">` of
 the portal). Personal links still work. The staff hand-off from the portal opens `<ADMIN_PUBLIC_URL>/admin/…`
-directly: a person of the staff without Discord has no way into the panel in this mode.
+directly: a person of the staff without Discord has no way into the panel in this mode, and the hand-off answers them
+`403` with the reason.
 
 **What the platform's proxy must do.**
 

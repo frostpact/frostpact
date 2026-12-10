@@ -9,7 +9,9 @@ import { platformKey } from '../../../src/core/web/platformToken.ts';
 import { PlatformLogin } from '../../../src/modules/portal/auth/platformLogin.ts';
 import { PORTAL_DISCORD_AREA } from '../../../src/modules/portal/routes/auth.ts';
 import type { StaffHandoff } from '../../../src/modules/portal/api/types.ts';
-import { testIdentity } from '../../helpers/people.ts';
+import { portalStrings } from '../../../src/modules/portal/strings.ts';
+import { lookedUp } from '../../fakes/accountData.ts';
+import { portalPerson, testIdentity } from '../../helpers/people.ts';
 import { signPlatformToken, testPlatformKeys } from '../../helpers/platformTokens.ts';
 import { openTestDb, truncateAll } from '../helpers/db.ts';
 import { captureLogger } from '../helpers/logs.ts';
@@ -329,6 +331,22 @@ describe('the hand-off to the panel in platform mode', () => {
       await e.portalCookie(root),
     );
     expect(((await requests.json()) as StaffHandoff).url).toBe(`${ORIGIN}/admin/requests`);
+  });
+
+  it('refuses a member of the staff without Discord with 403 and says why', async () => {
+    const { e } = await platformPortal();
+    const irina = (await portalPerson(db, 'irina')).id;
+    await e.members.submitRequest(irina, e.elm.id, lookedUp('411111160', { nickname: 'Irina' }), NOW);
+    await e.members.approve(irina, 'R4', testIdentity(PERSONAS.vik.id), NOW);
+    const res = await e.portalSend('POST', '/api/portal/staff/handoff', {}, await e.portalCookie(irina));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: { code: 'forbidden', message: portalStrings.panelNeedsDiscord },
+    });
+    expect(portalStrings.panelNeedsDiscord).toBe(
+      "The staff panel of this server opens through its hosting platform, which signs people in with Discord: without a Discord account you can't open it.",
+    );
+    expect(await db.select().from(loginLinks)).toHaveLength(0);
   });
 
   it('keeps the personal links working', async () => {
