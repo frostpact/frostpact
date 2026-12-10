@@ -20,7 +20,7 @@ export function securityHeaders(opts: { workerSrc?: string[]; imgSrc?: string[] 
       manifestSrc: ["'self'"],
       workerSrc: opts.workerSrc ?? ["'none'"],
       objectSrc: ["'none'"],
-      baseUri: ["'none'"],
+      baseUri: ["'self'"],
       formAction: ["'self'"],
       frameAncestors: ["'none'"],
     },
