@@ -311,8 +311,8 @@ sent.
   platform; the portal answers `402` with the error code `ai_no_credits`.
 - The installation keeps a balance (`credit_balance`) and a ledger of spends (`credit_spends`). A spend holds an id (a
   UUID), the action (`writing` or `writing_screenshot`), the credits and the time, and nothing about who asked. Settings
-  → AI in the panel shows the balance, the spends not yet accepted, the credits reserved (when there are some) and the
-  last sync, to the Admins.
+  → AI in the panel shows the balance and the last sync to the Admins, and the spends not yet accepted and the credits
+  reserved only when they are more than 0.
 - **The sync.** Every 60 seconds, and right after each spend, the installation sends
   `POST ${PLATFORM_URL}/api/instance/credits` with `Authorization: Bearer <PLATFORM_TOKEN>`,
   `Content-Type: application/json` and the body
@@ -321,6 +321,9 @@ sent.
   `{"accepted":["<uuid>"],"balance":<integer, 0 or more>}`: the ids the platform has recorded, now or before (the same
   id twice counts once), and its balance after them. The platform authenticates this API with the bearer only, never
   with cookies, and its proxy never forwards `/api/instance/*` to an installation.
+- **What a missing id means.** The platform records every well-formed spend with a new id, even beyond its balance
+  (which then stays at 0): a spend is never refused for good. An id is left out of `accepted` only for a temporary
+  error, and the installation sends it again in the next round, oldest first.
 - After a good answer the local balance is the balance of the platform less the credits of the spends it did not
   accept, less the credits reserved by drafts in progress, never below 0. The request has a 10-second timeout and
   follows no redirect, so the token never goes to another address.
