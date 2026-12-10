@@ -207,38 +207,74 @@ and sign each other out.
 
 A platform that hosts Frostpact for other people can sign in its users itself and tell each installation who they are.
 Set `PLATFORM_PUBLIC_KEY` and `PLATFORM_URL` (both or neither) and the installation trusts that platform: without them
-nothing here applies and every sign-in works as described above.
+nothing here applies and every sign-in works as described above. `DISCORD_CLIENT_SECRET` stays required: nobody signs
+in with Discord through the bot any more, but the bot still derives its keys from it (the cookie of a sign-in of the
+portal, the people search, the webhooks of the chat).
+
+**The keys.** `PLATFORM_PUBLIC_KEY` holds one Ed25519 public key, or two separated by a comma (no spaces): the current
+one and the next. A token signed by either is accepted. To rotate the key of the platform, set both, restart the bot,
+let the platform sign with the next key, then leave only that one.
 
 **The token.** A JWT `header.payload.signature`, each part in base64url. The header is
 `{"alg":"EdDSA","typ":"JWT"}` and the signature is Ed25519 over `header.payload`, made with the private key that goes
-with `PLATFORM_PUBLIC_KEY`. The claims:
+with one of the keys of `PLATFORM_PUBLIC_KEY`. The claims:
 
 - `aud`: the public address of the area the token is for, exactly: `ADMIN_PUBLIC_URL` for the panel,
   `PORTAL_PUBLIC_URL` for the portal (lowercase, no trailing `/`). A token for one installation or area is refused by
   every other;
-- `sub`: the Discord user ID;
-- `iat` and `exp`, in whole seconds, with `exp - iat` at most 60. An `iat` up to 30 seconds ahead of the clock is
-  accepted;
-- `jti`: 16 to 64 characters of `[A-Za-z0-9_-]`.
+- `sub`: the Discord user ID, a snowflake of 17 to 20 digits;
+- `iat` and `exp`, in whole seconds, with `exp - iat` at most 60. An `iat` up to 30 seconds ahead of the clock of the
+  bot is accepted and `exp` must still be ahead of it, so keep the clocks of the platform and of the installations in
+  sync (NTP);
+- `jti`: 16 to 64 characters of `[A-Za-z0-9_-]`, random and unique for every token (for example 16 random bytes in
+  base64url);
+- `nonce`, only in a code for the portal: the value of the `nonce` parameter of the sign-in, unchanged (16 to 64
+  characters of `[A-Za-z0-9_-]`).
+
+**Where the platform sends the browser.** Sign in opens `${PLATFORM_URL}/auth/sign-in` with the parameters below; Sign
+out opens `${PLATFORM_URL}/auth/sign-out`, a plain navigation (`GET`) after which the person's session at the platform
+is over.
+
+- `to` names the area the person signs in to. Accept only the address of an area the platform hosts, looked up in the
+  platform's own records (the `ADMIN_PUBLIC_URL` or `PORTAL_PUBLIC_URL` of an installation), never a URL taken from the
+  request as it is; the `aud` of the token comes from the same record.
+- `returnTo` is the page to come back to: a path with exactly one leading `/` (not `//`), with no `\` and no control
+  characters. Drop any other value and use the start page of the area. The platform sends the browser back to the
+  address of the area followed by `returnTo`. For the panel the path is relative to `ADMIN_PUBLIC_URL` without its own
+  path: the web sends `returnTo=/admin/members`, and the browser goes back to `ADMIN_PUBLIC_URL` + `/admin/members`
+  (`https://platform.example.org/s/abc/admin/members`).
 
 **The panel.** The platform forwards every request to `ADMIN_PUBLIC_URL`, with its path, adding the header
-`Frostpact-Identity: <token>` (at most 4096 characters). The bot decides on each request whether the person is staff.
-There is no session and no cookie, no Discord sign-in, no `/auth/logout` and no hand-off from the portal. Only the API
-(`/api/admin/*`) is guarded: without a valid token, or from someone who is not staff, it answers `401` with the error
-code `signed_out`. The pages and files of the panel are served without the header, so the web can load and show Sign
-in. An open stream (the live updates) checks the person again and closes with `signed_out` when they are no longer
-staff; signing out at the platform does not close a stream while the person is still staff. The page carries two tags,
-which the web uses for its Sign in and Sign out buttons:
+`Frostpact-Identity: <token>` (at most 4096 characters; a longer one is refused). The bot decides on each request
+whether the person is staff. There is no session and no cookie, no Discord sign-in, no `/auth/logout` and no hand-off
+from the portal. Only the API (`/api/admin/*`) is guarded: without a valid token, or from someone who is not staff, it
+answers `401` with the error code `signed_out` (while the bot is starting it answers `503` with `starting` first). A
+person the bot finds outside the server or without a staff role is refused again for 30 seconds without a new check.
+The pages and files of the panel are served without the header, so the web can load and show Sign in. An open stream
+(the live updates, `/api/admin/stream`) checks the person again and closes with `signed_out` when they are no longer
+staff; signing out at the platform does not close a stream while the person is still staff. Settings has no "Sign out
+everywhere": the panel has no sessions to end. The page carries two tags, which the web uses for its Sign in and Sign
+out buttons:
 
 - `<meta name="sign-in">`: `${PLATFORM_URL}/auth/sign-in?to=<ADMIN_PUBLIC_URL>`, with the address percent-encoded (one
-  with a path arrives encoded); the web adds `returnTo`, the path to come back to;
+  with a path arrives encoded); the web adds `returnTo`;
 - `<meta name="sign-out">`: `${PLATFORM_URL}/auth/sign-out`.
 
-**The portal.** Signing in goes to `${PLATFORM_URL}/auth/sign-in?to=<PORTAL_PUBLIC_URL>&returnTo=<path>`. After the
-sign-in the platform sends the browser back to
-`<PORTAL_PUBLIC_URL>/auth/platform/callback?code=<token>&returnTo=<path>`, with a token as the `code`. The portal
-accepts each `jti` once. Personal links still work. The staff hand-off from the portal opens
-`<ADMIN_PUBLIC_URL>/admin/…` directly: a person of the staff without Discord has no way into the panel in this mode.
+**The portal.** A code of the platform is tied to the browser that started the sign-in, so that nobody can sign another
+person's browser in with a code made for themselves:
+
+1. Sign in opens `<PORTAL_PUBLIC_URL>/auth/platform/login?returnTo=<path>` (the `<meta name="sign-in">` of the portal).
+   The portal sets a signed cookie with a random nonce for 10 minutes and sends the browser to
+   `${PLATFORM_URL}/auth/sign-in?to=<PORTAL_PUBLIC_URL>&returnTo=<path>&nonce=<nonce>`, the values percent-encoded.
+2. After the sign-in the platform sends the browser back to
+   `<PORTAL_PUBLIC_URL>/auth/platform/callback?code=<token>&returnTo=<path>`, with a token for the portal as the `code`
+   (at most 4096 characters) and the `nonce` it received in its `nonce` claim.
+3. The portal accepts the code only from a browser whose cookie holds that nonce, and each `jti` once; then it opens
+   its usual session. A refused code goes to Sign in with an error, and changes nothing in that browser.
+
+Sign out ends the session of the portal, then goes to `${PLATFORM_URL}/auth/sign-out` (the `<meta name="sign-out">` of
+the portal). Personal links still work. The staff hand-off from the portal opens `<ADMIN_PUBLIC_URL>/admin/…`
+directly: a person of the staff without Discord has no way into the panel in this mode.
 
 **What the platform's proxy must do.**
 
@@ -246,12 +282,19 @@ accepts each `jti` once. Personal links still work. The staff hand-off from the 
 - remove `Cookie` from the requests, so that the cookies of the platform never reach the installation, and remove any
   `Frostpact-Identity` the browser sent;
 - remove every `Set-Cookie` from the responses;
-- send the health probes to the monitor port (`MONITOR_PORT`; the panel answers `404` outside its path);
-- serve only trusted code on the origin the panels share. Every panel of the platform sits on one origin, and the check
-  of `Origin` on the writes cannot tell one installation from another: the proxy is what keeps them apart, by adding to
-  each request the identity of the person and nothing else.
+- stream `/api/admin/stream` (`text/event-stream`) as it comes, without buffering it;
+- send the health probes to the monitor port (`MONITOR_PORT`; the panel answers `404` outside its path).
 
-A refused token logs only the reason, and the Discord user ID where the bot logs it today; never the token.
+**One origin for many panels.** When the panels of several installations sit on one origin of the platform
+(`https://platform.example.org/s/abc`, `…/s/xyz`), the browser treats them as one site. Code that runs on that origin
+can call the API of any installation behind it, and the proxy adds the identity of the person to that request too; the
+check of `Origin` on the writes cannot tell one installation from another. The proxy does not keep them apart from such
+code. So every installation behind a shared origin, and every page of the platform on it, must be trusted code: only
+unmodified release images of Frostpact, and no files uploaded by users. Giving each installation an origin of its own
+(`https://abc.platform.example.org`) avoids the problem; `aud` already holds the full address, so nothing else changes.
+
+A refused token logs only the reason, and the Discord user ID where the bot logs it today; never the token, the nonce
+or the `jti`.
 
 ### Cloudflare Tunnel
 

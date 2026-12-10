@@ -12,8 +12,10 @@ All notable changes to Frostpact are listed here. The format follows
   that passes the path on. Without a path nothing changes.
 - Platform mode: with `PLATFORM_PUBLIC_KEY` and `PLATFORM_URL` set, a platform that hosts the installation signs who
   signed in with a short EdDSA token. The panel reads it from the header `Frostpact-Identity` on every request, with no
-  session and no cookie; the portal accepts it once, on `/auth/platform/callback`. Without the two variables nothing
-  changes. See "Platform mode" in docs/install.md.
+  session and no cookie; the portal starts the sign-in at `/auth/platform/login`, which gives the browser a nonce, and
+  accepts the token once, on `/auth/platform/callback`, only from the browser that holds that nonce.
+  `PLATFORM_PUBLIC_KEY` takes a second key, separated by a comma, while the platform rotates its key. Without the two
+  variables nothing changes. See "Platform mode" in docs/install.md.
 
 ### Changed
 
