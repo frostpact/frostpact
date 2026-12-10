@@ -6,6 +6,8 @@ All notable changes to Frostpact are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-10
+
 ### Added
 
 - Credits for the writing help in platform mode: with `PLATFORM_TOKEN` set, a draft costs 1 credit (2 with a screenshot),
@@ -196,7 +198,8 @@ The first public release.
 - The Docker image `ghcr.io/frostpact/frostpact` and a Docker Compose setup in `deploy/`.
 - Documentation: installation, configuration, architecture and privacy notes for operators.
 
-[Unreleased]: https://github.com/frostpact/frostpact/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/frostpact/frostpact/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/frostpact/frostpact/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/frostpact/frostpact/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/frostpact/frostpact/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/frostpact/frostpact/compare/v0.2.1...v0.3.0
