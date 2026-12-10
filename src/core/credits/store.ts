@@ -95,6 +95,17 @@ export class CreditsStore {
     });
   }
 
+  /**
+   * At boot: a crash between a reservation and its commit or release strands credits in `reserved`. Gives them back
+   * and zeroes it, before the scheduler runs the first sync.
+   */
+  async resetReserved(): Promise<void> {
+    await this.db
+      .update(creditBalance)
+      .set({ balance: sql`${creditBalance.balance} + ${creditBalance.reserved}`, reserved: 0 })
+      .where(eq(creditBalance.id, 1));
+  }
+
   /** The spends the platform has not accepted, the oldest first. */
   async unsent(limit: number): Promise<UnsentSpend[]> {
     const rows = await this.db

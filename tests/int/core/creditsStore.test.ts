@@ -163,4 +163,17 @@ describe('CreditsStore', () => {
     await store.release(2);
     expect((await store.balance()).balance).toBe(2);
   });
+
+  it('resetReserved gives back what a crash left reserved and zeroes it', async () => {
+    await setBalance(5);
+    expect(await store.reserve(2)).toBe(true);
+    expect(await store.balance()).toMatchObject({ balance: 3, reserved: 2 });
+    await store.resetReserved();
+    expect(await store.balance()).toMatchObject({ balance: 5, reserved: 0 });
+  });
+
+  it('resetReserved does nothing without a row', async () => {
+    await store.resetReserved();
+    expect(await store.balance()).toEqual({ balance: 0, reserved: 0, unsent: 0, syncedAt: null });
+  });
 });
