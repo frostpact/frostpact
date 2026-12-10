@@ -49,4 +49,13 @@ describe('Sign in', () => {
       '/auth/discord/login?returnTo=%2Fadmin%2Foverview',
     );
   });
+
+  it('sends the button to the platform when the page carries its address', () => {
+    const signIn = 'https://example.org/auth/sign-in?to=https%3A%2F%2Fexample.org%2Fs%2Fa';
+    expect(discordLoginHref('/admin/settings', signIn)).toBe(`${signIn}&returnTo=%2Fadmin%2Fsettings`);
+    expect(discordLoginHref(null, signIn)).toBe(`${signIn}&returnTo=%2Fadmin%2Foverview`);
+    expect(discordLoginHref('/admin/login?error=denied', signIn)).toBe(
+      `${signIn}&returnTo=%2Fadmin%2Foverview`,
+    );
+  });
 });

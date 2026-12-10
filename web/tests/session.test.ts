@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
-import { forgetSession, goToSignIn, hadSession, leaveTo, rememberSession } from '@admin/api/session';
+import {
+  hadSessionKey,
+  forgetSession,
+  goToSignIn,
+  hadSession,
+  leaveTo,
+  rememberSession,
+} from '@admin/api/session';
 
 /** A localStorage of one tab (Node has none). */
 function memoryStorage(): Storage {
@@ -79,5 +86,11 @@ describe('goToSignIn', () => {
     const assign = openPage('/admin/login', '?error=denied');
     goToSignIn(new QueryClient());
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('keeps the key of the root as it was and gives each base its own', () => {
+    expect(hadSessionKey('/')).toBe('admin-had-session');
+    expect(hadSessionKey('/s/a/')).toBe('admin-had-session:/s/a/');
+    expect(hadSessionKey('/s/b/')).not.toBe(hadSessionKey('/s/a/'));
   });
 });

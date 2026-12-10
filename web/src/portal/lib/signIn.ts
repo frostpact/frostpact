@@ -1,9 +1,14 @@
 import type { PortalSignInError } from '@api/portal';
 import type { MessageKey } from '../i18n';
+import { pageMeta, withReturnTo } from '@shared/platform';
 import { safeReturnTo } from './session';
 
-/** The address that starts the sign-in with Discord: it comes back to a page of the portal, never anywhere else. */
-export function discordLoginUrl(returnTo: string | null): string {
+/** The address that starts the sign-in with Discord (or with the hosting platform, when the page carries its address): it comes back to a page of the portal, never anywhere else. */
+export function discordLoginUrl(
+  returnTo: string | null,
+  platformSignIn: string | null = pageMeta('sign-in'),
+): string {
+  if (platformSignIn !== null) return withReturnTo(platformSignIn, safeReturnTo(returnTo));
   return `/auth/discord/login?returnTo=${encodeURIComponent(safeReturnTo(returnTo))}`;
 }
 

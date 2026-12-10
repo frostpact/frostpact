@@ -280,7 +280,14 @@ export function createPortalApp(deps: PortalDeps): {
         root: deps.webRoot,
         prefix: '/portal',
         entry: 'portal.html',
-        page: { brand: deps.brand, title: `${deps.brand} Portal`, base: '/' },
+        page: {
+          brand: deps.brand,
+          title: `${deps.brand} Portal`,
+          base: '/',
+          ...(deps.platform !== null && {
+            signIn: `${deps.platform.url}/auth/sign-in?to=${encodeURIComponent(deps.publicUrl)}`,
+          }),
+        },
       }),
     );
 

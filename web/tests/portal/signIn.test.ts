@@ -10,6 +10,14 @@ import { canRegisterAgain, statusView } from '@portal/lib/status';
 import type { PortalMemberState } from '@api/portal';
 
 describe('discordLoginUrl', () => {
+  it('goes through the platform when the page carries its address', () => {
+    const signIn = 'https://example.org/auth/sign-in?to=https%3A%2F%2Fexample.org';
+    expect(discordLoginUrl('/portal/profile?tab=1', signIn)).toBe(
+      `${signIn}&returnTo=%2Fportal%2Fprofile%3Ftab%3D1`,
+    );
+    expect(discordLoginUrl('https://evil.example', signIn)).toBe(`${signIn}&returnTo=%2Fportal%2F`);
+  });
+
   it('encodes the page to come back to', () => {
     expect(discordLoginUrl('/portal/profile?tab=1')).toBe(
       '/auth/discord/login?returnTo=%2Fportal%2Fprofile%3Ftab%3D1',

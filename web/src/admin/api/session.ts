@@ -1,8 +1,16 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { underBase, withoutBase } from '@shared/basePath';
+import { currentBase, underBase, withoutBase } from '@shared/basePath';
 
 /** Set once /me answered in this browser: a later 401 means a session ended, not a first visit. */
 const HAD_SESSION_KEY = 'admin-had-session';
+
+/**
+ * The key of this panel: localStorage is per origin, and panels of several installations can share one, so the key
+ * carries the base. At the root it is the key it always was.
+ */
+export function hadSessionKey(base: string = currentBase()): string {
+  return base === '/' ? HAD_SESSION_KEY : `${HAD_SESSION_KEY}:${base}`;
+}
 // The same for this tab when the storage is blocked.
 let seenInTab = false;
 
@@ -10,7 +18,7 @@ let seenInTab = false;
 export function rememberSession(): void {
   seenInTab = true;
   try {
-    localStorage.setItem(HAD_SESSION_KEY, '1');
+    localStorage.setItem(hadSessionKey(), '1');
   } catch {
     // Storage blocked: the tab remembers it.
   }
@@ -20,7 +28,7 @@ export function rememberSession(): void {
 export function forgetSession(): void {
   seenInTab = false;
   try {
-    localStorage.removeItem(HAD_SESSION_KEY);
+    localStorage.removeItem(hadSessionKey());
   } catch {
     // Storage blocked: nothing was written.
   }
@@ -30,7 +38,7 @@ export function forgetSession(): void {
 export function hadSession(): boolean {
   if (seenInTab) return true;
   try {
-    return localStorage.getItem(HAD_SESSION_KEY) === '1';
+    return localStorage.getItem(hadSessionKey()) === '1';
   } catch {
     return false;
   }

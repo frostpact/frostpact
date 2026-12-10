@@ -63,3 +63,33 @@ describe('the entry pages with the name of the installation', () => {
     expect(html.match(/<base /g)).toHaveLength(1);
   });
 });
+
+describe('the addresses of the hosting platform in an entry page', () => {
+  const page = { brand: 'Icefall', title: 'Icefall Admin', base: '/' };
+
+  it('writes the sign-in and sign-out metas before </head> when the page carries them', () => {
+    const html = brandPage(SOURCE, {
+      ...page,
+      signIn: 'https://example.org/auth/sign-in?to=https%3A%2F%2Fexample.org%2Fs%2Fa',
+      signOut: 'https://example.org/auth/sign-out',
+    });
+    expect(html).toContain(
+      '<meta name="sign-in" content="https://example.org/auth/sign-in?to=https%3A%2F%2Fexample.org%2Fs%2Fa" />',
+    );
+    expect(html).toContain('<meta name="sign-out" content="https://example.org/auth/sign-out" />\n  </head>');
+  });
+
+  it('writes only the one it was given, and none by default', () => {
+    expect(brandPage(SOURCE, page)).not.toContain('name="sign-');
+    const html = brandPage(SOURCE, { ...page, signIn: 'https://example.org/in' });
+    expect(html).toContain('<meta name="sign-in"');
+    expect(html).not.toContain('name="sign-out"');
+  });
+
+  it('escapes the addresses', () => {
+    const html = brandPage(SOURCE, { ...page, signIn: 'https://example.org/in?a=1&b="2"' });
+    expect(html).toContain(
+      '<meta name="sign-in" content="https://example.org/in?a=1&amp;b=&quot;2&quot;" />',
+    );
+  });
+});
