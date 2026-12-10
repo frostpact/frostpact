@@ -31,7 +31,7 @@ function build(): string {
   return root;
 }
 /** A name of an installation other than the default: the page carries it, not the default. */
-const BRANDED: BrandedPage = { brand: 'Acme', title: 'Acme Admin' };
+const BRANDED: BrandedPage = { brand: 'Acme', title: 'Acme Admin', base: '/' };
 function app(root: string, page: BrandedPage = BRANDED) {
   return new Hono()
     .use(spaStatic({ root, prefix: '/admin', entry: 'admin.html', page }))
@@ -72,16 +72,18 @@ describe('spaStatic', () => {
       expect(res.headers.get('Cache-Control')).toBe('no-cache, no-transform');
       const html = await res.text();
       expect(html).toContain('<title>Acme Admin</title>');
+      expect(html).toContain('<base href="/" />');
       expect(html).toContain('<meta name="brand" content="Acme" />');
       expect(html).not.toContain('Frostpact');
     }
   });
 
   it('writes the name in the entry asked by its own path too, and counts its bytes', async () => {
-    const res = await app(root, { brand: 'Лёд', title: 'Лёд Admin' }).request('/admin.html');
+    const res = await app(root, { brand: 'Лёд', title: 'Лёд Admin', base: '/' }).request('/admin.html');
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain('<title>Лёд Admin</title>');
+    expect(body).toContain('<base href="/" />');
     expect(body).toContain('<meta name="brand" content="Лёд" />');
     expect(res.headers.get('Content-Length')).toBe(String(Buffer.byteLength(body)));
     expect(res.headers.get('Cache-Control')).toBe('no-cache, no-transform');

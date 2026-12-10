@@ -16,7 +16,8 @@ const snowflake = z.string().regex(/^\d{17,20}$/, 'must be a Discord ID');
 const emptyAsUnset = (v: unknown) => (v === '' ? undefined : v);
 const optionalUrl = z.preprocess(emptyAsUnset, z.url().optional());
 
-const PANEL_ORIGIN_RULE = 'must be an origin like https://admin.example.org (http only for localhost)';
+const PANEL_ORIGIN_RULE =
+  'must be an origin like https://admin.example.org, or an origin and a path like https://example.org/panel (http only for localhost)';
 const VAPID_PUBLIC_RULE = 'must be the public key of pnpm vapid:generate (base64url, 65 bytes)';
 const VAPID_PRIVATE_RULE = 'must be the private key of pnpm vapid:generate (base64url, 32 bytes)';
 
@@ -40,7 +41,7 @@ const isKey = (v: string, bytes: number) =>
 
 const PORTAL_ORIGIN_RULE = 'must be an origin like https://portal.example.org (http only for localhost)';
 
-/** The public address of the panel: an origin only (no path), https, or http for localhost while developing. */
+/** A public address: an origin only (no path), https, or http for localhost while developing. */
 function isPanelOrigin(value: string): boolean {
   let url: URL;
   try {
@@ -51,6 +52,16 @@ function isPanelOrigin(value: string): boolean {
   if (url.origin !== value) return false;
   if (url.protocol === 'https:') return true;
   return url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+}
+
+/**
+ * The public address of the panel: an origin, or an origin and a path of lowercase letters, digits and hyphens with no
+ * slash at the end (https://example.org/s/abc), for a panel behind a proxy that serves it under that path.
+ */
+function isPanelAddress(value: string): boolean {
+  const at = value.search(/(?<!\/)\/(?!\/)/);
+  if (at === -1) return isPanelOrigin(value);
+  return isPanelOrigin(value.slice(0, at)) && /^(\/[a-z0-9-]+)+$/.test(value.slice(at));
 }
 
 const schema = z
@@ -131,7 +142,7 @@ const schema = z
     DISCORD_CLIENT_SECRET: z.preprocess(emptyAsUnset, z.string().min(1).optional()),
     ADMIN_PUBLIC_URL: z.preprocess(
       emptyAsUnset,
-      z.string().refine(isPanelOrigin, PANEL_ORIGIN_RULE).optional(),
+      z.string().refine(isPanelAddress, PANEL_ORIGIN_RULE).optional(),
     ),
     ADMIN_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).default(8081)),
     PORTAL_PUBLIC_URL: z.preprocess(

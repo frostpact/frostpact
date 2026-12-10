@@ -76,18 +76,29 @@ describe('loadConfig', () => {
     });
   });
 
-  it('takes ADMIN_PUBLIC_URL only as an origin, https or local http', () => {
+  it('takes ADMIN_PUBLIC_URL as an origin, or an origin and a path, https or local http', () => {
     const url = (v: string) => loadConfig({ ...base, ADMIN_PUBLIC_URL: v }).adminPublicUrl;
-    expect(url('http://localhost:5173')).toBe('http://localhost:5173');
-    expect(url('http://127.0.0.1:5173')).toBe('http://127.0.0.1:5173');
+    for (const good of [
+      'https://admin.example.org',
+      'https://example.org/s/abc',
+      'http://localhost:8181/panel',
+      'http://127.0.0.1:8181',
+    ]) {
+      expect(url(good)).toBe(good);
+    }
     for (const bad of [
-      'https://admin.example.org/',
-      'https://admin.example.org/admin',
+      'https://example.org/',
+      'https://example.org/s/abc/',
+      'https://example.org/S/abc',
+      'https://example.org/s/abc?x=1',
+      'https://example.org/s/abc#x',
+      'http://example.org/panel',
+      'ftp://example.org',
       'http://admin.example.org',
       'admin.example.org',
     ]) {
       expect(() => url(bad), bad).toThrow(
-        /ADMIN_PUBLIC_URL: must be an origin like https:\/\/admin\.example\.org/,
+        /ADMIN_PUBLIC_URL: must be an origin like https:\/\/admin\.example\.org, or an origin and a path like https:\/\/example\.org\/panel \(http only for localhost\)/,
       );
     }
   });

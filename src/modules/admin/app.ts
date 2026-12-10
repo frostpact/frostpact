@@ -15,6 +15,7 @@ import {
 } from '../../core/web/security.ts';
 import { SseHub } from '../../core/web/sse.ts';
 import { brandIcons } from '../../core/web/brandIcons.ts';
+import { basePathOf, locationUnder, pathUnder } from '../../core/web/basePath.ts';
 import { spaStatic } from '../../core/web/static.ts';
 import { giftcodesStrings } from '../giftcodes/strings.ts';
 import { requireStaff, type AdminEnv } from './auth/session.ts';
@@ -89,7 +90,12 @@ export function createAdminApp(deps: AdminDeps): AdminApp {
   const changes = new RateLimiter(CHANGES_PER_MINUTE, 60_000);
   const marks = new RateLimiter(deps.marksPerMinute ?? MARKS_PER_MINUTE, 60_000);
 
-  const app = new Hono<AdminEnv>();
+  // The panel may live under a path of its public address (https://example.org/panel): the routes see the paths
+  // without it, and the redirects get it back.
+  const base = basePathOf(deps.publicUrl);
+  const origin = new URL(deps.publicUrl).origin;
+  const app = new Hono<AdminEnv>({ getPath: pathUnder(base) });
+  app.use(locationUnder(base));
   app.onError(
     apiErrorHandler(deps.logger, {
       permissionMessages: [coreStrings.noPermission, giftcodesStrings.staffOnly],
@@ -112,7 +118,7 @@ export function createAdminApp(deps: AdminDeps): AdminApp {
   mountAuthRoutes(app, s);
 
   // The API: CSRF and body rules on every change, then the staff of the session.
-  app.use('/api/*', csrfGuard(deps.publicUrl), ...jsonBodyOnly());
+  app.use('/api/*', csrfGuard(origin), ...jsonBodyOnly());
   app.use('/api/admin/*', async (_c, next) => {
     if (!deps.ready()) throw new ApiError(503, 'starting', webStrings.starting);
     // Every audit row written inside a panel request gets via: panel.
@@ -158,7 +164,7 @@ export function createAdminApp(deps: AdminDeps): AdminApp {
         root: deps.webRoot,
         prefix: '/admin',
         entry: 'admin.html',
-        page: { brand: deps.brand, title: `${deps.brand} Admin` },
+        page: { brand: deps.brand, title: `${deps.brand} Admin`, base: `${base}/` },
       }),
     );
 

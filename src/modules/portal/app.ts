@@ -280,7 +280,7 @@ export function createPortalApp(deps: PortalDeps): {
         root: deps.webRoot,
         prefix: '/portal',
         entry: 'portal.html',
-        page: { brand: deps.brand, title: `${deps.brand} Portal` },
+        page: { brand: deps.brand, title: `${deps.brand} Portal`, base: '/' },
       }),
     );
 
