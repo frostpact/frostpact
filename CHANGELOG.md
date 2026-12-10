@@ -25,7 +25,9 @@ All notable changes to Frostpact are listed here. The format follows
 ### Changed
 
 - The Content-Security-Policy of the panel and the portal allows a `<base>` of the same origin (`base-uri 'self'`): the
-  entry pages now carry one, written by the server.
+  entry pages now carry one, written by the server. A proxy that adds its own Content-Security-Policy with
+  `base-uri 'none'` now breaks the panel and the portal, also at the root (the build uses relative paths and the
+  `<base>`).
 - The bot keeps no Discord message in memory. discord.js kept the last 200 messages of every channel and thread, so a
   busy server made the bot grow, by about 30 MB for 80 busy channels. Every handler reads a message from its event or
   fetches it from Discord, as it already did for older messages. The users who are not members of the server leave

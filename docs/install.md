@@ -135,7 +135,7 @@ All of them come from `src/core/config.ts`. "Required with" names the module tha
 | `KOFI_VERIFICATION_TOKEN` | with `donations` | | The verification token of the Ko-fi webhooks (secret). |
 | `HTTP_PORT` | no | `8080` | The port of the webhook listener (Ko-fi). |
 | `DISCORD_CLIENT_SECRET` | with `admin`, `portal`, `bridge` | | The OAuth2 client secret (secret). The bot also derives from it the keys of the sign-in state and of the stored chat webhooks: after a change, sign-ins in progress fail once and the bot creates the webhooks again. |
-| `ADMIN_PUBLIC_URL` | with `admin` | | The public address of the staff panel: an origin, for example `https://admin.example.org`, or an origin and a path, for example `https://example.org/panel`, when a proxy serves the panel under that path and passes it on as it is. `http` only for `localhost`. The redirect of Discord is this address followed by `/auth/discord/callback`. |
+| `ADMIN_PUBLIC_URL` | with `admin` | | The public address of the staff panel: an origin, for example `https://admin.example.org`, or an origin and a path, for example `https://example.org/panel`, when a proxy serves the panel under that path and passes it on as it is. `http` only for `localhost`. Never the origin of `PORTAL_PUBLIC_URL`: the bot refuses it. The redirect of Discord is this address followed by `/auth/discord/callback`. |
 | `ADMIN_PORT` | no | `8081` | The port of the panel; different from `HTTP_PORT`. |
 | `PORTAL_PUBLIC_URL` | with `portal` | | The origin of the portal, for example `https://portal.example.org`; also the base of the personal links. |
 | `PORTAL_PORT` | no | `8082` | The port of the portal; different from `HTTP_PORT` and `ADMIN_PORT`. |
@@ -196,6 +196,11 @@ to the address of the visitor; never expose the ports directly, or every visitor
 If the panel lives under a path (`ADMIN_PUBLIC_URL=https://example.org/panel`), the proxy forwards `/panel/…` to the
 panel without stripping the path. The panel does not answer outside the path.
 
+The cookies of the panel are `__Host-` cookies, which the prefix forces to `Path=/`: every page of that host receives
+the session and can drive the panel. Serve a panel under a path only on a host where everything is trusted (never the
+origin of the portal, which the bot refuses), and run one panel per host: two panels on one host share the cookie name
+and sign each other out.
+
 ### Cloudflare Tunnel
 
 1. Cloudflare dashboard → Zero Trust → Networks → Tunnels: create a tunnel of type cloudflared and copy its token into
@@ -234,7 +239,8 @@ For a panel under a path, keep the path: in Caddy use `handle`, not `handle_path
 
 ```
 example.org {
-	handle /panel/* {
+	# `/panel*` and not `/panel/*`, which does not match `/panel`; the panel answers 404 outside its path
+	handle /panel* {
 		reverse_proxy 127.0.0.1:8081 {
 			header_up CF-Connecting-IP {remote_host}
 		}
