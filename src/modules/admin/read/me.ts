@@ -48,7 +48,7 @@ export class MeReader {
   }
 
   async me(staff: StaffContext): Promise<Me> {
-    const { actor, info, name, session } = staff;
+    const { actor, info, name, subject, sessionExpiresAt } = staff;
     const [alliances, member] = await Promise.all([
       this.alliances.list(actor),
       this.members.get(actor.identityId),
@@ -59,7 +59,7 @@ export class MeReader {
     for (const a of visible) ranks[a.id] = assignableRanks(actor, Number(a.id));
     return {
       // The subject of the session: the Discord user, or the identity for a session opened from the portal.
-      subject: { kind: session.subject.kind, id: session.subject.id },
+      subject: { kind: subject.kind, id: subject.id },
       discordName: name,
       username: info?.username ?? null,
       role: actor.isAdmin ? 'admin' : actor.level === 5 ? 'R5' : 'R4',
@@ -84,7 +84,7 @@ export class MeReader {
         this.modules.portal && this.modules.chat && this.portalUrl !== null
           ? `${this.portalUrl}/portal/chat`
           : null,
-      sessionExpiresAt: session.expiresAt.toISOString(),
+      sessionExpiresAt: sessionExpiresAt?.toISOString() ?? null,
     };
   }
 }

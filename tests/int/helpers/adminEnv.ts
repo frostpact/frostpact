@@ -338,6 +338,7 @@ export async function adminEnv<P extends PlayerDataProvider = FakePlayerData>(
     brand: opts.brand ?? 'Frostpact',
     modules,
     portalPublicUrl: portalOpts === null ? null : (opts.portalUrl ?? PORTAL_URL),
+    platform: null,
     loginMethods,
     brandDir: null,
     webRoot: null,

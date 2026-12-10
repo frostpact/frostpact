@@ -14,6 +14,11 @@ export interface PlatformClaims {
 export type PlatformRefusal =
   'malformed' | 'algorithm' | 'signature' | 'audience' | 'subject' | 'too_long' | 'not_yet_valid' | 'expired';
 
+/** The request header the platform puts the identity of the signed-in user in. */
+export const PLATFORM_IDENTITY_HEADER = 'Frostpact-Identity';
+/** The longest header the panel verifies: a longer one is refused as malformed (the verifier has no size cap). */
+export const PLATFORM_IDENTITY_MAX_LENGTH = 4096;
+
 /** The longest life of a token, from `iat` to `exp`, in seconds. */
 export const PLATFORM_TOKEN_MAX_LIFE_S = 60;
 /** How far ahead of this clock the platform's clock may be, in seconds. */

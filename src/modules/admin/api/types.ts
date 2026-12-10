@@ -51,7 +51,8 @@ export interface Me {
   };
   /** The chat of the portal, for the link in the panel; null when the portal or the chat (the bridge module) is off. */
   portalChatUrl: string | null;
-  sessionExpiresAt: ISO;
+  /** When the session ends; null when a hosting platform signs in the staff. */
+  sessionExpiresAt: ISO | null;
 }
 export type MemberStatus = 'pending' | 'approved' | 'rejected' | 'left';
 export interface Member {

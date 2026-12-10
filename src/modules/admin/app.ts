@@ -77,7 +77,7 @@ export function createAdminApp(deps: AdminDeps): AdminApp {
   const s: AdminServices = {
     deps,
     staff,
-    session: { sessions: deps.sessions, staff, now: deps.now },
+    session: { sessions: deps.sessions, staff, logger: deps.logger, now: deps.now },
     directory: new MemberDirectory({
       gateway: deps.gateway,
       diplomatRoleId: () => deps.setup.roleId('diplomat', null),
@@ -124,7 +124,7 @@ export function createAdminApp(deps: AdminDeps): AdminApp {
     // Every audit row written inside a panel request gets via: panel.
     await auditOrigin.run('panel', next);
   });
-  app.use('/api/admin/*', requireStaff(s.session));
+  app.use('/api/admin/*', requireStaff(s.session, deps.platform, deps.publicUrl));
   app.use(
     '/api/admin/*',
     rateLimit(changes, (c) =>

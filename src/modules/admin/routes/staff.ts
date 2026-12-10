@@ -20,10 +20,14 @@ export function mountStaffRoutes(app: Hono<AdminEnv>, s: AdminServices): void {
     c.json({ alliances: await alliances.list(c.var.staff.actor) }),
   );
 
-  // Every minute the stream checks the session again, without sliding it.
+  // Every minute the stream checks the session again, without sliding it; with a platform there is no session, so
+  // it checks that the subject is still staff.
   app.get('/api/admin/stream', (c) => {
-    const { token } = c.var.staff;
-    const alive = async () => (await resolveStaff(s.session, token, false, s.deps.now())) !== null;
+    const { token, subject } = c.var.staff;
+    const alive =
+      s.deps.platform === null
+        ? async () => (await resolveStaff(s.session, token, false, s.deps.now())) !== null
+        : async () => (await s.staff.resolveSubject(subject)).ok;
     return s.hub.open(c, token, alive);
   });
 }

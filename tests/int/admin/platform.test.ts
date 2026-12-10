@@ -1,0 +1,193 @@
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { webSessions } from '../../../src/core/db/schema.ts';
+import { PLATFORM_IDENTITY_HEADER, platformKey } from '../../../src/core/web/platformToken.ts';
+import { TestLogin } from '../../e2e/testLogin.ts';
+import { signPlatformToken, testPlatformKeys } from '../../helpers/platformTokens.ts';
+import { openTestDb, truncateAll } from '../helpers/db.ts';
+import { captureLogger } from '../helpers/logs.ts';
+import { adminEnv, NOW, PERSONAS } from '../helpers/adminEnv.ts';
+
+const handle = openTestDb();
+const { db } = handle;
+afterAll(() => handle.close());
+beforeEach(() => truncateAll(db));
+
+const PANEL = 'http://localhost:8181/s/abc';
+const ORIGIN = 'http://localhost:8181';
+const keys = testPlatformKeys();
+const nowS = Math.floor(NOW.getTime() / 1000);
+
+/** A token of the test platform for `sub`; `claims` replace the defaults, `key` signs with another key. */
+function token(sub: string, claims: Record<string, unknown> = {}, key = keys.privateKey): string {
+  return signPlatformToken(key, {
+    aud: PANEL,
+    sub,
+    iat: nowS,
+    exp: nowS + 60,
+    jti: 'abcdefghijklmnop0123',
+    ...claims,
+  });
+}
+
+/** The panel in platform mode under /s/abc; the sign-in methods are passed on purpose: they must not be mounted. */
+async function platformEnv() {
+  const { logger, lines } = captureLogger();
+  const e = await adminEnv(db, {
+    logger,
+    publicUrl: PANEL,
+    loginMethods: [new TestLogin()],
+    platform: { key: platformKey(keys.publicKey), url: 'https://platform.example.org' },
+  });
+  e.app.post('/api/admin/probe', async (c) => c.json({ ok: true }));
+  const request = (
+    method: string,
+    path: string,
+    identity: string | null,
+    extra: Record<string, string> = {},
+  ) =>
+    e.app.request(path, {
+      method,
+      ...(method === 'GET' ? {} : { body: '{}' }),
+      headers: {
+        ...(method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-Admin': '1', Origin: ORIGIN }),
+        ...(identity === null ? {} : { [PLATFORM_IDENTITY_HEADER]: identity }),
+        ...extra,
+      },
+    });
+  return { ...e, lines, request };
+}
+
+const code = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code;
+const sessionRows = async () => (await db.select().from(webSessions)).length;
+
+describe('the panel in platform mode', () => {
+  it('takes the identity of the header, with no cookie and no session of its own', async () => {
+    const e = await platformEnv();
+    const res = await e.request('GET', '/s/abc/api/admin/me', token(PERSONAS.dax.id));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      subject: { kind: 'discord', id: PERSONAS.dax.id },
+      role: 'R4',
+      sessionExpiresAt: null,
+    });
+    expect(res.headers.getSetCookie()).toEqual([]);
+    expect(await sessionRows()).toBe(0);
+  });
+
+  it('answers 401 signed_out, with no cookie, to a missing or a refused identity', async () => {
+    const e = await platformEnv();
+    const other = testPlatformKeys();
+    const cases: [string, string | null, string][] = [
+      ['missing', null, ''],
+      ['expired', token(PERSONAS.dax.id, { iat: nowS - 120, exp: nowS - 60 }), 'expired'],
+      ['other key', token(PERSONAS.dax.id, {}, other.privateKey), 'signature'],
+      ['other audience', token(PERSONAS.dax.id, { aud: 'http://localhost:8181/s/xyz' }), 'audience'],
+      ['too long', `${token(PERSONAS.dax.id)}${'a'.repeat(5000)}`, 'malformed'],
+    ];
+    for (const [name, identity, reason] of cases) {
+      const res = await e.request('GET', '/s/abc/api/admin/me', identity);
+      expect(res.status, name).toBe(401);
+      expect(await code(res), name).toBe('signed_out');
+      expect(res.headers.getSetCookie(), name).toEqual([]);
+      if (reason !== '') {
+        const line = e.lines.find(
+          (l) => l.includes('platform identity refused') && l.includes(`"${reason}"`),
+        );
+        expect(line, name).toBeDefined();
+      }
+      if (identity !== null) for (const l of e.lines) expect(l, name).not.toContain(identity.slice(0, 60));
+    }
+    expect(e.lines.join('')).not.toContain('abcdefghijklmnop0123');
+    expect(await sessionRows()).toBe(0);
+  });
+
+  it('answers 401 to a good token of someone who is not staff', async () => {
+    const e = await platformEnv();
+    const res = await e.request('GET', '/s/abc/api/admin/me', token('200000000000000099'));
+    expect(res.status).toBe(401);
+    expect(await code(res)).toBe('signed_out');
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('ignores a valid session cookie', async () => {
+    const e = await platformEnv();
+    const cookie = await e.signIn('dax');
+    expect(await sessionRows()).toBe(1);
+    const res = await e.request('GET', '/s/abc/api/admin/me', null, { cookie });
+    expect(res.status).toBe(401);
+    expect(res.headers.getSetCookie()).toEqual([]);
+    expect(await sessionRows()).toBe(1);
+  });
+
+  it('has no sign-in, hand-off or sign-out route', async () => {
+    const e = await platformEnv();
+    const id = token(PERSONAS.dax.id);
+    for (const [method, path] of [
+      ['GET', '/s/abc/auth/discord/login'],
+      ['GET', '/s/abc/auth/test/login?as=dax'],
+      ['GET', '/s/abc/auth/portal/xyz'],
+      ['POST', '/s/abc/auth/logout'],
+    ] as const) {
+      const res = await e.request(method, path, id);
+      expect(res.status, path).toBe(404);
+      expect(res.headers.getSetCookie(), path).toEqual([]);
+    }
+    expect(await sessionRows()).toBe(0);
+  });
+
+  it('lets a change through with the identity and counts the changes per subject', async () => {
+    const e = await platformEnv();
+    const dax = token(PERSONAS.dax.id);
+    for (let i = 0; i < 60; i++) {
+      const res = await e.request('POST', '/s/abc/api/admin/probe', dax);
+      expect(res.status).toBe(200);
+      expect(res.headers.getSetCookie()).toEqual([]);
+    }
+    const over = await e.request('POST', '/s/abc/api/admin/probe', dax);
+    expect(over.status).toBe(429);
+    expect(await code(over)).toBe('rate_limited');
+    // Another subject has its own count; a new token of the same subject shares the count of its subject.
+    expect((await e.request('POST', '/s/abc/api/admin/probe', token(PERSONAS.vik.id))).status).toBe(200);
+    expect(
+      (
+        await e.request(
+          'POST',
+          '/s/abc/api/admin/probe',
+          token(PERSONAS.dax.id, { jti: 'zzzzzzzzzzzzzzzzzzzz' }),
+        )
+      ).status,
+    ).toBe(429);
+  });
+
+  it('opens the stream with the identity', async () => {
+    const e = await platformEnv();
+    const res = await e.request('GET', '/s/abc/api/admin/stream', token(PERSONAS.dax.id));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('text/event-stream');
+    expect(res.headers.getSetCookie()).toEqual([]);
+    await e.closeStreams();
+  });
+
+  it('has no per-IP limit on any route', async () => {
+    const e = await platformEnv();
+    const routes = new Set(
+      e.app.routes
+        .filter((r) => r.method !== 'ALL')
+        .map((r) => `${r.method} ${r.path.replace(/:[^/]+/g, 'x')}`),
+    );
+    expect(routes.size).toBeGreaterThan(20);
+    // Past 20 a minute from one IP, as the sign-in routes counted; no route may answer 429 for it.
+    for (const route of routes) {
+      const [method, path] = route.split(' ') as [string, string];
+      if (path.includes('*')) continue;
+      for (let i = 0; i < 25; i++) {
+        const res = await e.request(method, `/s/abc${path}`, null, { 'CF-Connecting-IP': '203.0.113.7' });
+        expect(res.status, route).not.toBe(429);
+      }
+    }
+    const login = await e.request('GET', '/s/abc/auth/test/login?as=dax', null, {
+      'CF-Connecting-IP': '203.0.113.7',
+    });
+    expect(login.status).toBe(404);
+  });
+});
