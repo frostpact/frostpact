@@ -41,13 +41,16 @@ redirect is `http://localhost:5173/auth/discord/callback`), then:
 | `pnpm --dir web e2e`                                     | The Playwright stories, after the build, on a seeded database (`E2E_DATABASE_URL`, else `TEST_DATABASE_URL`) and the ports 8181 and 8182. Once: `pnpm --dir web exec playwright install chromium`.                                                    |
 | `pnpm lint && pnpm typecheck && pnpm format:check`       | Lint, types and format of the bot.                                                                                                                                                                                                                    |
 | `pnpm --dir web typecheck && pnpm --dir web lint`        | Types and lint of the web apps.                                                                                                                                                                                                                       |
+| `node scripts/check-migrations.ts vX.Y.Z`                | The migrations added since the release `vX.Y.Z` only add (section "Migrations").                                                                                                                                                                      |
+| `bash scripts/check-rollback.sh vX.Y.Z`                  | The end-to-end stories of the release `vX.Y.Z` on the schema of this version (section "Migrations").                                                                                                                                                  |
 
 The end-to-end server empties the tables of its database (`E2E_DATABASE_URL`, else `TEST_DATABASE_URL`) every time it starts:
 the same warning as for `pnpm test:int` applies.
 
-The CI runs all of them on every pull request, together with `scripts/check-neutral.sh`, `node scripts/check-licenses.ts`,
-the build of the Docker image (job `image-check`) and a scan for secrets. Pull
-requests from new contributors start the CI after a maintainer approves them.
+The CI runs all of them on every pull request (the two checks of the migrations in the job `compat`, against the
+latest release), together with `scripts/check-neutral.sh`, `node scripts/check-licenses.ts`, the build of the Docker
+image (job `image-check`) and a scan for secrets. Pull requests from new contributors start the CI after a maintainer
+approves them.
 
 ## Conventions
 
@@ -58,13 +61,44 @@ requests from new contributors start the CI after a maintainer approves them.
 - No new dependency without an issue first.
 - Node strips the types without compiling (`erasableSyntaxOnly`): no parameter properties, no `enum`, no `namespace`.
 - Database: change `src/core/db/schema.ts`, then `pnpm db:generate` writes `drizzle/NNNN_*.sql` and its snapshot. Never
-  edit a migration that a release has shipped: installations have already applied it.
+  edit a migration that a release has shipped: installations have already applied it. A migration only adds (section
+  "Migrations").
 - Neutral examples: the domains `example.org`, the state `1234`, the tag `ABC`.
 - A new environment variable goes into `src/core/config.ts`, `.env.example`, `deploy/docker-compose.prod.yml`,
   `deploy/.env.production.example` and the table of `docs/install.md`.
 - A change that stores new personal data, or sends data to a new service, updates `PRIVACY.md`.
 - Every new text of the portal goes into the nine catalogs of its side, `web/src/portal/i18n/` or
   `src/modules/portal/i18n/`; the tests check that the catalogs have the same keys.
+
+## Migrations
+
+Going back to the previous release is a change of image: set `IMAGE` to its tag and start the bot again. The previous
+release skips the migrations it does not know (drizzle applies only the migrations newer than the last one applied), so
+its code runs on the schema of the newer release. A release therefore only adds to the schema:
+
+- tables, indexes, types and values of types;
+- columns that are nullable or have a default;
+- defaults, and `DROP NOT NULL`;
+- rows that a migration writes or updates;
+- constraints and unique indexes on the tables that the same release creates.
+
+Removing or renaming takes two releases: the first one stops using the column or the table, the next one drops it. A
+change of type, `SET NOT NULL`, and a constraint or a unique index on an existing table take the same path, or a new
+column.
+
+The CI checks every pull request against the latest release, `vX.Y.Z` below (job `compat`):
+
+- `node scripts/check-migrations.ts vX.Y.Z`: the migrations of that release are unchanged, every new migration is newer
+  than the ones before it, and every new statement only adds. A statement that does more and still keeps the previous
+  release working, like a check that allows more values than before, takes a comment line right above it:
+  `-- compatible: <why>`.
+- `bash scripts/check-rollback.sh vX.Y.Z`: builds an empty database with the migrations of this version, then runs the
+  end-to-end stories of that release on it. It needs the tag (`git fetch --tags`), `pnpm install`, the ports 8181 and
+  8182, and `E2E_DATABASE_URL`, which it empties.
+
+When `main` gets a migration while your branch has one, remove yours (its SQL file, its snapshot and its line in
+`drizzle/meta/_journal.json`), rebase, and run `pnpm db:generate` again: drizzle skips a migration that is older than
+the last one a database has.
 
 ## Adding a language to the portal
 
