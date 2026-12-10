@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createECDH, randomBytes, type ECDH } from 'node:crypto';
 import { giftcodeRedeemOn, loadConfig } from '../../../src/core/config.ts';
+import { testPlatformKeys } from '../../helpers/platformTokens.ts';
 
 const base = {
   DISCORD_TOKEN: 'token',
@@ -47,6 +48,8 @@ describe('loadConfig', () => {
       adminPort: 8081,
       portalPublicUrl: undefined,
       portalPort: 8082,
+      platformPublicKey: undefined,
+      platformUrl: undefined,
       monitorPort: 8083,
       portalOpen: false,
       portalMediaDir: '/var/cache/frostpact-media',
@@ -596,5 +599,55 @@ describe('loadConfig, bridge module', () => {
         for (const value of Object.values(env)) expect(message).not.toContain(value);
       }
     });
+  });
+});
+
+describe('platform mode', () => {
+  const { publicKey } = testPlatformKeys();
+  const platform = { ...base, PLATFORM_PUBLIC_KEY: publicKey, PLATFORM_URL: 'https://platform.example.org' };
+
+  it('takes the key and the address of the platform', () => {
+    expect(loadConfig(platform)).toMatchObject({
+      platformPublicKey: publicKey,
+      platformUrl: 'https://platform.example.org',
+    });
+  });
+
+  it('is off without both variables', () => {
+    expect(loadConfig(base)).toMatchObject({ platformPublicKey: undefined, platformUrl: undefined });
+    expect(loadConfig({ ...base, PLATFORM_PUBLIC_KEY: '', PLATFORM_URL: '' })).toMatchObject({
+      platformPublicKey: undefined,
+      platformUrl: undefined,
+    });
+  });
+
+  it('needs both variables or neither', () => {
+    expect(() => loadConfig({ ...base, PLATFORM_PUBLIC_KEY: publicKey })).toThrow(
+      /PLATFORM_URL: is required with PLATFORM_PUBLIC_KEY/,
+    );
+    expect(() => loadConfig({ ...base, PLATFORM_URL: 'https://platform.example.org' })).toThrow(
+      /PLATFORM_PUBLIC_KEY: is required with PLATFORM_URL/,
+    );
+  });
+
+  it('refuses a key that is not an Ed25519 public key in base64url', () => {
+    const short = Buffer.alloc(31, 1).toString('base64url');
+    expect(() => loadConfig({ ...platform, PLATFORM_PUBLIC_KEY: short })).toThrow(/PLATFORM_PUBLIC_KEY/);
+    expect(() => loadConfig({ ...platform, PLATFORM_PUBLIC_KEY: `${publicKey}+/=` })).toThrow(
+      /PLATFORM_PUBLIC_KEY/,
+    );
+  });
+
+  it('takes PLATFORM_URL only as an origin, https or local http', () => {
+    expect(loadConfig({ ...platform, PLATFORM_URL: 'http://localhost:8190' }).platformUrl).toBe(
+      'http://localhost:8190',
+    );
+    for (const v of [
+      'http://platform.example.org',
+      'https://platform.example.org/app',
+      'platform.example.org',
+    ]) {
+      expect(() => loadConfig({ ...platform, PLATFORM_URL: v })).toThrow(/PLATFORM_URL/);
+    }
   });
 });
