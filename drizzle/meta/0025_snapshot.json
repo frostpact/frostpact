@@ -1,5 +1,5 @@
 {
-  "id": "5f93e2f8-1e5b-457d-a8a1-b0dff2b88aa6",
+  "id": "6dfc29d4-db1a-40f9-a29a-c44a39b71116",
   "prevId": "849fe0ad-85f8-4c11-82ff-24b9b131f051",
   "version": "7",
   "dialect": "postgresql",
@@ -865,6 +865,13 @@
           "notNull": true,
           "default": 0
         },
+        "reserved": {
+          "name": "reserved",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "synced_at": {
           "name": "synced_at",
           "type": "timestamp with time zone",
@@ -885,6 +892,10 @@
         "credit_balance_not_negative": {
           "name": "credit_balance_not_negative",
           "value": "\"credit_balance\".\"balance\" >= 0"
+        },
+        "credit_balance_reserved_not_negative": {
+          "name": "credit_balance_reserved_not_negative",
+          "value": "\"credit_balance\".\"reserved\" >= 0"
         }
       },
       "isRLSEnabled": false
