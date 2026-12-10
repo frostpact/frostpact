@@ -20,6 +20,10 @@ export interface BrandedPage {
   brand: string;
   title: string;
   base: string;
+  /** Where Sign in goes when a hosting platform signs the identities (the web follows it instead of Discord). */
+  signIn?: string;
+  /** Where Sign out goes in the same case. */
+  signOut?: string;
 }
 
 const TITLE = /<title>[^<]*<\/title>/;
@@ -39,6 +43,12 @@ export function brandPage(html: string, page: BrandedPage): string {
   const based = BASE_TAG.test(titled)
     ? titled.replace(BASE_TAG, () => base)
     : titled.replace('<head>', () => `<head>\n    ${base}`);
-  if (BRAND_META.test(based)) return based.replace(BRAND_META, () => meta);
-  return based.replace('</head>', () => `  ${meta}\n  </head>`);
+  const branded = BRAND_META.test(based)
+    ? based.replace(BRAND_META, () => meta)
+    : based.replace('</head>', () => `  ${meta}\n  </head>`);
+  const platform = [
+    page.signIn === undefined ? '' : `  <meta name="sign-in" content="${escapeHtml(page.signIn)}" />\n`,
+    page.signOut === undefined ? '' : `  <meta name="sign-out" content="${escapeHtml(page.signOut)}" />\n`,
+  ].join('');
+  return platform === '' ? branded : branded.replace('</head>', () => `${platform}  </head>`);
 }

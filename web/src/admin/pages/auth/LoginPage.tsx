@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { CircleAlert, Check, Gamepad2 } from 'lucide-react';
 import { Logo } from '@admin/domain';
 import { brand } from '@shared/lib/brand';
+import { pageMeta } from '@shared/platform';
 import { PoweredBy } from '@shared/ui/PoweredBy';
 import { discordLoginHref, NO_DISCORD_HINT, signInError } from './signInErrors';
 
@@ -17,6 +18,7 @@ const dots = (step: number): React.CSSProperties => ({
 export default function LoginPage() {
   const [params] = useSearchParams();
   const error = signInError(params.get('error'));
+  const platform = pageMeta('sign-in') !== null;
   const href = discordLoginHref(params.get('returnTo'));
 
   return (
@@ -93,9 +95,9 @@ export default function LoginPage() {
             className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl text-[15px] font-semibold text-white transition hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <Gamepad2 className="h-5 w-5" />
-            Login with Discord
+            {platform ? 'Sign in' : 'Login with Discord'}
           </a>
-          <p className="mt-3 text-sm text-ink-muted">{NO_DISCORD_HINT}</p>
+          {!platform && <p className="mt-3 text-sm text-ink-muted">{NO_DISCORD_HINT}</p>}
         </motion.div>
         <PoweredBy />
       </section>

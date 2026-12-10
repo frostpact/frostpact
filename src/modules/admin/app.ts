@@ -164,7 +164,15 @@ export function createAdminApp(deps: AdminDeps): AdminApp {
         root: deps.webRoot,
         prefix: '/admin',
         entry: 'admin.html',
-        page: { brand: deps.brand, title: `${deps.brand} Admin`, base: `${base}/` },
+        page: {
+          brand: deps.brand,
+          title: `${deps.brand} Admin`,
+          base: `${base}/`,
+          ...(deps.platform !== null && {
+            signIn: `${deps.platform.url}/auth/sign-in?to=${encodeURIComponent(deps.publicUrl)}`,
+            signOut: `${deps.platform.url}/auth/sign-out`,
+          }),
+        },
       }),
     );
 

@@ -32,6 +32,7 @@ import { apiFetch, ApiError } from '@shared/api/client';
 import { invalidateGroups, keys } from './keys';
 import { forgetSession, leaveTo } from './session';
 import { underBase } from '@shared/basePath';
+import { pageMeta } from '@shared/platform';
 
 export const SIGN_OUT_FAILED = 'Could not sign out. Try again.';
 
@@ -39,13 +40,19 @@ export const SIGN_OUT_FAILED = 'Could not sign out. Try again.';
  * Sign out: only once the server ended the session the cache goes and the browser goes to Sign in. A failure
  * (403 csrf, a 502 while the bot restarts, no network) keeps the page and says so: the session may still be open.
  */
-export function signOutOptions(client: QueryClient, go: (url: string) => void = leaveTo) {
+export function signOutOptions(
+  client: QueryClient,
+  go: (url: string) => void = leaveTo,
+  platformSignOut: string | null = pageMeta('sign-out'),
+) {
   return {
-    mutationFn: (body: LogoutBody = {}) => apiFetch<void>('/auth/logout', { method: 'POST', body }),
+    // With a hosting platform the panel has no session of its own to end: the platform does it.
+    mutationFn: (body: LogoutBody = {}) =>
+      platformSignOut === null ? apiFetch<void>('/auth/logout', { method: 'POST', body }) : Promise.resolve(),
     onSuccess: () => {
       forgetSession();
       client.clear();
-      go(underBase('/admin/login'));
+      go(platformSignOut ?? underBase('/admin/login'));
     },
     onError: (err: unknown) =>
       feedback(SIGN_OUT_FAILED, err instanceof ApiError ? err.message : undefined, 'error'),
