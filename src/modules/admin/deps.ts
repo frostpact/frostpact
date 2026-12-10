@@ -102,7 +102,7 @@ export interface AdminDeps {
   setup: SetupService;
   sessions: WebSessionStore;
   live: LiveBus;
-  /** ADMIN_PUBLIC_URL: the Origin every change must come from. */
+  /** ADMIN_PUBLIC_URL, the public address of the panel (an origin, or an origin and a path): the Origin every change must come from is derived from it. */
   publicUrl: string;
   /** BRAND_NAME: the title and the meta of admin.html. */
   brand: string;

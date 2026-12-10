@@ -27,9 +27,10 @@ How Frostpact works inside: one process, one PostgreSQL database, one Discord se
 - Node 26 runs the TypeScript files of the bot directly (type stripping, `erasableSyntaxOnly`): the bot has no build
   step. The image runs `node src/index.ts`.
 - The two web apps (`web/src/admin`, `web/src/portal`, with shared code in `web/src/shared`: React, TanStack Query,
-  Vite) are built into `web/dist`, which the bot serves on the listeners of the panel and of the portal. The build uses relative paths (`base: './'`). When `ADMIN_PUBLIC_URL`
-  has a path, the server strips it before its routes, puts it back in redirects, answers 404 outside it and writes
-  `<base href>` in the entry pages (`src/core/web/basePath.ts`).
+  Vite) are built into `web/dist`, which the bot serves on the listeners of the panel and of the portal. The build
+  uses relative paths (`base: './'`). When `ADMIN_PUBLIC_URL` has a path, the server strips it before its routes, puts
+  it back in redirects, answers 404 outside it and writes `<base href>` in the entry pages
+  (`src/core/web/basePath.ts`).
 - `src/core` holds the shared services, `src/modules/<name>` one folder per module, `src/adapters` the clients of
   external services (Whiteout Stats, Anthropic, the gift code service of the game, the public list of gift codes),
   `src/core/db/schema.ts` the tables and `drizzle/` the SQL migrations generated from it.
