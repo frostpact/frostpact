@@ -1,9 +1,11 @@
 CREATE TABLE "credit_balance" (
 	"id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
 	"balance" integer DEFAULT 0 NOT NULL,
+	"reserved" integer DEFAULT 0 NOT NULL,
 	"synced_at" timestamp with time zone,
 	CONSTRAINT "credit_balance_single" CHECK ("credit_balance"."id" = 1),
-	CONSTRAINT "credit_balance_not_negative" CHECK ("credit_balance"."balance" >= 0)
+	CONSTRAINT "credit_balance_not_negative" CHECK ("credit_balance"."balance" >= 0),
+	CONSTRAINT "credit_balance_reserved_not_negative" CHECK ("credit_balance"."reserved" >= 0)
 );
 --> statement-breakpoint
 CREATE TABLE "credit_spends" (

@@ -20,8 +20,8 @@ describe('CreditsStore', () => {
     expect(CREDIT_COSTS).toEqual({ writing: 1, writing_screenshot: 2 });
   });
 
-  it('reads 0, 0, null while there is no row', async () => {
-    expect(await store.balance()).toEqual({ balance: 0, unsent: 0, syncedAt: null });
+  it('reads 0, 0, 0, null while there is no row', async () => {
+    expect(await store.balance()).toEqual({ balance: 0, reserved: 0, unsent: 0, syncedAt: null });
   });
 
   it('refuses a reservation on a missing row and leaves it missing or at 0', async () => {
@@ -47,8 +47,64 @@ describe('CreditsStore', () => {
   it('releases a reservation', async () => {
     await setBalance(2);
     await store.reserve(2);
+    expect(await store.balance()).toMatchObject({ balance: 0, reserved: 2 });
     await store.release(2);
-    expect((await store.balance()).balance).toBe(2);
+    expect(await store.balance()).toMatchObject({ balance: 2, reserved: 0 });
+  });
+
+  it('counts a reservation in a sync: reserve, sync, a second reserve fails; commit, next sync, balance 0', async () => {
+    await setBalance(1);
+    expect(await store.reserve(1)).toBe(true);
+    await store.applySync([], 1, T(1));
+    expect(await store.balance()).toMatchObject({ balance: 0, reserved: 1 });
+    expect(await store.reserve(1)).toBe(false);
+    const id = await store.commit('writing', T(2));
+    expect(await store.balance()).toMatchObject({ balance: 0, reserved: 0, unsent: 1 });
+    await store.applySync([], 1, T(3));
+    expect((await store.balance()).balance).toBe(0);
+    await store.applySync([id], 0, T(4));
+    expect(await store.balance()).toMatchObject({ balance: 0, unsent: 0 });
+  });
+
+  it('gives no phantom credit when a sync falls between a reserve and its release', async () => {
+    await setBalance(2);
+    await store.reserve(1);
+    await store.applySync([], 2, T(1));
+    expect((await store.balance()).balance).toBe(1);
+    await store.release(1);
+    expect(await store.balance()).toMatchObject({ balance: 2, reserved: 0 });
+  });
+
+  it('never lets reserved go below 0', async () => {
+    await store.release(2);
+    expect(await store.balance()).toMatchObject({ balance: 2, reserved: 0 });
+    await store.commit('writing', T(1));
+    expect((await store.balance()).reserved).toBe(0);
+  });
+
+  it('rejects a reservation or a release that is not a positive integer', async () => {
+    for (const bad of [0, -1, 1.5, Number.NaN]) {
+      await expect(store.reserve(bad)).rejects.toThrow(/positive integer/);
+      await expect(store.release(bad)).rejects.toThrow(/positive integer/);
+    }
+  });
+
+  it('rejects a platform balance that is not a non-negative integer', async () => {
+    for (const bad of [-1, 1.5, Number.NaN]) {
+      await expect(store.applySync([], bad, T(1))).rejects.toThrow(/non-negative integer/);
+    }
+  });
+
+  it('is held by the CHECKs of the tables', async () => {
+    await setBalance(1);
+    await expect(db.execute(sql`update credit_balance set balance = -1`)).rejects.toThrow();
+    await expect(db.execute(sql`update credit_balance set reserved = -1`)).rejects.toThrow();
+    const spend = (action: string, credits: number) =>
+      db.execute(sql`insert into credit_spends (at, action, credits) values (now(), ${action}, ${credits})`);
+    await expect(spend('nope', 1)).rejects.toThrow();
+    await expect(spend('writing', 0)).rejects.toThrow();
+    await expect(spend('writing', -1)).rejects.toThrow();
+    await spend('writing', 1);
   });
 
   it('commits a spend that is not sent yet, and gives its id', async () => {
@@ -75,7 +131,7 @@ describe('CreditsStore', () => {
     const a = await store.commit('writing', T(1));
     const b = await store.commit('writing_screenshot', T(2));
     await store.applySync([a], 10, T(9));
-    expect(await store.balance()).toEqual({ balance: 8, unsent: 1, syncedAt: T(9) });
+    expect(await store.balance()).toEqual({ balance: 8, reserved: 0, unsent: 1, syncedAt: T(9) });
     expect((await store.unsent(10)).map((s) => s.id)).toEqual([b]);
   });
 

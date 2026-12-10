@@ -1169,12 +1169,15 @@ export const creditBalance = pgTable(
     id: integer('id').primaryKey().default(1),
     /** Credits available now: the platform's balance less the spends it has not accepted yet, less what is reserved. */
     balance: integer('balance').notNull().default(0),
+    /** Credits taken by uses in progress (reserved, not yet committed or released); a sync keeps them out of the balance. */
+    reserved: integer('reserved').notNull().default(0),
     /** When the platform last answered; null before the first answer. */
     syncedAt: tz('synced_at'),
   },
   (t) => [
     check('credit_balance_single', sql`${t.id} = 1`),
     check('credit_balance_not_negative', sql`${t.balance} >= 0`),
+    check('credit_balance_reserved_not_negative', sql`${t.reserved} >= 0`),
   ],
 );
 
