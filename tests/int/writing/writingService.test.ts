@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateRequest, WritingResult } from '../../../src/adapters/writing.ts';
 import type { CreditsService } from '../../../src/core/credits/service.ts';
 import { createLogger } from '../../../src/core/logger.ts';
@@ -315,6 +315,39 @@ describe('WritingService with credits', () => {
     expect(await service.write(e.req())).toEqual({ kind: 'unavailable' });
     expect(await c.store.balance()).toMatchObject({ balance: 5, reserved: 0 });
     expect(await spends()).toEqual([]);
+  });
+
+  it('keeps the saved draft, releases once and warns when the commit of the spend fails', async () => {
+    const c = await creditsEnv(db, 5);
+    const e = await env(c.credits);
+    const lines: string[] = [];
+    const release = vi.fn((action: Parameters<CreditsService['release']>[0]) => c.credits.release(action));
+    const service = new WritingService({
+      writer: e.writer,
+      drafts: new WritingDrafts(db),
+      ledger: e.ledger,
+      audit: e.audit,
+      logger: createLogger('info', { write: (line: string) => void lines.push(line) }),
+      settings: () => e.settings.get('writing'),
+      clock: () => e.clock.now,
+      stopwatch: () => 0,
+      credits: {
+        reserve: (action) => c.credits.reserve(action),
+        release,
+        commit: async () => {
+          throw new Error('commit failed');
+        },
+      },
+    });
+    expect((await service.write(e.req({ input: noImages }))).kind).toBe('written');
+    expect(await db.select().from(writingDrafts)).toHaveLength(1);
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledWith('writing');
+    expect(await c.store.balance()).toMatchObject({ balance: 5, reserved: 0 });
+    expect(await spends()).toEqual([]);
+    const log = lines.join('\n');
+    expect(log).toContain('could not record the credits spent');
+    expect(log).not.toContain('PLATFORM_TOKEN');
   });
 
   it('gives the credits back when the writer throws', async () => {
