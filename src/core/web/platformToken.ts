@@ -33,6 +33,8 @@ export const PLATFORM_CLOCK_SKEW_S = 30;
 export interface PlatformAuth {
   publicKeys: readonly KeyObject[];
   url: string;
+  /** PLATFORM_TOKEN, a secret: this installation's token at the platform. Credits are on only when it is set. */
+  token?: string;
 }
 
 /** A public key of the platform from PLATFORM_PUBLIC_KEY: the 32 bytes of an Ed25519 key in base64url. */

@@ -654,6 +654,49 @@ describe('platform mode', () => {
     );
   });
 
+  describe('PLATFORM_TOKEN', () => {
+    const token = 'tok_0123456789abcdefSECRET';
+
+    it('goes inside the platform value', () => {
+      expect(loadConfig({ ...platform, PLATFORM_TOKEN: token }).platform?.token).toBe(token);
+    });
+
+    it('is absent without it, or when empty', () => {
+      expect(loadConfig(platform).platform?.token).toBeUndefined();
+      expect(loadConfig({ ...platform, PLATFORM_TOKEN: '' }).platform?.token).toBeUndefined();
+      expect(loadConfig({ ...base, PLATFORM_TOKEN: '' }).platform).toBeNull();
+    });
+
+    it('needs PLATFORM_URL', () => {
+      expect(() => loadConfig({ ...base, PLATFORM_TOKEN: token })).toThrow(
+        /PLATFORM_TOKEN: needs PLATFORM_URL/,
+      );
+      expect(() => loadConfig({ ...base, PLATFORM_PUBLIC_KEY: publicKey, PLATFORM_TOKEN: token })).toThrow(
+        /PLATFORM_TOKEN: needs PLATFORM_URL/,
+      );
+    });
+
+    it('refuses a short token, and no error ever contains the token', () => {
+      const short = 'SHORTSECRET12';
+      const cases: Record<string, string>[] = [
+        { ...platform, PLATFORM_TOKEN: short },
+        { ...base, PLATFORM_TOKEN: token },
+        { ...base, PLATFORM_URL: 'https://platform.example.org', PLATFORM_TOKEN: token },
+        { ...platform, PLATFORM_PUBLIC_KEY: 'nope', PLATFORM_TOKEN: token },
+      ];
+      for (const env of cases) {
+        let message = '';
+        try {
+          loadConfig(env);
+        } catch (err) {
+          message = (err as Error).message;
+        }
+        expect(message).toContain('Invalid configuration');
+        expect(message).not.toContain(env.PLATFORM_TOKEN as string);
+      }
+    });
+  });
+
   it('refuses a key that is not an Ed25519 public key in base64url', () => {
     const short = Buffer.alloc(31, 1).toString('base64url');
     expect(() => loadConfig({ ...platform, PLATFORM_PUBLIC_KEY: short })).toThrow(/PLATFORM_PUBLIC_KEY/);

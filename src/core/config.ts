@@ -179,6 +179,8 @@ const schema = z
       emptyAsUnset,
       z.string().refine(isPanelOrigin, PLATFORM_ORIGIN_RULE).optional(),
     ),
+    /** A secret: the token of this installation at the platform (credits). Never in a message. */
+    PLATFORM_TOKEN: z.preprocess(emptyAsUnset, z.string().min(16).optional()),
     MONITOR_PORT: z.preprocess(emptyAsUnset, z.coerce.number().int().min(1).max(65535).optional()),
     PORTAL_MEDIA_DIR: z.preprocess(
       emptyAsUnset,
@@ -234,6 +236,9 @@ const schema = z
         path: [missing],
         message: `is required with ${missing === 'PLATFORM_URL' ? 'PLATFORM_PUBLIC_KEY' : 'PLATFORM_URL'}`,
       });
+    }
+    if (e.PLATFORM_TOKEN !== undefined && e.PLATFORM_URL === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['PLATFORM_TOKEN'], message: 'needs PLATFORM_URL' });
     }
     if (
       e.VAPID_PUBLIC_KEY !== undefined &&
@@ -431,7 +436,8 @@ export interface Config {
   /** Port of the portal's listener inside the compose network (the hostname of the portal in the tunnel). */
   portalPort: number;
   /**
-   * The platform that signs who signed in (docs/install.md, "Platform mode"), from PLATFORM_PUBLIC_KEY and PLATFORM_URL;
+   * The platform that signs who signed in (docs/install.md, "Platform mode"), from PLATFORM_PUBLIC_KEY and PLATFORM_URL (and
+   * PLATFORM_TOKEN, the credits);
    * null without them. The one place that decides the mode: the panel and the portal take it from here.
    */
   platform: PlatformAuth | null;
@@ -493,7 +499,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     portalPort: e.PORTAL_PORT,
     platform:
       e.PLATFORM_PUBLIC_KEY !== undefined && e.PLATFORM_URL !== undefined
-        ? { publicKeys: e.PLATFORM_PUBLIC_KEY.split(',').map(platformKey), url: e.PLATFORM_URL }
+        ? {
+            publicKeys: e.PLATFORM_PUBLIC_KEY.split(',').map(platformKey),
+            url: e.PLATFORM_URL,
+            ...(e.PLATFORM_TOKEN !== undefined ? { token: e.PLATFORM_TOKEN } : {}),
+          }
         : null,
     monitorPort: monitorPortOf(e),
     portalOpen: e.PORTAL_OPEN,
