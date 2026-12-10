@@ -44,11 +44,6 @@ export class CreditsService {
     this.scheduler.register(CREDITS_SYNC_NOW_JOB, run);
   }
 
-  /** Whether the balance covers `cost` now (without reserving it). */
-  async available(cost: number): Promise<boolean> {
-    return (await this.store.balance()).balance >= cost;
-  }
-
   /** Takes the credits of `action`; false, with nothing changed, when there are not enough. */
   reserve(action: CreditAction): Promise<boolean> {
     return this.store.reserve(CREDIT_COSTS[action]);
@@ -62,7 +57,7 @@ export class CreditsService {
   /** Records the successful use and asks for a sync soon; a failure to queue it only delays it to the next round. */
   async commit(action: CreditAction, at: Date): Promise<void> {
     await this.store.commit(action, at);
-    await this.requestSync().catch(() => this.logger.warn({}, 'credits sync not queued'));
+    await this.requestSync().catch((err: unknown) => this.logger.warn({ err }, 'credits sync not queued'));
   }
 
   requestSync(): Promise<void> {

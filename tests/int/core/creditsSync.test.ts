@@ -122,7 +122,6 @@ describe('CreditsService', () => {
   it('reserves, commits (queueing one deduplicated sync) and releases', async () => {
     await store.applySync([], 3, T(0));
     const { service } = make();
-    expect(await service.available(2)).toBe(true);
     expect(await service.reserve('writing_screenshot')).toBe(true);
     expect(await service.reserve('writing_screenshot')).toBe(false);
     await service.commit('writing_screenshot', T(1));
@@ -166,5 +165,29 @@ describe('without credits', () => {
     const rows = await db.select().from(jobs);
     expect(rows).toHaveLength(2);
     expect(rows.every((j) => j.doneAt !== null && !j.failed)).toBe(true);
+  });
+});
+
+describe('CreditsService.commit', () => {
+  it('logs the error of a sync that could not be queued, and still commits', async () => {
+    await store.applySync([], 3, T(0));
+    const warn = vi.fn();
+    const err = new Error('insert failed');
+    const service = new CreditsService({
+      store,
+      platform: fakePlatform(() => ({ status: 'unavailable', reason: 'x' })).platform,
+      scheduler: {
+        register: () => {},
+        registerRecurring: () => {},
+        enqueue: async () => {
+          throw err;
+        },
+      },
+      logger: { warn },
+      now: () => T(30),
+    });
+    await service.commit('writing', T(1));
+    expect(warn).toHaveBeenCalledWith({ err }, 'credits sync not queued');
+    expect((await store.balance()).unsent).toBe(1);
   });
 });
