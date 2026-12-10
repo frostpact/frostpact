@@ -558,6 +558,8 @@ export const fr = {
   'writing.refused': "L'assistant n'a pas pu t'aider avec ce texte.",
   'writing.invalid': 'Réessaie avec des notes plus courtes.',
   'writing.unavailable': "L'assistant n'a pas répondu, réessaie.",
+  'writing.noCredits':
+    "Ce serveur n'a plus de crédits d'écriture. Un admin peut en ajouter depuis la plateforme d'hébergement.",
   'writing.expired': 'Ce brouillon a expiré.',
   'writing.imageTooBig': "Une image pour l'assistant peut faire 3,75\u00a0Mo au maximum.",
   'writing.postTooLong': "Cette publication a trop de messages pour l'assistant.",

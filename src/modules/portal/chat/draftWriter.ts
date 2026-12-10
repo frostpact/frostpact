@@ -74,6 +74,8 @@ function refusal(outcome: Exclude<WriteOutcome, { kind: 'written' }>): ApiError 
         params: { minutes: Math.ceil(outcome.retryAfterSeconds / 60) },
         retryAfter: outcome.retryAfterSeconds,
       });
+    case 'no_credits':
+      return new ApiError(402, 'ai_no_credits', portalStrings.writingNoCredits);
     case 'busy':
       return new ApiError(429, 'rate_limited', portalStrings.slowDown, { retryAfter: 5 });
     case 'refused':

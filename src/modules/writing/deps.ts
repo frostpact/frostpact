@@ -36,5 +36,6 @@ export function createWritingDeps(ctx: ModuleContext): WritingDeps {
     logger: ctx.logger,
     settings: () => ctx.ai.settings.get('writing'),
     clock: () => new Date(),
+    credits: ctx.credits,
   };
 }

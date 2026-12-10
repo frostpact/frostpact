@@ -249,6 +249,7 @@ describe('/draft', () => {
         { kind: 'refused' },
         { kind: 'invalid' },
         { kind: 'budget', until: new Date('2027-01-01T00:00:00Z') },
+        { kind: 'no_credits' },
       ];
       for (const outcome of outcomes) {
         const { router, sessions } = setup({}, outcome);

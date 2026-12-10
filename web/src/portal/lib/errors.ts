@@ -36,6 +36,8 @@ export function portalErrorText(err: unknown, t: Translate): string {
       return t('writing.paused', { date: String(err.params?.date ?? '') });
     case 'ai_limit':
       return t('writing.limit', { minutes: Number(err.params?.minutes ?? 60) });
+    case 'ai_no_credits':
+      return t('writing.noCredits');
     case 'ai_refused':
       return t('writing.refused');
     case 'ai_invalid':

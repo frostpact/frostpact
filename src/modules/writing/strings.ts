@@ -36,6 +36,7 @@ export const writingStrings = {
   openInPortal: 'Open in portal',
   paused: (until: number) => `The writing help is paused until <t:${until}:D>.`,
   limited: (minutes: number) => `You asked for many drafts in the last hour: try again in ${minutes} min.`,
+  noCredits: 'This server has no writing credits left. An Admin can add more from the hosting platform.',
   busy: 'Your other draft is still being written: wait for it.',
   refused: "The assistant couldn't help with this text.",
   invalid: 'Try again with shorter notes.',

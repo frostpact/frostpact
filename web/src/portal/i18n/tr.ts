@@ -510,6 +510,8 @@ export const tr = {
   'writing.refused': 'Asistan bu metinde yardımcı olamadı.',
   'writing.invalid': 'Daha kısa notlarla tekrar dene.',
   'writing.unavailable': 'Asistan yanıt vermedi, tekrar dene.',
+  'writing.noCredits':
+    'Bu sunucuda yazma kredisi kalmadı. Bir yönetici barındırma platformundan ekleyebilir.',
   'writing.expired': 'Bu taslağın süresi doldu.',
   'writing.imageTooBig': 'Asistan için bir görsel en fazla 3,75 MB olabilir.',
   'writing.postTooLong': 'Bu gönderide asistan için çok fazla mesaj var.',

@@ -73,6 +73,9 @@ describe('portalErrorText', () => {
     expect(portalErrorText(paused, t)).toBe('The writing help is paused until 2027-01-01.');
     const limit = new ApiError(429, 'ai_limit', 'server text', { params: { minutes: 5 } });
     expect(portalErrorText(limit, t)).toBe('You asked for many drafts in the last hour: try again in 5 min.');
+    expect(portalErrorText(new ApiError(402, 'ai_no_credits', 'x'), t)).toBe(
+      'This server has no writing credits left. An Admin can add more from the hosting platform.',
+    );
     expect(portalErrorText(new ApiError(422, 'ai_refused', 'x'), t)).toBe(
       "The assistant couldn't help with this text.",
     );

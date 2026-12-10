@@ -532,6 +532,8 @@ export const de = {
   'writing.refused': 'Der Assistent konnte bei diesem Text nicht helfen.',
   'writing.invalid': 'Versuch es mit kürzeren Notizen.',
   'writing.unavailable': 'Der Assistent hat nicht geantwortet, versuch es noch einmal.',
+  'writing.noCredits':
+    'Auf diesem Server sind keine Schreibguthaben mehr übrig. Ein Admin kann auf der Hosting-Plattform neue hinzufügen.',
   'writing.expired': 'Dieser Entwurf ist abgelaufen.',
   'writing.imageTooBig': 'Ein Bild für den Assistenten darf höchstens 3,75 MB groß sein.',
   'writing.postTooLong': 'Dieser Beitrag hat zu viele Nachrichten für den Assistenten.',
