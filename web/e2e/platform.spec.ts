@@ -4,7 +4,9 @@ import { expect, test } from './fixtures';
 /**
  * The staff panel that takes only the identities signed by a hosting platform (the third panel of
  * tests/e2e/server.ts): the identity comes in the Frostpact-Identity header of every request, no cookie is set, and
- * Sign out goes to the platform. The key pair is made by web/playwright.config.ts at every load.
+ * Sign out goes to the platform. The key pair is made by web/playwright.config.ts at every load. As the proxy of the
+ * platform does, every request to the panel gets a token of its own, signed when it leaves the browser; the requests
+ * to the platform get none.
  */
 const ORIGIN = 'http://localhost:8184';
 const PANEL = `${ORIGIN}/s/platform`;
@@ -30,7 +32,12 @@ test('the panel works with the identity of the platform, without a cookie, and s
   page,
   consoleErrors,
 }) => {
-  await page.setExtraHTTPHeaders({ 'Frostpact-Identity': identityOf(ROOT_DISCORD_ID) });
+  const sent: string[] = [];
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const identity = identityOf(ROOT_DISCORD_ID);
+    sent.push(identity);
+    return route.continue({ headers: { ...route.request().headers(), 'Frostpact-Identity': identity } });
+  });
   await page.goto(`${PANEL}/admin/members`);
   await expect(page.getByRole('heading', { name: 'Members' }).first()).toBeVisible();
   await expect(page.getByText('FrostyChief').first()).toBeVisible();
@@ -43,13 +50,21 @@ test('the panel works with the identity of the platform, without a cookie, and s
   // Nothing of the panel set a cookie.
   expect(await page.context().cookies(ORIGIN)).toEqual([]);
 
-  // Sign out leaves for the platform (a page of the test stands in for it: nothing listens on that address).
-  await page.route(`${PLATFORM}/**`, (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: '<title>platform</title>' }),
-  );
+  // The page, its files and its API calls went through the route, each with its own token.
+  expect(sent.length).toBeGreaterThan(1);
+
+  // Sign out leaves for the platform (a page of the test stands in for it: nothing listens on that address), without
+  // an identity.
+  const toPlatform: (string | undefined)[] = [];
+  await page.route(`${PLATFORM}/**`, (route) => {
+    toPlatform.push(route.request().headers()['frostpact-identity']);
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>platform</title>' });
+  });
   await page.getByRole('button', { name: /^Signed in as / }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(`${PLATFORM}/auth/sign-out`);
+  expect(toPlatform.length).toBeGreaterThan(0);
+  expect(toPlatform.filter((identity) => identity !== undefined)).toEqual([]);
 
   // Without the header there is no one.
   const anonymous = await page.context().browser()!.newContext();
