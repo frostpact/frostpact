@@ -193,6 +193,9 @@ all: no tunnel hostname and no proxy route goes to them.
 The bot limits requests per visitor by reading the header `CF-Connecting-IP`. Whatever brings the traffic in must set it
 to the address of the visitor; never expose the ports directly, or every visitor could choose its own address.
 
+If the panel lives under a path (`ADMIN_PUBLIC_URL=https://example.org/panel`), the proxy forwards `/panel/…` to the
+panel without stripping the path. The panel does not answer outside the path.
+
 ### Cloudflare Tunnel
 
 1. Cloudflare dashboard → Zero Trust → Networks → Tunnels: create a tunnel of type cloudflared and copy its token into
@@ -200,8 +203,6 @@ to the address of the visitor; never expose the ports directly, or every visitor
 2. Add public hostnames to the tunnel: the panel to `http://bot:8081`, the portal to `http://bot:8082`, the webhooks to
    `http://bot:8080` (or your `ADMIN_PORT`, `PORTAL_PORT`, `HTTP_PORT`; only `POST /webhooks/kofi` is served there; a WAF rule can let only that through).
 3. Add `tunnel` to `COMPOSE_PROFILES` and run `up -d`.
-
-If the panel lives under a path (`ADMIN_PUBLIC_URL=https://example.org/panel`), the proxy forwards `/panel/…` to the panel without stripping the path. The panel does not answer outside the path.
 
 Cloudflare sets `CF-Connecting-IP` by itself. The panel and the portal allow only their own scripts (Content Security
 Policy): turn off Rocket Loader and Web Analytics for their hostnames if the console of the browser shows blocked scripts.
@@ -227,6 +228,21 @@ portal.example.org {
 An example with nginx, in each `location`: `proxy_pass http://127.0.0.1:8081;` (or `8082`, `8080`),
 `proxy_set_header CF-Connecting-IP $remote_addr;` and `proxy_set_header Host $host;`. The live updates of the panel and
 the portal are server-sent events: the bot answers them with `X-Accel-Buffering: no`, which nginx honours.
+
+For a panel under a path, keep the path: in Caddy use `handle`, not `handle_path` (which strips it), and in nginx a
+`proxy_pass` without a URI part (`proxy_pass http://127.0.0.1:8081;`, not `.../`).
+
+```
+example.org {
+	handle /panel/* {
+		reverse_proxy 127.0.0.1:8081 {
+			header_up CF-Connecting-IP {remote_host}
+		}
+	}
+}
+```
+
+Register the redirect of Discord with the path: `https://example.org/panel/auth/discord/callback`.
 
 ## 8. Services
 
