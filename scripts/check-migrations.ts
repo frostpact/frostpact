@@ -23,6 +23,13 @@ const JOURNAL = 'drizzle/meta/_journal.json';
 /** A comment line `-- compatible: <why>` right above a statement: its author says why the previous release still works. */
 const ACKNOWLEDGED = /^[ \t]*--[ \t]*compatible:[ \t]*\S/m;
 
+/** The comment lines before the first line of code: the only ones that speak for the statement. */
+function leadingComments(statement: string): string {
+  const lines = statement.split('\n');
+  const first = lines.findIndex((line) => line.trim() !== '' && !line.trim().startsWith('--'));
+  return (first === -1 ? lines : lines.slice(0, first)).join('\n');
+}
+
 /** A table name, maybe with its schema; the group is the table without quotes. */
 const NAME = String.raw`(?:"[^"]+"\.)?"([^"]+)"`;
 const CREATE_TABLE = new RegExp(String.raw`^CREATE TABLE (?:IF NOT EXISTS )?${NAME}`, 'i');
@@ -47,6 +54,29 @@ function code(statement: string): string {
     .trim();
 }
 
+/** The code with every string literal and quoted name emptied (`'x'`, `"x"`), so a keyword, a comma or a `;` in them is not seen. */
+function bare(statement: string): string {
+  return code(statement).replace(/'(?:[^']|'')*'|"(?:[^"]|"")*"/g, (m) =>
+    m.startsWith("'") ? "'x'" : '"x"',
+  );
+}
+
+/** Whether the code holds a `;` before its end: drizzle runs a chunk as one query, so every statement in it runs. */
+function holdsSeveral(statement: string): boolean {
+  return bare(statement).replace(/;\s*$/, '').includes(';');
+}
+
+/** Whether an ALTER TABLE action has a comma outside parentheses: a second action. */
+function hasSecondAction(action: string): boolean {
+  let depth = 0;
+  for (const c of action) {
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (c === ',' && depth === 0) return true;
+  }
+  return false;
+}
+
 /** The tables a migration creates. */
 export function createdTables(sql: string): string[] {
   return statements(sql).flatMap((s) => {
@@ -61,19 +91,20 @@ export function createdTables(sql: string): string[] {
  * migrations create. A unique index or a constraint on an existing table can refuse what the previous release writes.
  */
 export function isAddition(statement: string, newTables: ReadonlySet<string>): boolean {
+  if (holdsSeveral(statement)) return false;
   const s = code(statement);
+  const b = bare(statement);
   if (CREATE_TABLE.test(s) || /^CREATE INDEX /i.test(s)) return true;
   if (/^CREATE TYPE /i.test(s) || /^ALTER TYPE .* ADD VALUE /i.test(s)) return true;
   if (/^(UPDATE|INSERT INTO) /i.test(s)) return true;
   const unique = CREATE_UNIQUE_INDEX.exec(s)?.[1];
   if (unique !== undefined) return newTables.has(unique);
-  const alter = ALTER_TABLE.exec(s);
-  const table = alter?.[1];
-  const action = alter?.[2];
+  const table = ALTER_TABLE.exec(s)?.[1];
+  const action = ALTER_TABLE.exec(b)?.[2];
   if (table === undefined || action === undefined) return false;
   if (newTables.has(table)) return true;
   // One action per statement, as drizzle writes them: a second one could be anything.
-  if (/,\s*(ADD|ALTER|DROP|RENAME|VALIDATE)\s/i.test(action)) return false;
+  if (hasSecondAction(action)) return false;
   if (/^ADD COLUMN /i.test(action)) return /\bDEFAULT\b/i.test(action) || !/\bNOT NULL\b/i.test(action);
   return /^ALTER COLUMN "[^"]+" (DROP NOT NULL|SET DEFAULT )/i.test(action);
 }
@@ -82,13 +113,17 @@ const short = (s: string): string => (s.length > 100 ? `${s.slice(0, 97)}...` : 
 
 /** The statements of a new migration that do more than add, except those marked compatible. */
 export function statementProblems(tag: string, sql: string, newTables: ReadonlySet<string>): string[] {
-  return statements(sql)
-    .filter((s) => !isAddition(s, newTables) && !ACKNOWLEDGED.test(s))
-    .map(
-      (s) =>
-        `${tag}: ${short(code(s))} does more than add: split it over two releases, or put ` +
+  return statements(sql).flatMap((s) => {
+    if (holdsSeveral(s))
+      return [
+        `${tag}: ${short(code(s))} holds more than one statement: put "--> statement-breakpoint" between them`,
+      ];
+    if (isAddition(s, newTables) || ACKNOWLEDGED.test(leadingComments(s))) return [];
+    return [
+      `${tag}: ${short(code(s))} does more than add: split it over two releases, or put ` +
         '"-- compatible: <why>" on the line above it',
-    );
+    ];
+  });
 }
 
 /**
@@ -154,15 +189,21 @@ export function main(
   const shipped = journal(shippedJournal);
   const current = journal(repo.current(JOURNAL));
   const problems = journalProblems(previous, shipped, current);
+  const shippedTables = new Set<string>();
   for (const entry of shipped) {
     const path = `drizzle/${entry.tag}.sql`;
-    if (attempt(() => repo.current(path)) !== repo.shipped(previous, path))
+    const text = repo.shipped(previous, path);
+    for (const table of createdTables(text)) shippedTables.add(table);
+    if (attempt(() => repo.current(path)) !== text)
       problems.push(`${entry.tag}: shipped in ${previous}, edited or removed since`);
   }
   const added = current
     .slice(shipped.length)
     .map((e) => ({ tag: e.tag, sql: repo.current(`drizzle/${e.tag}.sql`) }));
-  const newTables = new Set(added.flatMap((m) => createdTables(m.sql)));
+  // A table that a shipped migration created is not new, even when a new one says CREATE TABLE IF NOT EXISTS.
+  const newTables = new Set(
+    added.flatMap((m) => createdTables(m.sql)).filter((table) => !shippedTables.has(table)),
+  );
   for (const m of added) problems.push(...statementProblems(m.tag, m.sql, newTables));
   if (problems.length > 0) {
     for (const p of problems) err.write(`${p}\n`);
