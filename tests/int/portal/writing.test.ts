@@ -1,11 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WritingResult } from '../../../src/adapters/writing.ts';
+import type { CreditsService } from '../../../src/core/credits/service.ts';
 import { AiLedger } from '../../../src/core/ai/ledger.ts';
 import { aiCalls, bridgeMessages, portalSilences, writingDrafts } from '../../../src/core/db/schema.ts';
 import type { PortalMe, PortalWritingDraft } from '../../../src/modules/portal/api/types.ts';
 import { usage } from '../../fakes/fakeTranslator.ts';
 import { pngWithText } from '../../fixtures/images.ts';
+import { creditsEnv } from '../helpers/creditsEnv.ts';
 import { forumEnv } from '../helpers/forumEnv.ts';
 import { openTestDb, truncateAll } from '../helpers/db.ts';
 import { writingEnv } from '../helpers/writingEnv.ts';
@@ -26,9 +28,9 @@ const update = (messages: string[]): WritingResult => ({
   usage: usage(0.01),
 });
 
-async function setup() {
+async function setup(credits: CreditsService | null = null) {
   const clock = { now: new Date('2026-12-06T10:00:00Z') };
-  const w = writingEnv(db, clock);
+  const w = writingEnv(db, clock, credits);
   const e = await forumEnv(db, { messagesPerTenSeconds: 100, writing: w.service });
   clock.now = e.clock.now;
   const town = await e.makeForum('town', { posts: true, moderators: true });
@@ -189,6 +191,27 @@ describe('the screenshots and the checks before them', () => {
       params: { date: next.toISOString().slice(0, 10) },
     });
     expect(w.writer.calls).toHaveLength(0);
+  });
+});
+
+describe('the writing help paid in credits', () => {
+  it('answers 402 ai_no_credits, without calling the model, with no credits', async () => {
+    const c = await creditsEnv(db, 0);
+    const { w, create, errorOf } = await setup(c.credits);
+    const res = await create();
+    expect([res.status, (await errorOf(res)).code]).toEqual([402, 'ai_no_credits']);
+    expect(w.writer.calls).toHaveLength(0);
+    expect(await db.select().from(aiCalls)).toEqual([]);
+  });
+
+  it('spends a credit on a draft and gives it back when the model refuses', async () => {
+    const c = await creditsEnv(db, 2);
+    const { w, create } = await setup(c.credits);
+    w.writer.queue.push({ kind: 'refused', category: null, usage: usage(0.01) });
+    expect((await create()).status).toBe(422);
+    expect(await c.store.balance()).toMatchObject({ balance: 2, reserved: 0 });
+    expect((await create()).status).toBe(201);
+    expect(await c.store.balance()).toMatchObject({ balance: 1, reserved: 0 });
   });
 });
 

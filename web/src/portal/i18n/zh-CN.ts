@@ -492,6 +492,7 @@ export const zhCN = {
   'writing.refused': '助手无法处理这段文字。',
   'writing.invalid': '请用更短的要点重试。',
   'writing.unavailable': '助手没有回应，请重试。',
+  'writing.noCredits': '此服务器的写作额度已用完。管理员可以在托管平台上充值。',
   'writing.expired': '这份草稿已过期。',
   'writing.imageTooBig': '给助手的图片最大为 3.75 MB。',
   'writing.postTooLong': '这个帖子的消息太多，助手无法处理。',

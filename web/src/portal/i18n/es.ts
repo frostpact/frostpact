@@ -548,6 +548,8 @@ export const es = {
   'writing.refused': 'El asistente no pudo ayudarte con este texto.',
   'writing.invalid': 'Vuelve a intentarlo con notas más cortas.',
   'writing.unavailable': 'El asistente no respondió, vuelve a intentarlo.',
+  'writing.noCredits':
+    'Este servidor se ha quedado sin créditos de escritura. Un admin puede añadir más desde la plataforma de alojamiento.',
   'writing.expired': 'Este borrador caducó.',
   'writing.imageTooBig': 'Una imagen para el asistente puede tener como máximo 3,75 MB.',
   'writing.postTooLong': 'Esta publicación tiene demasiados mensajes para el asistente.',

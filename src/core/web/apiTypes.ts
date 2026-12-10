@@ -23,6 +23,7 @@ export type ApiErrorCode =
   | 'link_expired'
   | 'ai_paused'
   | 'ai_limit'
+  | 'ai_no_credits'
   | 'ai_refused'
   | 'ai_invalid'
   | 'ai_unavailable'

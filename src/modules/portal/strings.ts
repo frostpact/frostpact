@@ -36,6 +36,8 @@ export const portalStrings = {
   replyGone: 'The message you are replying to was deleted.',
   personGone: 'This person can no longer be picked. Search again.',
   writingPaused: 'The writing help is paused until the 1st of next month.',
+  writingNoCredits:
+    'This server has no writing credits left. An Admin can add more from the hosting platform.',
   writingLimit: 'You asked for many drafts in the last hour.',
   writingRefused: "The assistant couldn't help with this text.",
   writingInvalid: 'Try again with shorter notes.',

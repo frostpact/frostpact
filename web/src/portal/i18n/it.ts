@@ -550,6 +550,8 @@ export const it = {
   'writing.refused': "L'assistente non ha potuto aiutarti con questo testo.",
   'writing.invalid': 'Riprova con appunti più brevi.',
   'writing.unavailable': "L'assistente non ha risposto, riprova.",
+  'writing.noCredits':
+    'Questo server non ha più crediti di scrittura. Un admin può aggiungerne altri dalla piattaforma di hosting.',
   'writing.expired': 'Questa bozza è scaduta.',
   'writing.imageTooBig': "Un'immagine per l'assistente può arrivare a 3,75 MB.",
   'writing.postTooLong': "Questo post ha troppi messaggi per l'assistente.",

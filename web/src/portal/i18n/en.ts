@@ -515,6 +515,8 @@ export const en = {
   'writing.refused': "The assistant couldn't help with this text.",
   'writing.invalid': 'Try again with shorter notes.',
   'writing.unavailable': "The assistant didn't answer, try again.",
+  'writing.noCredits':
+    'This server has no writing credits left. An Admin can add more from the hosting platform.',
   'writing.expired': 'This draft expired.',
   'writing.imageTooBig': 'An image for the assistant can be up to 3.75 MB.',
   'writing.postTooLong': 'This post has too many messages for the assistant.',

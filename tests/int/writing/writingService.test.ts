@@ -1,13 +1,16 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { CreateRequest, WritingResult } from '../../../src/adapters/writing.ts';
+import type { CreditsService } from '../../../src/core/credits/service.ts';
+import { createLogger } from '../../../src/core/logger.ts';
 import { AiLedger } from '../../../src/core/ai/ledger.ts';
-import { aiCalls, writingDrafts } from '../../../src/core/db/schema.ts';
+import { aiCalls, creditSpends, writingDrafts } from '../../../src/core/db/schema.ts';
 import { WritingDrafts } from '../../../src/modules/writing/drafts.ts';
 import { WritingService, type WriteRequest } from '../../../src/modules/writing/writingService.ts';
 import { FakeWriter } from '../../fakes/fakeWriter.ts';
 import { usage } from '../../fakes/fakeTranslator.ts';
 import { portalPerson } from '../../helpers/people.ts';
+import { creditsEnv } from '../helpers/creditsEnv.ts';
 import { aiEnv, WRITING_TEST_DEFAULTS } from '../helpers/aiEnv.ts';
 import { openTestDb, truncateAll } from '../helpers/db.ts';
 
@@ -27,7 +30,7 @@ const input: CreateRequest = {
   images: [{ mediaType: 'image/png', data: new Uint8Array([1]) }],
 };
 
-async function env() {
+async function env(credits: CreditsService | null = null) {
   const ai = aiEnv(db);
   ai.settings.register('writing', WRITING_TEST_DEFAULTS);
   const writer = new FakeWriter();
@@ -41,6 +44,7 @@ async function env() {
     settings: () => ai.settings.get('writing'),
     clock: () => ai.clock.now,
     stopwatch: () => 0,
+    credits,
   });
   const sasha = await portalPerson(db, 'sasha');
   const req = (over: Partial<WriteRequest> = {}): WriteRequest => ({
@@ -218,5 +222,123 @@ describe('WritingService drafts', () => {
     await e.service.write(e.req());
     await e.service.purge(new Date(e.clock.now.getTime() + 86_400_001));
     expect(await db.select().from(writingDrafts).where(eq(writingDrafts.identityId, e.sasha.id))).toEqual([]);
+  });
+});
+
+describe('WritingService with credits', () => {
+  const noImages: CreateRequest = { ...input, images: [] };
+  const spends = async () => (await db.select().from(creditSpends)).map((r) => r.action);
+
+  async function paid(balance: number) {
+    const c = await creditsEnv(db, balance);
+    return { ...(await env(c.credits)), ...c };
+  }
+
+  it('refuses with no credits, without calling the model, and writes no ai_calls row, only an info log', async () => {
+    const c = await creditsEnv(db, 0);
+    const e = await env(c.credits);
+    const lines: string[] = [];
+    const service = new WritingService({
+      writer: e.writer,
+      drafts: new WritingDrafts(db),
+      ledger: e.ledger,
+      audit: e.audit,
+      logger: createLogger('info', { write: (line: string) => void lines.push(line) }),
+      settings: () => e.settings.get('writing'),
+      clock: () => e.clock.now,
+      stopwatch: () => 0,
+      credits: c.credits,
+    });
+    expect(await service.write(e.req({ input: noImages }))).toEqual({ kind: 'no_credits' });
+    expect(e.writer.calls).toHaveLength(0);
+    expect(await db.select().from(aiCalls)).toEqual([]);
+    expect(await spends()).toEqual([]);
+    expect(lines.join('\n')).toContain('"reason":"no_credits"');
+  });
+
+  it('refuses a screenshot when the balance covers only a plain draft', async () => {
+    const e = await paid(1);
+    expect(await e.service.write(e.req())).toEqual({ kind: 'no_credits' });
+    expect(e.writer.calls).toHaveLength(0);
+    expect(await e.store.balance()).toMatchObject({ balance: 1, reserved: 0 });
+  });
+
+  it('spends one credit on a draft without a screenshot', async () => {
+    const e = await paid(3);
+    expect((await e.service.write(e.req({ input: noImages }))).kind).toBe('written');
+    expect(await e.store.balance()).toMatchObject({ balance: 2, reserved: 0 });
+    expect(await spends()).toEqual(['writing']);
+  });
+
+  it('spends two credits on a draft with a screenshot', async () => {
+    const e = await paid(3);
+    expect((await e.service.write(e.req())).kind).toBe('written');
+    expect(await e.store.balance()).toMatchObject({ balance: 1, reserved: 0 });
+    expect(await spends()).toEqual(['writing_screenshot']);
+  });
+
+  it('gives the credits back when the model refuses, cuts, fails or the draft is invalid', async () => {
+    const e = await paid(5);
+    const results: WritingResult[] = [
+      { kind: 'refused', category: null, usage: usage(0.01) },
+      { kind: 'truncated', usage: usage(0.01) },
+      { kind: 'unavailable', reason: 'timeout' },
+      { kind: 'misconfigured', reason: 'AuthenticationError (HTTP 401)' },
+    ];
+    for (const result of results) {
+      e.writer.queue.push(result);
+      expect((await e.service.write(e.req())).kind).not.toBe('written');
+      expect(await e.store.balance()).toMatchObject({ balance: 5, reserved: 0 });
+    }
+    expect(await spends()).toEqual([]);
+  });
+
+  it('gives the credits back when the draft cannot be saved', async () => {
+    const c = await creditsEnv(db, 5);
+    const e = await env(c.credits);
+    class FailingDrafts extends WritingDrafts {
+      override async create(): Promise<never> {
+        throw new Error('insert failed');
+      }
+    }
+    const service = new WritingService({
+      writer: e.writer,
+      drafts: new FailingDrafts(db),
+      ledger: e.ledger,
+      audit: e.audit,
+      logger: e.logger,
+      settings: () => e.settings.get('writing'),
+      clock: () => e.clock.now,
+      stopwatch: () => 0,
+      credits: c.credits,
+    });
+    expect(await service.write(e.req())).toEqual({ kind: 'unavailable' });
+    expect(await c.store.balance()).toMatchObject({ balance: 5, reserved: 0 });
+    expect(await spends()).toEqual([]);
+  });
+
+  it('gives the credits back when the writer throws', async () => {
+    const e = await paid(5);
+    const boom = Promise.reject<WritingResult>(new Error('boom'));
+    boom.catch(() => {});
+    e.writer.queue.push(boom);
+    await expect(e.service.write(e.req())).rejects.toThrow('boom');
+    expect(await e.store.balance()).toMatchObject({ balance: 5, reserved: 0 });
+    expect((await e.service.write(e.req())).kind).toBe('written');
+  });
+
+  it('never reserves for a request stopped by the hourly limit or busy', async () => {
+    const e = await paid(100);
+    for (let i = 0; i < 10; i++)
+      expect((await e.service.write(e.req({ input: noImages }))).kind).toBe('written');
+    const before = await e.store.balance();
+    expect((await e.service.write(e.req({ input: noImages }))).kind).toBe('limited');
+    expect(await e.store.balance()).toEqual(before);
+  });
+
+  it('works as before without the credits', async () => {
+    const e = await env(null);
+    expect((await e.service.write(e.req())).kind).toBe('written');
+    expect(await db.select().from(creditSpends)).toEqual([]);
   });
 });

@@ -547,6 +547,8 @@ export const ptBR = {
   'writing.refused': 'O assistente não conseguiu ajudar com este texto.',
   'writing.invalid': 'Tente de novo com anotações mais curtas.',
   'writing.unavailable': 'O assistente não respondeu, tente de novo.',
+  'writing.noCredits':
+    'Este servidor está sem créditos de escrita. Um admin pode adicionar mais pela plataforma de hospedagem.',
   'writing.expired': 'Este rascunho expirou.',
   'writing.imageTooBig': 'Uma imagem para o assistente pode ter no máximo 3,75 MB.',
   'writing.postTooLong': 'Esta publicação tem mensagens demais para o assistente.',

@@ -72,6 +72,9 @@ describe('outcomeText', () => {
     expect(outcomeText({ kind: 'invalid' })).toBe('Try again with shorter notes.');
     expect(outcomeText({ kind: 'refused' })).toBe("The assistant couldn't help with this text.");
     expect(outcomeText({ kind: 'unavailable' })).toBe("The assistant didn't answer, try again.");
+    expect(outcomeText({ kind: 'no_credits' })).toBe(
+      'This server has no writing credits left. An Admin can add more from the hosting platform.',
+    );
     expect(outcomeText({ kind: 'busy' })).toBe('Your other draft is still being written: wait for it.');
   });
 });

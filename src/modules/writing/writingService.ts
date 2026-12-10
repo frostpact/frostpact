@@ -4,6 +4,8 @@ import { AiAlerts, type CallHealth } from '../../core/ai/alerts.ts';
 import type { AiCallDetails, AiLedger, AiOutcome } from '../../core/ai/ledger.ts';
 import type { AiFeatureSettings } from '../../core/ai/settings.ts';
 import type { AuditLog } from '../../core/audit.ts';
+import type { CreditAction } from '../../core/credits/store.ts';
+import type { CreditsService } from '../../core/credits/service.ts';
 import type { IdentityId } from '../../core/identity/types.ts';
 import type { Logger } from '../../core/logger.ts';
 import { checkAnswer } from './answer.ts';
@@ -30,6 +32,8 @@ export interface WritingDeps {
   clock: () => Date;
   /** Milliseconds for the duration of a call; performance.now by default, the tests freeze it. */
   stopwatch?: () => number;
+  /** The credits of a hosted installation: a draft is reserved before the call, spent when saved. null: free of charge. */
+  credits?: Pick<CreditsService, 'reserve' | 'release' | 'commit'> | null;
 }
 
 /** One request, from the portal or /draft, after its own checks (permission, tags, images, the post). */
@@ -71,6 +75,8 @@ export type WriteOutcome =
   | { kind: 'limited'; retryAfterSeconds: number }
   /** Another request of the person is still running. */
   | { kind: 'busy' }
+  /** The credits of the installation cannot pay for this draft (a screenshot costs more). */
+  | { kind: 'no_credits' }
   | { kind: 'refused' }
   /** Cut, or not a post within the rules: "Try again with shorter notes." */
   | { kind: 'invalid' }
@@ -163,7 +169,7 @@ export class WritingService {
   }
 
   private async run(req: WriteRequest): Promise<WriteOutcome> {
-    const { ledger, writer, drafts, logger } = this.d;
+    const { ledger, logger } = this.d;
     const now = this.d.clock();
     const settings = await this.d.settings();
     if (!(await this.alerts.withinBudget(settings.monthlyBudgetUsd, now))) {
@@ -176,6 +182,37 @@ export class WritingService {
       const ends = (recent.oldest?.getTime() ?? now.getTime()) + HOUR_MS;
       return { kind: 'limited', retryAfterSeconds: Math.max(1, Math.ceil((ends - now.getTime()) / 1000)) };
     }
+    const credits = this.d.credits ?? null;
+    if (credits === null) return this.generate(req, settings, now);
+    const action: CreditAction = req.input.images.length > 0 ? 'writing_screenshot' : 'writing';
+    if (!(await credits.reserve(action))) {
+      logger.info({ reason: 'no_credits', origin: req.origin }, 'writing: no credits for a draft');
+      return { kind: 'no_credits' };
+    }
+    // Held until the draft is saved; every other way out, a thrown error included, gives the credits back.
+    let held = true;
+    try {
+      const out = await this.generate(req, settings, now);
+      if (out.kind === 'written') {
+        try {
+          await credits.commit(action, now);
+          held = false;
+        } catch (err) {
+          logger.warn({ err, action }, 'writing: could not record the credits spent');
+        }
+      }
+      return out;
+    } finally {
+      if (held)
+        await credits
+          .release(action)
+          .catch((err: unknown) => logger.warn({ err, action }, 'writing: could not release the credits'));
+    }
+  }
+
+  /** From the call of the model to the saved draft. */
+  private async generate(req: WriteRequest, settings: AiFeatureSettings, now: Date): Promise<WriteOutcome> {
+    const { ledger, writer, drafts, logger } = this.d;
     const started = this.stopwatch();
     const result = await writer.write(req.input, { model: settings.model, effort: settings.effort });
     const durationMs = Math.round(this.stopwatch() - started);

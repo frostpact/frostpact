@@ -27,6 +27,8 @@ export function outcomeText(outcome: Exclude<WriteOutcome, { kind: 'written' }>)
       return s.paused(unix(outcome.until));
     case 'limited':
       return s.limited(Math.ceil(outcome.retryAfterSeconds / 60));
+    case 'no_credits':
+      return s.noCredits;
     case 'busy':
       return s.busy;
     case 'refused':
