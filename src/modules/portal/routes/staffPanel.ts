@@ -21,8 +21,11 @@ export function mountStaffPanelRoutes(app: Hono<PortalEnv>, s: PortalServices): 
     const { who } = requirePortalPerson(c);
     if (!canUsePanel(who.actor)) throw new ApiError(403, 'forbidden', portalStrings.forbidden);
     const target = TARGETS[c.req.valid('json').to ?? 'home'];
-    // In platform mode the panel takes the platform's identity of the person: no code to hand over.
+    // In platform mode the panel takes the platform's identity of the person: no code to hand over, and no way in for
+    // someone without Discord (the platform signs people in with Discord).
     if (deps.platform !== null) {
+      if (who.person.discordUserId === null)
+        throw new ApiError(403, 'forbidden', portalStrings.panelNeedsDiscord);
       const result: StaffHandoff = {
         url: `${deps.adminUrl}${target}`,
         expiresAt: new Date(deps.now().getTime() + 60_000).toISOString(),

@@ -15,6 +15,8 @@ export const portalStrings = {
   eventNotFound: 'This event is not in the portal.',
   moduleOff: 'This part of the bot is turned off.',
   forbidden: "You can't do this here.",
+  panelNeedsDiscord:
+    "The staff panel of this server opens through its hosting platform, which signs people in with Discord: without a Discord account you can't open it.",
   slowDown: 'Slow down a little.',
   tagRequired: 'Choose at least one tag.',
   tagUnknown: "One of these tags can't be used here.",
