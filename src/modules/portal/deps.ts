@@ -1,3 +1,4 @@
+import type { KeyObject } from 'node:crypto';
 import { resolve } from 'node:path';
 import { allianceRolesOf, type ActorService, type AllianceRoleRef } from '../../core/actor.ts';
 import type { AuditLog } from '../../core/audit.ts';
@@ -10,6 +11,7 @@ import type { Logger } from '../../core/logger.ts';
 import type { ModuleContext } from '../../core/module.ts';
 import type { Notices } from '../../core/notices.ts';
 import type { SseHubOptions } from '../../core/web/sse.ts';
+import { platformKey } from '../../core/web/platformToken.ts';
 import { LoginLinks } from '../../core/web/loginLinks.ts';
 import { deriveKey } from '../../core/web/cookies.ts';
 import { WebSessionStore } from '../../core/web/sessions.ts';
@@ -115,7 +117,12 @@ export interface PortalDeps {
   backfillDays: number;
   /** MAX_FARM_ACCOUNTS. */
   maxFarmAccounts: number;
-  /** The ways to sign in; production: DiscordLogin only. */
+  /**
+   * The platform that signs who signed in: then the portal signs in with its codes (PlatformLogin) and the hand-off to
+   * the panel goes straight to its address. Null: the sign-in methods of the portal.
+   */
+  platform: { key: KeyObject; url: string } | null;
+  /** The ways to sign in; production: DiscordLogin, or PlatformLogin in platform mode. */
   loginMethods: readonly LoginMethod<PortalEnv>[];
   /** The brand folder with the icons of the installation (config/brand); null: the icons of the build only. */
   brandDir: string | null;
@@ -250,6 +257,10 @@ export function createPortalDeps(
     guildId: ctx.config.guildId,
     backfillDays: ctx.config.giftcodeBackfillDays,
     maxFarmAccounts: ctx.config.maxFarmAccounts,
+    platform:
+      ctx.config.platformPublicKey !== undefined && ctx.config.platformUrl !== undefined
+        ? { key: platformKey(ctx.config.platformPublicKey), url: ctx.config.platformUrl }
+        : null,
     loginMethods,
     brandDir: resolve(ctx.config.configDir, 'brand'),
     webRoot: resolve('web/dist'),

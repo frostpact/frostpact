@@ -265,6 +265,7 @@ const portalDeps: PortalDeps = {
   peoplePerMinute: 1000,
   backfillDays: env.giftDeps.backfillDays,
   maxFarmAccounts: env.membersDeps.maxFarmAccounts,
+  platform: null,
   loginMethods: [
     new TestPortalLogin(
       reset,

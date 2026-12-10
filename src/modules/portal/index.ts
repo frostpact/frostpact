@@ -1,6 +1,8 @@
 import type { BotModule } from '../../core/module.ts';
+import { platformKey } from '../../core/web/platformToken.ts';
 import { registerLinkPurge } from '../../core/web/loginLinks.ts';
 import { DiscordLogin } from '../admin/auth/discordLogin.ts';
+import { PlatformLogin } from './auth/platformLogin.ts';
 import { createPortalApp } from './app.ts';
 import { portalCommands, registerPortalHandlers } from './command.ts';
 import { createPortalDeps } from './deps.ts';
@@ -29,18 +31,28 @@ export function createPortalModule(): BotModule {
       if (discordClientSecret === undefined || portalPublicUrl === undefined) {
         throw new Error('The portal module needs DISCORD_CLIENT_SECRET and PORTAL_PUBLIC_URL');
       }
-      const discord = new DiscordLogin({
-        clientId: () => {
-          const id = ctx.guild().client.application?.id;
-          if (!id) throw new Error('the Discord application is not ready');
-          return id;
-        },
-        clientSecret: discordClientSecret,
-        publicUrl: portalPublicUrl,
-        logger: ctx.logger,
-        area: PORTAL_DISCORD_AREA,
-      });
-      const deps = createPortalDeps(ctx, [discord]);
+      const { platformPublicKey, platformUrl } = ctx.config;
+      const method =
+        platformPublicKey !== undefined && platformUrl !== undefined
+          ? new PlatformLogin({
+              key: platformKey(platformPublicKey),
+              audience: portalPublicUrl,
+              errorUrl: PORTAL_DISCORD_AREA.errorUrl,
+              now: () => new Date(),
+              logger: ctx.logger,
+            })
+          : new DiscordLogin({
+              clientId: () => {
+                const id = ctx.guild().client.application?.id;
+                if (!id) throw new Error('the Discord application is not ready');
+                return id;
+              },
+              clientSecret: discordClientSecret,
+              publicUrl: portalPublicUrl,
+              logger: ctx.logger,
+              area: PORTAL_DISCORD_AREA,
+            });
+      const deps = createPortalDeps(ctx, [method]);
       push = deps.push;
       const { app, closeStreams, services } = createPortalApp(deps);
       stopListeners = startPortalListeners(deps, services);
